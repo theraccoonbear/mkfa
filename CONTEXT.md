@@ -21,6 +21,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 ## Vocabulary
 
 - **Point**: one GPS fix: position, time, and accuracy or altitude when known.
+- **Altitude**: metres above the WGS84 ellipsoid, as recorded and stored. **Elevation**: metres above sea level, as shown and as in GPX files (ADR-1036).
 - **Route**: the ordered points of one recording. Private by default.
 - **Recorder**: the native module that writes points to on-device storage (ADR-0001, ADR-1005).
 - **Segment**: a part of a recording between start, pause, resume and interruptions. A recording is **interrupted** when it is unfinished but nothing is being recorded.

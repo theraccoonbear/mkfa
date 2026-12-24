@@ -5,7 +5,9 @@ export interface GpxPoint extends LatLon {
   /** Milliseconds since the Unix epoch. */
   readonly time?: number;
   /** Metres above mean sea level. */
-  readonly altitude?: number;
+  readonly elevation?: number;
+  /** Refuses a recorded point, whose altitude is above the ellipsoid (ADR-1036). */
+  readonly altitude?: never;
 }
 
 /** Points recorded without a gap. */
@@ -126,7 +128,7 @@ function read(text: string): Gpx {
         if (!Number.isFinite(elevation)) {
           throw new XmlError(`invalid elevation ${quote(value)}`, at);
         }
-        setOnce(point, 'altitude', elevation, at);
+        setOnce(point, 'elevation', elevation, at);
       } else if (path === `${POINT}/time`) {
         const time = parseTime(value);
         if (Number.isNaN(time)) throw new XmlError(`invalid time ${quote(value)}`, at);
@@ -239,13 +241,13 @@ export function writeGpx(gpx: Gpx): string {
 }
 
 function formatPoint(point: GpxPoint): string {
-  const { lat, lon, altitude, time } = point;
+  const { lat, lon, elevation, time } = point;
   if (!isValidLatLon(point)) throw new GpxError(`invalid position ${lat}, ${lon}`);
   // the schema excludes 180, which is the same meridian as -180
   let xml = `<trkpt lat="${formatDecimal(lat)}" lon="${formatDecimal(lon === 180 ? -180 : lon)}">`;
-  if (altitude !== undefined) {
-    if (!Number.isFinite(altitude)) throw new GpxError(`invalid elevation ${altitude}`);
-    xml += `<ele>${formatDecimal(altitude)}</ele>`;
+  if (elevation !== undefined) {
+    if (!Number.isFinite(elevation)) throw new GpxError(`invalid elevation ${elevation}`);
+    xml += `<ele>${formatDecimal(elevation)}</ele>`;
   }
   if (time !== undefined) xml += `<time>${formatTime(time)}</time>`;
   return `${xml}</trkpt>`;
