@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import type { Logger } from 'pino';
 import type { Sql, TransactionSql } from 'postgres';
+import type { ServeRole } from './config.ts';
 import { SafeError } from './log.ts';
+import { grantToServeRole, setServeRole } from './serve-role.ts';
 
 export interface Migration {
   name: string;
@@ -59,8 +61,16 @@ export function pendingMigrations(
   });
 }
 
-/** Applies what is pending, each in its own transaction. Safe to run twice at once. */
-export async function migrate(sql: Sql, migrations: Migration[], log: Logger): Promise<void> {
+/**
+ * Sets up the role of `serve` and applies what is pending, each migration in its
+ * own transaction together with the grants on what it creates. Safe to run twice at once.
+ */
+export async function migrate(
+  sql: Sql,
+  migrations: Migration[],
+  role: ServeRole,
+  log: Logger,
+): Promise<void> {
   const exclusively = <T>(work: (tx: TransactionSql) => Promise<T>) =>
     sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(${LOCK})`;
@@ -75,6 +85,7 @@ export async function migrate(sql: Sql, migrations: Migration[], log: Logger): P
         applied_at timestamptz not null default now()
       )`,
   );
+  await exclusively((tx) => setServeRole(tx, role));
   let count = 0;
   for (const migration of migrations) {
     const { name, checksum } = migration;
@@ -83,6 +94,7 @@ export async function migrate(sql: Sql, migrations: Migration[], log: Logger): P
         if (pendingMigrations([migration], await appliedMigrations(tx)).length === 0) return false;
         await tx.unsafe(migration.sql);
         await tx`insert into schema_migrations (name, checksum) values (${name}, ${checksum})`;
+        await grantToServeRole(tx, role.user);
         return true;
       });
       if (!applied) continue;

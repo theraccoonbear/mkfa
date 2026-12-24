@@ -11,8 +11,12 @@ COMPOSE_PROJECT_NAME=mkfa-test-$$-$(date +%s)
 MKFA_IMAGE=$COMPOSE_PROJECT_NAME
 MKFA_PORT=0 # any free port
 POSTGRES_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')'/@:%' # must survive unescaped
+SERVE_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')'/@:%'
 LOG_LEVEL=info
-export COMPOSE_PROJECT_NAME MKFA_IMAGE MKFA_PORT POSTGRES_PASSWORD LOG_LEVEL
+export COMPOSE_PROJECT_NAME MKFA_IMAGE MKFA_PORT POSTGRES_PASSWORD SERVE_PASSWORD LOG_LEVEL
+first_serve_password=$SERVE_PASSWORD
+scratch=build/$COMPOSE_PROJECT_NAME
+mkdir -p "$scratch"
 
 compose() { scripts/compose.sh "$@"; }
 
@@ -25,6 +29,7 @@ cleanup() {
     fi
     compose down --volumes --remove-orphans --timeout 10 >/dev/null 2>&1 || status=1
     docker image rm "$MKFA_IMAGE" >/dev/null 2>&1 || true
+    rm -rf "$scratch"
     left=$(docker ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME")
     [ -z "$left" ] || { echo "stack-test: containers left behind: $left" >&2; status=1; }
     exit "$status"
@@ -54,7 +59,32 @@ eventually() { # NAME EXPECTED PATH
     done
     check "$1" "$2" "$got"
 }
-sql() { docker exec "$db" psql -U mkfa -d mkfa -Atc "$1"; }
+sql() { docker exec "$db" psql -U mkfa -d "${2:-mkfa}" -v ON_ERROR_STOP=1 -Atc "$1"; }
+serve_sql() { docker exec "$db" psql -U mkfa_serve -d mkfa -v ON_ERROR_STOP=1 -Atc "$1" 2>&1; }
+connected() { sql 'select distinct usename from pg_stat_activity where client_addr is not null'; }
+refused() { # NAME SQL: the role of the server may not run it
+    has "serve cannot $1" "$(serve_sql "$2" || true)" '^ERROR: +(permission denied|must be owner)'
+}
+login() { # USER PASSWORD [DATABASE]: over the network, as the server connects
+    docker exec -w /app/server -e PGUSER="$1" -e PGPASSWORD="$2" -e PGDATABASE="${3:-mkfa}" "$server" node -e '
+        import("postgres").then(async ({ default: postgres }) => {
+            const sql = postgres({ max: 1 });
+            const [row] = await sql`select current_user as name`.catch((error) => [{ name: error.code }]);
+            console.log(row.name);
+            await sql.end();
+        })'
+}
+# Tables without the grants of ADR-1017 for ROLE, whatever schema they are in.
+ungranted() { # ROLE [DATABASE]
+    sql "select c.oid::regclass from pg_class c join pg_namespace n on n.oid = relnamespace
+        where relkind in ('r', 'p', 'v', 'm', 'f') and nspname !~ '^pg_' and nspname <> 'information_schema'
+          and not exists (select from pg_depend
+              where classid = 'pg_class'::regclass and objid = c.oid and deptype = 'e')
+          and not (has_schema_privilege('$1', n.oid, 'usage') and has_table_privilege('$1', c.oid, 'select')
+              and (relname = 'schema_migrations' or has_table_privilege('$1', c.oid, 'insert')
+                  and has_table_privilege('$1', c.oid, 'update') and has_table_privilege('$1', c.oid, 'delete')))
+        order by 1" "${2:-mkfa}"
+}
 
 for wait in 0 10 30 60; do
     sleep "$wait"
@@ -68,6 +98,17 @@ if out=$(POSTGRES_PASSWORD='' compose config 2>&1); then
     exit 1
 fi
 has "a missing password is refused" "$out" POSTGRES_PASSWORD
+if out=$(SERVE_PASSWORD='' compose config 2>&1); then
+    echo "FAIL no password for the server is accepted"
+    exit 1
+fi
+has "a missing server password is refused" "$out" SERVE_PASSWORD
+if out=$(docker run --rm -e PGHOST=db -e PGUSER=a -e PGPASSWORD=a -e PGDATABASE=a -e SERVE_USER=b \
+    "$MKFA_IMAGE" migrate 2>&1); then
+    echo "FAIL migrate starts without a password for the server"
+    exit 1
+fi
+has "migrate names the missing password" "$out" 'not set: SERVE_PASSWORD'
 if out=$(docker run --rm "$MKFA_IMAGE" 2>&1); then
     echo "FAIL the image starts without configuration"
     exit 1
@@ -80,13 +121,83 @@ compose up --detach --no-deps server
 server=$(compose ps -q server)
 
 eventually "live before migrations" '200 {"status":"ok"}' /livez
-eventually "not ready before migrations" '503 {"status":"migrations"}' /readyz
+eventually "not ready before the role exists" '503 {"status":"database"}' /readyz
 has "first migration run applies" "$(compose run --rm migrate 2>&1)" '"applied":[1-9]'
 has "second migration run applies nothing" "$(compose run --rm migrate 2>&1)" '"applied":0'
 check "every migration is recorded once" "$(find server/migrations -name '*.sql' | wc -l)" \
     "$(sql 'select count(*) from schema_migrations')"
 has "PostGIS answers" "$(sql 'select postgis_version()')" '^3\.'
 eventually "ready after migrations" '200 {"status":"ok"}' /readyz
+sql 'delete from schema_migrations' >/dev/null
+eventually "not ready with a migration missing" '503 {"status":"migrations"}' /readyz
+has "a missing migration applies" "$(compose run --rm migrate 2>&1)" '"applied":[1-9]'
+eventually "ready again after migrations" '200 {"status":"ok"}' /readyz
+
+# The role of the server (ADR-1017).
+check "the server connects as its own role" mkfa_serve "$(connected)"
+check "its password works over the network" mkfa_serve "$(login mkfa_serve "$SERVE_PASSWORD")"
+check "a wrong password is refused" 28P01 "$(login mkfa_serve wrong)"
+lacks "the server does not know the administrator's password" \
+    "$(docker inspect "$server" --format '{{.Config.Env}}')" "${POSTGRES_PASSWORD%%/*}"
+check "the role has no attributes" f "$(sql "select rolsuper or rolcreaterole or rolcreatedb or rolreplication
+    or rolbypassrls from pg_roles where rolname = 'mkfa_serve'")"
+check "the role owns nothing" 0 "$(sql "select count(*) from pg_shdepend
+    where refobjid = 'mkfa_serve'::regrole and deptype = 'o'")"
+check "the role can create in no schema" '' "$(sql "select nspname from pg_namespace
+    where has_schema_privilege('mkfa_serve', oid, 'create')")"
+check "the role reads schema_migrations" "$(sql 'select count(*) from schema_migrations')" \
+    "$(serve_sql 'select count(*) from schema_migrations')"
+refused "write schema_migrations" 'delete from schema_migrations'
+
+cat >"$scratch/9001-later.sql" <<'SQL'
+create table later (id serial primary key, place geometry(point, 4326));
+create view later_view as select id from later;
+SQL
+chmod 644 "$scratch/9001-later.sql"
+has "a later migration without grants applies" "$(compose run --rm \
+    -v "$PWD/$scratch/9001-later.sql:/app/server/migrations/9001-later.sql:ro" migrate 2>&1)" '"applied":1'
+check "the role reads and writes the new table" 1 "$(serve_sql "
+    insert into later (place) values ('SRID=4326;POINT(0 0)');
+    update later set place = null;
+    select count(*) from later_view;
+    delete from later" | sed -n '/^[0-9]*$/p')"
+refused "create a table" 'create table probe (id int)'
+refused "create a temporary table" 'create temporary table probe (id int)'
+refused "create a schema" 'create schema probe'
+refused "alter a table" 'alter table later add column probe int'
+refused "drop a table" 'drop table later'
+refused "truncate a table" 'truncate later'
+refused "alter schema_migrations" 'alter table schema_migrations add column probe int'
+refused "drop schema_migrations" 'drop table schema_migrations'
+check "every table has its grants" '' "$(ungranted mkfa_serve)"
+sql 'create table forgotten (id int)' >/dev/null
+check "a table without grants is found" forgotten "$(ungranted mkfa_serve)"
+compose run --rm migrate >/dev/null 2>&1
+check "the next run grants what was missing" '' "$(ungranted mkfa_serve)"
+
+if out=$(compose run --rm -e SERVE_USER=mkfa migrate 2>&1); then
+    echo "FAIL a superuser is accepted as SERVE_USER"
+    exit 1
+fi
+has "a superuser is refused as SERVE_USER" "$out" 'SERVE_USER has role attributes'
+check "and keeps its password" mkfa "$(login mkfa "$POSTGRES_PASSWORD")"
+
+# As on a managed host: the administrator is no superuser, but may create roles
+# and owns the database, and PostGIS belongs to somebody else.
+sql "create role host_admin login createrole password 'host'" >/dev/null
+sql 'create database managed owner host_admin' >/dev/null
+sql 'create extension postgis' managed >/dev/null
+managed() {
+    compose run --rm -e PGUSER=host_admin -e PGPASSWORD=host -e PGDATABASE=managed \
+        -e SERVE_USER=managed_serve -e SERVE_PASSWORD="$1" migrate 2>&1
+}
+has "an administrator without superuser migrates" "$(managed one)" '"applied":[1-9]'
+has "and changes the password" "$(managed two)" '"applied":0'
+check "the old password is refused there" 28P01 "$(login managed_serve one managed)"
+check "the new password works there" managed_serve "$(login managed_serve two managed)"
+check "every table has its grants there" '' "$(ungranted managed_serve managed)"
+check "the role can create nothing there" f "$(sql "select has_schema_privilege('managed_serve', 'public', 'create')
+    or has_database_privilege('managed_serve', 'managed', 'create, temporary')" managed)"
 
 check "the service is not root" 1000 "$(docker exec "$server" stat -c %u /proc/1)"
 check "the image is not root" 1000:1000 "$(docker image inspect "$MKFA_IMAGE" --format '{{.Config.User}}')"
@@ -116,3 +227,35 @@ compose down --volumes --timeout 10
 compose up --detach
 server=$(compose ps -q server)
 eventually "one command brings up a ready stack" '200 {"status":"ok"}' /readyz
+
+# A changed password, on a database that logs every statement.
+db=$(compose ps -q db)
+sql "alter system set log_statement = 'all'" >/dev/null
+sql 'select pg_reload_conf()' >/dev/null
+SERVE_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')'/@:%'
+compose up --detach
+server=$(compose ps -q server)
+eventually "ready with a changed password" '200 {"status":"ok"}' /readyz
+check "the new password works" mkfa_serve "$(login mkfa_serve "$SERVE_PASSWORD")"
+check "the old password is refused" 28P01 "$(login mkfa_serve "$first_serve_password")"
+logs=$(compose logs --no-color 2>&1)
+has "the database logged the change" "$logs" 'alter role mkfa_serve'
+lacks "no server password in any log" "$logs" "${SERVE_PASSWORD%%/*}|${first_serve_password%%/*}"
+lacks "no password in the image" "$(docker image inspect "$MKFA_IMAGE"; docker history --no-trunc "$MKFA_IMAGE")" \
+    "PASSWORD|${SERVE_PASSWORD%%/*}|${first_serve_password%%/*}"
+
+# A volume from before ADR-1017: the superuser mkfa owns everything and is the only role.
+compose down --volumes --timeout 10
+compose up --detach --wait db
+db=$(compose ps -q db)
+sql "create table schema_migrations (
+        name text primary key, checksum text not null, applied_at timestamptz not null default now());
+    insert into schema_migrations (name, checksum)
+        values ('0001-postgis.sql', '$(sha256sum server/migrations/0001-postgis.sql | cut -d' ' -f1)');
+    create table kept (id int);
+    insert into kept values (17)" >/dev/null
+compose up --detach
+server=$(compose ps -q server)
+eventually "an older volume upgrades with the same command" '200 {"status":"ok"}' /readyz
+check "the server connects as its own role there" mkfa_serve "$(connected)"
+check "and reads what was there" 17 "$(serve_sql 'select id from kept')"

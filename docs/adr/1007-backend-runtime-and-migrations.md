@@ -26,5 +26,5 @@ ADR-0004 fixes the shape of the backend: one image, environment variables only, 
 - Statements that cannot run in a transaction, such as `create index concurrently`, need an extension of the runner.
 - An unexpected error is diagnosed from its code and stack, not its message.
 - Code that logs its own fields must still leave out positions and tokens; nothing filters those.
-- The compose stack connects as the database superuser, which enabling PostGIS requires there.
+- In the compose stack `migrate` connects as the database superuser, which enabling PostGIS requires there; `serve` has its own role (ADR-1017).
 - The PostGIS image is published for amd64 only; on other machines it runs emulated or is replaced by another PostGIS server.
