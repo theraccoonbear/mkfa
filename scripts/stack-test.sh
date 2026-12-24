@@ -86,10 +86,6 @@ ungranted() { # ROLE [DATABASE]
         order by 1" "${2:-mkfa}"
 }
 
-for wait in 0 10 30 60; do
-    sleep "$wait"
-    if compose pull --quiet db; then break; fi
-done
 compose build --quiet
 echo "image size: $(docker image inspect "$MKFA_IMAGE" --format '{{.Size}}') bytes"
 

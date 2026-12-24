@@ -7,6 +7,9 @@ x-server: &server
   build:
     context: .
     dockerfile: server/Dockerfile
+    args:
+      # scripts/compose.sh sets the two _IMAGE variables to where it found the images (ADR-1024)
+      BASE: ${MKFA_NODE_IMAGE:-base}
   environment: &environment
     PGHOST: db
     PGDATABASE: mkfa
@@ -21,7 +24,8 @@ x-server: &server
 services:
   db:
     # postgis/postgis:18-3.7
-    image: postgis/postgis@sha256:5444531ee802df86c55f9c9b36f95b1c56b99768278c48105e9e927fe8359a7a
+    image: ${MKFA_POSTGIS_IMAGE:-postgis/postgis@sha256:5444531ee802df86c55f9c9b36f95b1c56b99768278c48105e9e927fe8359a7a}
+    pull_policy: missing
     # terse: error details quote row values, which can be positions
     command: postgres -c log_error_verbosity=terse
     environment:

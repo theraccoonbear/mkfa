@@ -8,14 +8,8 @@
 set -eu
 [ "$#" -gt 0 ] || { echo "usage: scripts/dev.sh CMD..." >&2; exit 2; }
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
-IMAGE=$(cat "$ROOT/node.ref")
+IMAGE=$("$ROOT/scripts/pull-image.sh" "$(cat "$ROOT/node.ref")")
 LIMIT=${MKFA_DEV_TIMEOUT:-900}
-if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-    for wait in 0 10 30 60; do
-        sleep "$wait"
-        if docker pull -q "$IMAGE" >&2; then break; fi
-    done
-fi
 net=--network=none
 [ "${MKFA_DEV_NET:-}" != 1 ] || net=--network=bridge
 mkdir -p "$ROOT/build/home"
