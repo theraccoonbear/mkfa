@@ -13,6 +13,8 @@ x-server: &server
     PGDATABASE: mkfa
     PGPASSWORD: ${POSTGRES_PASSWORD:?set it in the environment or .env}
     LOG_LEVEL: ${LOG_LEVEL:-info}
+    LAND_SOURCES: ${LAND_SOURCES:-}
+    TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
   read_only: true
   cap_drop: [ALL]
   security_opt: ['no-new-privileges:true']

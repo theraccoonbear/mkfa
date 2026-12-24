@@ -1,0 +1,145 @@
+import type { LatLon } from '@mkfa/core';
+import { ExpiringCache } from '../expiring-cache.ts';
+import { SafeError } from '../log.ts';
+
+/** Room for the largest pages seen (105 kB) and for a building with hundreds of parcels. */
+const MAX_BYTES = 512 * 1024;
+const MAX_ATTRIBUTION = 1000;
+const INFO_MS = 60 * 60 * 1000;
+
+export type Attributes = Readonly<Record<string, unknown>>;
+
+export interface LayerInfo {
+  /** Day of the last change of the data, YYYY-MM-DD. */
+  readonly date: string;
+  readonly attribution: string;
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Read-only client for one layer of an ArcGIS feature service. */
+export class ArcgisLayer {
+  readonly #url: string;
+  readonly #fetch: typeof fetch;
+  readonly #info = new ExpiringCache<LayerInfo>(INFO_MS, 1);
+
+  constructor(url: string, fetcher: typeof fetch) {
+    this.#url = url;
+    this.#fetch = fetcher;
+  }
+
+  info(signal: AbortSignal): Promise<LayerInfo> {
+    return this.#info.get('', () => this.#askInfo(signal));
+  }
+
+  async #askInfo(signal: AbortSignal): Promise<LayerInfo> {
+    const { copyrightText, editingInfo } = await this.#request('', { f: 'json' }, signal);
+    const edited = isObject(editingInfo) ? editingInfo.dataLastEditDate : undefined;
+    const date = new Date(typeof edited === 'number' ? edited : NaN);
+    if (Number.isNaN(date.getTime())) throw new SafeError('source gives no date');
+    const attribution = typeof copyrightText === 'string' ? copyrightText.trim() : '';
+    if (attribution === '' || attribution.length > MAX_ATTRIBUTION) {
+      throw new SafeError('source gives no usable attribution');
+    }
+    return { date: date.toISOString().slice(0, 10), attribution };
+  }
+
+  /** The attributes of every feature that covers the point, with coded values spelled out. */
+  async at(
+    { lat, lon }: LatLon,
+    fields: readonly string[],
+    signal: AbortSignal,
+  ): Promise<Attributes[]> {
+    const answer = await this.#request(
+      '/query',
+      {
+        f: 'json',
+        where: '1=1',
+        geometry: JSON.stringify({ x: lon, y: lat }),
+        geometryType: 'esriGeometryPoint',
+        inSR: '4326',
+        spatialRel: 'esriSpatialRelIntersects',
+        outFields: fields.join(','),
+        returnGeometry: 'false',
+      },
+      signal,
+    );
+    if (answer.exceededTransferLimit) throw new SafeError('source left records out');
+    if (!Array.isArray(answer.features)) throw new SafeError('source answered without records');
+    if (answer.features.length === 0) return [];
+    if (!Array.isArray(answer.fields)) throw new SafeError('source did not describe its fields');
+    const names = codedNames(answer.fields);
+    return answer.features.map((feature: unknown) => {
+      const attributes = isObject(feature) ? feature.attributes : undefined;
+      if (!isObject(attributes)) throw new SafeError('source sent a malformed record');
+      return Object.fromEntries(
+        fields.map((field) => {
+          const value = attributes[field];
+          if (value !== null && typeof value !== 'string' && typeof value !== 'number') {
+            throw new SafeError(`source sent no usable ${field}`);
+          }
+          return [field, names.get(field)?.get(value) ?? value];
+        }),
+      );
+    });
+  }
+
+  /** POST, so that the position is not in a URL that proxies and the source log. */
+  async #request(
+    path: string,
+    form: Record<string, string>,
+    signal: AbortSignal,
+  ): Promise<Record<string, unknown>> {
+    const response = await this.#fetch(this.#url + path, {
+      method: 'POST',
+      headers: { 'user-agent': 'land-lookup' },
+      body: new URLSearchParams(form),
+      redirect: 'error',
+      signal,
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new SafeError(`source answered ${response.status}`);
+    }
+    const body = await readJson(response);
+    if (!isObject(body)) throw new SafeError('source did not answer with an object');
+    // ArcGIS reports errors with HTTP 200
+    if ('error' in body) {
+      const code = isObject(body.error) ? Number(body.error.code) : NaN;
+      throw new SafeError(`source answered with error ${code}`);
+    }
+    return body;
+  }
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of response.body ?? []) {
+    size += chunk.length;
+    if (size > MAX_BYTES) throw new SafeError('source answered with too much data');
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new SafeError('source did not answer with JSON');
+  }
+}
+
+/** Field name to code to meaning, from the domains that a query response describes. */
+function codedNames(fields: unknown[]): Map<string, Map<unknown, string>> {
+  const names = new Map<string, Map<unknown, string>>();
+  for (const field of fields) {
+    if (!isObject(field) || typeof field.name !== 'string') continue;
+    const values = isObject(field.domain) ? field.domain.codedValues : undefined;
+    if (!Array.isArray(values)) continue;
+    const codes = new Map<unknown, string>();
+    for (const value of values) {
+      if (isObject(value) && typeof value.name === 'string') codes.set(value.code, value.name);
+    }
+    names.set(field.name, codes);
+  }
+  return names;
+}
