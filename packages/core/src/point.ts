@@ -4,7 +4,7 @@ import { isValidLatLon, type LatLon } from './latlon.ts';
 export interface Point extends LatLon {
   /** Unix time in milliseconds. */
   readonly time: number;
-  /** Metres. */
+  /** Metres above the WGS84 ellipsoid, not above sea level: Geoid.elevation() converts it. */
   readonly altitude?: number;
   /** Horizontal accuracy radius in metres; smaller is better. */
   readonly accuracy?: number;

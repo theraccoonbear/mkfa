@@ -5,6 +5,7 @@ import { landLookup } from './land/lookup.ts';
 import { addLandLookup } from './land/route.ts';
 import type { LandSource } from './land/source.ts';
 import type { Readiness } from './readiness.ts';
+import { addRecordings } from './recordings/routes.ts';
 
 export interface AppOptions {
   readonly landSources?: readonly LandSource[];
@@ -43,7 +44,10 @@ export function buildApp(
   });
 
   addLandLookup(app, landLookup(landSources, log));
-  if (auth) addAuth(app, auth);
+  if (auth) {
+    addAuth(app, auth);
+    addRecordings(app, auth.config, auth.sql);
+  }
 
   return app;
 }

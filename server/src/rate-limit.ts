@@ -1,3 +1,5 @@
+import type { FastifyReply, FastifyRequest } from 'fastify';
+
 export interface Limit {
   readonly requests: number;
   readonly ms: number;
@@ -43,6 +45,17 @@ export class RateLimiter {
     }
     return 0;
   }
+}
+
+/** An onRequest hook that answers 429 to an address above its limits. */
+export function limitRequests(limits: readonly Limit[]) {
+  const limiter = new RateLimiter(limits);
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    const wait = limiter.take(request.ip);
+    if (wait > 0) {
+      return reply.code(429).header('retry-after', wait).send({ error: 'Too Many Requests' });
+    }
+  };
 }
 
 /** One IPv6 subscriber has a whole /64, so its addresses count as one client. */

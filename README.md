@@ -87,6 +87,8 @@ Each source answers `match`, `unknown` (which does not mean private) or `failed`
 
 Signing in: register `AUTH_BASE_URL/auth/callback/google` (or `facebook`, `github`) as the redirect URL at the provider and set its keys. `GET /auth/providers` lists what is offered. A proxy in front should not log query strings under `/auth`.
 
+Recordings of a signed-in account are uploaded and downloaded under `/recordings` ([ADR-1043](docs/adr/1043-upload-and-download-of-recordings.md)).
+
 MIT licensed; see [LICENSE](LICENSE). Map and land data keep their own terms.
 
 See [CONTEXT.md](CONTEXT.md) for the map and milestones, [CLAUDE.md](CLAUDE.md) for how work is done.
