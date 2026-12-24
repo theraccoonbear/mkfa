@@ -1,5 +1,6 @@
 export * from './distance.ts';
 export * from './elevation.ts';
+export * from './gpx.ts';
 export * from './latlon.ts';
 export * from './point.ts';
 export { REST_SPEED } from './segments.ts';
