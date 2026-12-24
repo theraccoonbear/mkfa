@@ -9,6 +9,7 @@ git config core.hooksPath tools/git-hooks   # once per clone
 make                                        # typecheck, lint, format check
 make test                                   # script tests, then unit tests
 make apk                                    # build/apk/mkfa-release.apk, signed with the debug key
+make recorder-test                          # feeds the app a track on an emulator; needs KVM
 ```
 
 The first `make apk` builds the Android toolchain image (3.3 GB). Install the APK with `adb install -r build/apk/mkfa-release.apk`, or copy it to an arm64 phone and open it.
