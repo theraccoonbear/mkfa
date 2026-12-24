@@ -10,9 +10,30 @@ export const LANDMARKS = {
   mudLake: { lat: 43.4102, lon: -89.2919 },
   /** Sauk County */
   devilsLake: { lat: 43.418, lon: -89.745 },
+  /** Hennepin County, where the areas of all three Minnesota layers overlap */
+  minnehaha: { lat: 44.9153, lon: -93.211 },
+  /** A public lake in Hennepin County that is no parcel */
+  lakeHarriet: { lat: 44.922, lon: -93.3055 },
+  /** Dakota County */
+  lebanonHills: { lat: 44.779, lon: -93.129 },
+  minnesotaZoo: { lat: 44.768, lon: -93.1965 },
+  /** Ramsey County */
+  minnesotaCapitol: { lat: 44.9551, lon: -93.1022 },
+  comoPark: { lat: 44.982, lon: -93.153 },
+  /** Anoka County, which is not enabled, inside the area of Hennepin's layer */
+  bunkerHills: { lat: 45.22, lon: -93.285 },
 } as const;
 
 export const PLACES: Record<string, readonly (keyof typeof LANDMARKS)[]> = {
   'pad-us': ['arches', 'maroonBells', 'capitol', 'devilsLake'],
   'wi-parcels': ['capitol', 'mudLake', 'devilsLake', 'effigyMounds'],
+  'mn-metro-parcels': [
+    'minnehaha',
+    'lakeHarriet',
+    'lebanonHills',
+    'minnesotaZoo',
+    'minnesotaCapitol',
+    'comoPark',
+    'bunkerHills',
+  ],
 };

@@ -10,7 +10,7 @@ export interface Recording {
 }
 
 const recordings = new Map(
-  ['pad-us', 'wi-parcels']
+  ['pad-us', 'wi-parcels', 'mn-metro-parcels']
     .flatMap((id): Recording[] =>
       JSON.parse(readFileSync(new URL(`recordings/${id}.json`, import.meta.url), 'utf8')),
     )

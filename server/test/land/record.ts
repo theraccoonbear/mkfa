@@ -1,6 +1,6 @@
 /**
  * Records what the live services answer at the landmarks. Run by hand, never by a test:
- *   MKFA_DEV_NET=1 scripts/dev.sh node server/test/land/record.ts
+ *   MKFA_DEV_NET=1 scripts/dev.sh node server/test/land/record.ts [SOURCE_ID...]
  */
 import { writeFile } from 'node:fs/promises';
 import { LAND_SOURCES } from '../../src/land/sources.ts';
@@ -14,7 +14,9 @@ function shorten(answer: Record<string, unknown>): Record<string, unknown> {
   return { name, copyrightText, editingInfo };
 }
 
+const wanted = process.argv.slice(2);
 for (const [id, places] of Object.entries(PLACES)) {
+  if (wanted.length > 0 && !wanted.includes(id)) continue;
   const recordings: Recording[] = [];
   const recorder: typeof fetch = async (input, init) => {
     const response = await fetch(input, init);

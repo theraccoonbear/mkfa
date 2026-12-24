@@ -4,6 +4,8 @@ import type { LatLon } from '@mkfa/core';
 export interface Party {
   readonly type?: string;
   readonly names?: readonly string[];
+  /** Set when an explicit rule says that this is a public body. Absent means not known, never private. */
+  readonly public?: true;
 }
 
 /** One area that covers the point. A field that the source leaves empty or redacts is absent. */
