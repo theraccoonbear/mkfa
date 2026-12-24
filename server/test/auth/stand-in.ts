@@ -49,7 +49,7 @@ const KEY = newKey();
 
 export class StandIn {
   /** The user who is signed in at the provider; GitHub's ids are numbers. */
-  user = '1001';
+  user = '9007199254740001';
   /** Set to change what the next answers contain. */
   claims: (claims: Claims) => Claims = (claims) => claims;
   header: Claims = {};
