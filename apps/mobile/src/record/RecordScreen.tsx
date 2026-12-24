@@ -100,14 +100,23 @@ function Recorder({ openRecordings }: { openRecordings: () => void }) {
           <Numbers
             distance={shown.track.distance}
             duration={elapsedMs(shown.recording, running ? now : (shown.last?.time ?? 0))}
-            top={insets.top + 12}
+            style={[styles.numbers, { top: insets.top + 12 }]}
           />
         )}
-        <View style={styles.attribution}>
+        <View style={[styles.attribution, { right: insets.right }]}>
           <Attribution />
         </View>
       </View>
-      <View style={[styles.panel, { paddingBottom: insets.bottom + 12 }]}>
+      <View
+        style={[
+          styles.panel,
+          {
+            paddingLeft: insets.left + 12,
+            paddingRight: insets.right + 12,
+            paddingBottom: insets.bottom + 12,
+          },
+        ]}
+      >
         {messages.map((message) => (
           <Text key={message} style={styles.message}>
             {message}
@@ -157,8 +166,17 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   map: { flex: 1 },
   failed: { marginTop: 96, textAlign: 'center' },
-  attribution: { position: 'absolute', right: 0, bottom: 0 },
-  panel: { gap: 12, padding: 12, backgroundColor: 'white' },
+  numbers: {
+    position: 'absolute',
+    alignSelf: 'center',
+    maxWidth: '94%',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: 'white',
+  },
+  attribution: { position: 'absolute', bottom: 0 },
+  panel: { gap: 12, paddingTop: 12, backgroundColor: 'white' },
   message: { color: 'black', fontSize: 15 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Recordings } from '../../modules/recorder';
 import { Attribution } from '../Attribution';
@@ -23,6 +23,9 @@ export function RecordingScreen({
   back: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { width, height, fontScale } = useWindowDimensions();
+  // Beside the map instead of below it, or a turned phone has no height left for the route.
+  const beside = width > height;
   const [shown, setShown] = useState<Shown>();
   const [message, setMessage] = useState<string | undefined>('Reading the recording…');
   const [asking, setAsking] = useState(false);
@@ -61,49 +64,60 @@ export function RecordingScreen({
     <View style={styles.screen}>
       <Header title={shown ? dateAndTime(shown.recording.startedAt) : 'Recording'} back={back} />
       <ExamplesNotice />
-      <View style={styles.map}>
-        {shown && (
-          <>
-            <TrackMap stretches={shown.track.stretches} live={false} id={id} />
+      <View style={[styles.content, beside && styles.row]}>
+        <View style={styles.map}>
+          {shown && (
+            <>
+              <TrackMap
+                // Fits the route again when the screen is turned.
+                key={String(beside)}
+                stretches={shown.track.stretches}
+                live={false}
+                id={id}
+                padding={{ top: 24, right: 24, bottom: 24 + 24 * fontScale, left: 24 }}
+              />
+              <View style={[styles.attribution, { bottom: beside ? insets.bottom : 0 }]}>
+                <Attribution />
+              </View>
+            </>
+          )}
+        </View>
+        <ScrollView
+          style={beside ? styles.side : styles.below}
+          contentContainerStyle={[
+            styles.panel,
+            {
+              paddingLeft: beside ? 12 : insets.left + 12,
+              paddingRight: insets.right + 12,
+              paddingBottom: insets.bottom + 12,
+            },
+          ]}
+        >
+          {shown && (
             <Numbers
               distance={shown.track.distance}
               duration={elapsedMs(shown.recording, shown.recording.endedAt ?? 0)}
-              top={12}
             />
-            <View style={styles.attribution}>
-              <Attribution />
+          )}
+          {message !== undefined && <Text style={styles.message}>{message}</Text>}
+          {asking && (
+            <Text accessibilityLiveRegion="polite" style={styles.message}>
+              Delete this recording and its route for good?
+            </Text>
+          )}
+          {shown && (
+            <View style={styles.buttons}>
+              {asking ? (
+                <>
+                  <Button label="Delete" onPress={remove} />
+                  <Button label="Keep" onPress={() => setAsking(false)} plain />
+                </>
+              ) : (
+                <Button label="Delete recording" onPress={() => setAsking(true)} plain />
+              )}
             </View>
-          </>
-        )}
-      </View>
-      <View
-        style={[
-          styles.panel,
-          {
-            paddingLeft: insets.left + 12,
-            paddingRight: insets.right + 12,
-            paddingBottom: insets.bottom + 12,
-          },
-        ]}
-      >
-        {message !== undefined && <Text style={styles.message}>{message}</Text>}
-        {asking && (
-          <Text accessibilityLiveRegion="polite" style={styles.message}>
-            Delete this recording and its route for good?
-          </Text>
-        )}
-        {shown && (
-          <View style={styles.buttons}>
-            {asking ? (
-              <>
-                <Button label="Delete" onPress={remove} />
-                <Button label="Keep" onPress={() => setAsking(false)} plain />
-              </>
-            ) : (
-              <Button label="Delete recording" onPress={() => setAsking(true)} plain />
-            )}
-          </View>
-        )}
+          )}
+        </ScrollView>
       </View>
     </View>
   );
@@ -111,9 +125,13 @@ export function RecordingScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  content: { flex: 1 },
+  row: { flexDirection: 'row' },
   map: { flex: 1 },
-  attribution: { position: 'absolute', right: 0, bottom: 0 },
-  panel: { gap: 12, paddingTop: 12, backgroundColor: 'white' },
+  attribution: { position: 'absolute', right: 0 },
+  side: { flexGrow: 0, width: '42%', maxWidth: 400 },
+  below: { flexGrow: 0, maxHeight: '60%' },
+  panel: { gap: 12, paddingTop: 12 },
   message: { color: 'black', fontSize: 15 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
 });

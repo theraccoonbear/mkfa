@@ -1,19 +1,19 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { kilometres, spokenDuration, spokenKilometres } from './format';
 import { formatDuration } from './record/elapsed';
 
-/** Distance and duration over the top of a map. */
+/** Distance and duration of a recording, in large figures. */
 export function Numbers({
   distance,
   duration,
-  top,
+  style,
 }: {
   distance: number;
   duration: number;
-  top: number;
+  style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={[styles.numbers, { top }]}>
+    <View style={[styles.numbers, style]}>
       <Text accessibilityLabel={`Distance ${spokenKilometres(distance)}`} style={styles.number}>
         {kilometres(distance)}
       </Text>
@@ -26,17 +26,10 @@ export function Numbers({
 
 const styles = StyleSheet.create({
   numbers: {
-    position: 'absolute',
-    alignSelf: 'center',
-    maxWidth: '94%',
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
     columnGap: 24,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: 'white',
   },
   number: { color: 'black', fontSize: 24, fontWeight: '600', fontVariant: ['tabular-nums'] },
 });

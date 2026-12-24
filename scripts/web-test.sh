@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Open the page in build/web in a real browser and check it: see
 # apps/mobile/web-test/page.ts. The browser and the test share a container
-# network without a way out. A screenshot is left in build/web-test.png.
+# network without a way out. Screenshots are left in build/web-test*.png.
 #
 # Usage: scripts/web-test.sh BASE_PATH
 set -euo pipefail

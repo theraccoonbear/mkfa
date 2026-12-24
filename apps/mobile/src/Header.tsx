@@ -30,5 +30,12 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'white' },
   back: { minWidth: 56, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
   arrow: { color: '#a61e4d', fontSize: 24 },
-  title: { flex: 1, paddingRight: 12, color: 'black', fontSize: 18, fontWeight: '600' },
+  title: {
+    flex: 1,
+    paddingRight: 12,
+    paddingVertical: 8,
+    color: 'black',
+    fontSize: 18,
+    fontWeight: '600',
+  },
 });
