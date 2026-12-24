@@ -1,0 +1,33 @@
+{
+  "name": "@mkfa/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@maplibre/maplibre-react-native": "^11.5.2",
+    "@mkfa/core": "*",
+    "expo": "~58.1.5",
+    "expo-dev-client": "~58.0.23",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1"
+  },
+  "devDependencies": {
+    "@react-native/jest-preset": "0.88.2",
+    "@testing-library/react-native": "^14.1.1",
+    "@types/geojson": "^7946.0.16",
+    "@types/jest": "^30.0.0",
+    "@types/react": "~19.3.0",
+    "geographiclib-geodesic": "^2.2.0",
+    "jest": "^30.0.0",
+    "jest-expo": "~58.0.18",
+    "test-renderer": "^1.0.0"
+  },
+  "jest": {
+    "preset": "jest-expo"
+  }
+}

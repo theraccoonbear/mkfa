@@ -1,4 +1,6 @@
 build/
 .claude/
+apps/mobile/android/
+apps/mobile/ios/
 package-lock.json
 *.md
