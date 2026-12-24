@@ -34,10 +34,12 @@ compile() {
     fi
 }
 prebuild() { (cd apps/mobile && npx --no-install expo prebuild --platform ios --no-install --clean); }
+# from its own directory: autolinking looks for the app around the current one
+pods() { (cd apps/mobile/ios && "$ROOT/scripts/ios-retry.sh" pod install); }
 
 step "npm ci" npm ci --no-audit --no-fund
 step "expo prebuild" prebuild
-step "pod install" scripts/ios-retry.sh pod install --project-directory=apps/mobile/ios
+step "pod install" pods
 step "Swift packages" scripts/ios-retry.sh xcodebuild -resolvePackageDependencies \
     -workspace apps/mobile/ios/mkfa.xcworkspace -scheme mkfa -derivedDataPath "$derived"
 # what was resolved, for the ios-logs artifact
