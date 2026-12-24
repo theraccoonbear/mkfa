@@ -4,17 +4,23 @@
   "private": true,
   "main": "index.ts",
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web-test",
+    "test": "jest",
+    "web:worker": "mkdir -p public && cp ../../node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/",
+    "web": "npm run web:worker && expo start --web",
+    "web:build": "npm run web:worker && expo export --platform web --max-workers 2 --output-dir ../../build/web"
   },
   "dependencies": {
     "@maplibre/maplibre-react-native": "^11.5.2",
     "@mkfa/core": "*",
     "expo": "~58.1.5",
     "expo-dev-client": "~58.0.23",
+    "maplibre-gl": "^6.23.1",
     "react": "19.3.0",
+    "react-dom": "19.3.0",
     "react-native": "0.88.2",
-    "react-native-safe-area-context": "~5.11.1"
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-web": "~0.21.4"
   },
   "devDependencies": {
     "@react-native/jest-preset": "0.88.2",

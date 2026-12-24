@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -49,11 +50,26 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: make stack-test
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SITE_PATH: ${{ github.event.number && format('pr-{0}', github.event.number) || 'main' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: if [ "$SITE_PATH" = main ]; then make web-test; else make web-test MKFA_WEB_BASE="/mkfa/$SITE_PATH"; fi
+      # pages.yml publishes this artifact by its name (ADR-1010).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-${{ env.SITE_PATH }}
+          path: build/web
+          if-no-files-found: error
+          retention-days: 90
   gate:
     if: always()
-    needs: [build-test, android, server-image]
+    needs: [build-test, android, server-image, web]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: scripts/ci-gate.sh build-test=${{ needs.build-test.result }} android=${{ needs.android.result }} server-image=${{ needs.server-image.result }}
+      - run: scripts/ci-gate.sh build-test=${{ needs.build-test.result }} android=${{ needs.android.result }} server-image=${{ needs.server-image.result }} web=${{ needs.web.result }}

@@ -2,13 +2,11 @@ import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-nati
 import type { LatLon } from '@mkfa/core';
 import { StyleSheet } from 'react-native';
 import { bounds, toLineString } from './geo';
-import { MAP_STYLE_URL } from './mapStyle';
-
-const padding = { top: 96, right: 48, bottom: 96, left: 48 };
+import { MAP_STYLE_URL, routeLine, routePadding } from './mapStyle';
 
 /**
- * The only file that imports MapLibre Native, so that a web build can supply
- * RouteMap.web.tsx beside it. The credit is drawn by Attribution.
+ * The only file that imports MapLibre Native; the browser build takes
+ * RouteMap.web.tsx instead. The credit is drawn by Attribution.
  */
 export function RouteMap({ route }: { route: readonly LatLon[] }) {
   return (
@@ -19,14 +17,9 @@ export function RouteMap({ route }: { route: readonly LatLon[] }) {
       logo={false}
       testID="map"
     >
-      <Camera initialViewState={{ bounds: bounds(route), padding }} />
+      <Camera initialViewState={{ bounds: bounds(route), padding: routePadding }} />
       <GeoJSONSource id="route" data={toLineString(route)}>
-        <Layer
-          id="route-line"
-          type="line"
-          layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-          paint={{ 'line-color': '#d6336c', 'line-width': 5 }}
-        />
+        <Layer id="route-line" type="line" {...routeLine} />
       </GeoJSONSource>
     </Map>
   );
