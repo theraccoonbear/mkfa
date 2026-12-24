@@ -14,10 +14,13 @@ DEF=$ROOT/docker/android
 MEMORY=${MKFA_ANDROID_MEMORY:-6g}
 IMAGE=mkfa-android:$(cat "$ROOT/node.ref" "$DEF"/* | sha256sum | cut -c1-16)
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    node=$("$ROOT/scripts/pull-image.sh" "$(cat "$ROOT/node.ref")")
+    gradle=$("$ROOT/scripts/pull-image.sh" "$(cat "$DEF/gradle.ref")")
     built=0
     for wait in 0 10 30 60; do
         sleep "$wait"
-        if docker build --build-arg "NODE_IMAGE=$(cat "$ROOT/node.ref")" -t "$IMAGE" "$DEF" >&2; then
+        if docker build --build-arg "NODE_IMAGE=$node" --build-arg "GRADLE_IMAGE=$gradle" \
+            -t "$IMAGE" "$DEF" >&2; then
             built=1
             break
         fi

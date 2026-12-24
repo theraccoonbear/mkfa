@@ -1,11 +1,13 @@
 # The Android toolchain (ADR-0004, ADR-1004). Built and run by scripts/android.sh,
-# which passes node.ref as NODE_IMAGE so that app and tests use the same Node.
+# which passes the images of node.ref and gradle.ref, from whichever registry
+# served them (ADR-1024). Node is the one that the tests run on.
 # Versions follow React Native's gradle/libs.versions.toml; Gradle and the JDK
 # come from the base image, which must match the Gradle version of Expo's template.
 ARG NODE_IMAGE
+ARG GRADLE_IMAGE
 FROM ${NODE_IMAGE} AS node
 
-FROM public.ecr.aws/docker/library/gradle@sha256:549ab76a04fc532f37945d689207a3fb2642350b1235901eb652c93dae218dd0
+FROM ${GRADLE_IMAGE}
 ENV ANDROID_HOME=/opt/android-sdk
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 COPY fetch.sh /usr/local/bin/fetch-sdk
