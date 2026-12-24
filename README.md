@@ -13,19 +13,20 @@ make test                                   # script tests, then unit tests
 ## Backend
 
 ```sh
-cp .env.example .env               # then set POSTGRES_PASSWORD
+cp .env.example .env               # then set both passwords
 scripts/compose.sh up --build      # PostGIS, migrations, the server on 127.0.0.1:3000
 curl localhost:3000/readyz
 make stack-test                    # builds the image and tests the real stack
 ```
 
-`scripts/compose.sh` runs `docker compose` from a pinned container; an installed compose plugin works as well. To deploy, run the same stack with `up --build --detach` behind a proxy that terminates TLS. After an update, that command also applies new migrations.
+`scripts/compose.sh` runs `docker compose` from a pinned container; an installed compose plugin works as well. To deploy, run the same stack with `up --build --detach` behind a proxy that terminates TLS. After an update, that command also applies new migrations. Run it again after changing `SERVE_PASSWORD` to change the password of the server's database role. A `.env` from before that role existed needs `SERVE_PASSWORD` added first.
 
 The image has the commands `serve` (default), `migrate` and `healthcheck [PATH]`, and reads:
 
 | Variable | |
 |---|---|
 | `PGHOST`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` | Required; `PGPORT` and `PGSSLMODE` are optional |
+| `SERVE_USER`, `SERVE_PASSWORD` | Required by `migrate`: the role `serve` connects as, which `migrate` creates and updates ([ADR-1017](docs/adr/1017-serve-has-its-own-database-role.md)) |
 | `HOST`, `PORT` | Listening address, default `0.0.0.0` and `3000` |
 | `LOG_LEVEL` | Default `info` |
 
