@@ -8,9 +8,12 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 |---|---|
 | `packages/core` | Route logic shared by app and backend; no I/O |
 | `apps/mobile` | The app: Expo, React Native, MapLibre (ADR-1004), and its browser build (ADR-1010) |
+| `apps/mobile/modules/recorder` | The recorder: Kotlin module, its TypeScript interface and the stand-in for platforms without one (ADR-1005) |
+| `apps/mobile/e2e` | Recorder test on an emulator |
 | `server` | Fastify backend, its image and SQL migrations (ADR-1007) |
 | `compose.yaml` | The backend with PostGIS, for development and as the reference deployment |
 | `docker/android` | Android toolchain image |
+| `docker/emulator` | The same with an emulator |
 | `tools/ios` | Versions of the iOS toolchain (ADR-1006) |
 | `scripts` | Image pulls, dev and Android containers, iOS build and simulator check, compose, stack test, merge, CI gate, web test, Pages site and comments, ADR index, worktree cleanup |
 | `docs/adr` | Decisions |
@@ -19,7 +22,9 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 
 - **Point**: one GPS fix: position, time, and accuracy or altitude when known.
 - **Route**: the ordered points of one recording. Private by default.
-- **Recorder**: the native module that writes points to on-device storage (ADR-0001).
+- **Recorder**: the native module that writes points to on-device storage (ADR-0001, ADR-1005).
+- **Segment**: a part of a recording between start, pause, resume and interruptions. A recording is **interrupted** when it is unfinished but nothing is being recorded.
+- **Stretch**: fixes of one segment without a gap of more than 15 s; only these are drawn and measured.
 - **Account**: what routes will belong to. Has one or more identities, and nothing else about the person (ADR-1014).
 - **Identity**: a sign-in provider and its id for the user. Belongs to one account.
 - **Source**: an outside GIS service, reached only through its backend adapter in `server/src/land` (ADR-0002, ADR-1008).

@@ -1,0 +1,137 @@
+package io.github.theraccoonbear.mkfa.recorder
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.os.Build
+import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import expo.modules.interfaces.permissions.Permissions
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+
+private const val FIXES_PER_READ = 2000
+
+/** The interface is described in modules/recorder/src/types.ts. */
+class RecorderModule : Module() {
+  private val context: Context
+    get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+  private val permissions: Permissions
+    get() = appContext.permissions ?: throw Exceptions.PermissionsModuleNotFound()
+  private val store by lazy { RecordingStore.of(context) }
+
+  override fun definition() = ModuleDefinition {
+    Name("MkfaRecorder")
+
+    AsyncFunction("access") { promise: Promise -> answerAccess(promise) }
+
+    AsyncFunction("requestAccess") { promise: Promise ->
+      // Android ignores a request for the precise location alone.
+      val wanted = listOf(
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+      ) + if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
+      permissions.askForPermissions({ answerAccess(promise) }, *wanted.toTypedArray())
+    }
+
+    AsyncFunction("openLocationSettings") {
+      context.startActivity(
+        Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+      )
+    }
+
+    AsyncFunction("state") {
+      val unfinished = store.unfinished()
+      present(
+        "status" to statusOf(unfinished, RecorderService.active).name.lowercase(),
+        "recording" to unfinished?.toMap(),
+        "problem" to when (RecorderService.problem) {
+          Problem.LOCATION_OFF -> "locationOff"
+          Problem.STORAGE -> "storage"
+          null -> null
+        },
+      )
+    }
+
+    AsyncFunction("start") { record { store.start(it) } }
+
+    AsyncFunction("resume") {
+      check(statusOf(store.unfinished(), RecorderService.active) != Status.RECORDING) { "already recording" }
+      record { store.continueRecording(Cause.RESUME, it) }
+    }
+
+    AsyncFunction("pause") {
+      check(statusOf(store.unfinished(), RecorderService.active) == Status.RECORDING) { "not recording" }
+      store.pause(System.currentTimeMillis())
+      RecorderService.stop(context)
+    }
+
+    AsyncFunction("stop") {
+      val cutOff = statusOf(store.unfinished(), RecorderService.active) == Status.INTERRUPTED
+      store.finish(System.currentTimeMillis(), cutOff).also { RecorderService.stop(context) }
+    }
+
+    AsyncFunction("lastFinished") { store.lastFinished()?.toMap() }
+
+    AsyncFunction("fixes") { recording: Long, after: Long ->
+      store.fixes(recording, after, FIXES_PER_READ).map { (id, segment, fix) ->
+        present(
+          "id" to id,
+          "segment" to segment,
+          "time" to fix.time,
+          "lat" to fix.lat,
+          "lon" to fix.lon,
+          "accuracy" to fix.accuracy,
+          "altitude" to fix.altitude,
+          "altitudeAccuracy" to fix.altitudeAccuracy,
+          "speed" to fix.speed,
+          "speedAccuracy" to fix.speedAccuracy,
+        )
+      }
+    }
+  }
+
+  private fun record(begin: (Long) -> Unit) {
+    check(hasPreciseLocation(context)) { "no permission for the precise location" }
+    begin(System.currentTimeMillis())
+    RecorderService.start(context)
+  }
+
+  private fun answerAccess(promise: Promise) = permissions.getPermissions(
+    { answer ->
+      val locations = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+      promise.resolve(
+        mapOf(
+          "location" to when {
+            hasPreciseLocation(context) -> "precise"
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+              PackageManager.PERMISSION_GRANTED -> "approximate"
+            else -> "none"
+          },
+          "canAskAgain" to (answer[Manifest.permission.ACCESS_FINE_LOCATION]?.canAskAgain ?: true),
+          "hasReceiver" to (LocationManager.GPS_PROVIDER in locations.allProviders),
+          "locationOn" to locations.isProviderEnabled(LocationManager.GPS_PROVIDER),
+          "notifications" to NotificationManagerCompat.from(context).areNotificationsEnabled(),
+        ),
+      )
+    },
+    Manifest.permission.ACCESS_FINE_LOCATION,
+  )
+}
+
+private fun Recording.toMap() = present(
+  "id" to id,
+  "startedAt" to startedAt,
+  "endedAt" to endedAt,
+  "segments" to segments.map {
+    present("id" to it.id, "startedAt" to it.startedAt, "endedAt" to it.endedAt)
+  },
+)
+
+/** What is not known is left out, not null, as in packages/core. */
+private fun present(vararg entries: Pair<String, Any?>) = entries.toMap().filterValues { it != null }

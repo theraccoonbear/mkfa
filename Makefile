@@ -2,7 +2,7 @@
 DEV := scripts/dev.sh
 DEPS := node_modules/.package-lock.json
 
-.PHONY: check test script-test stack-test format apk web web-test
+.PHONY: check test script-test stack-test format apk recorder-test web web-test
 check: $(DEPS)
 	$(DEV) npm run check
 
@@ -29,6 +29,12 @@ format: $(DEPS)
 VARIANT ?= release
 apk: $(DEPS)
 	scripts/android.sh apps/mobile/build-apk.sh $(VARIANT)
+
+# Feeds the app a track on an emulator, which needs KVM. Gradle and the emulator
+# run one after the other.
+recorder-test: $(DEPS)
+	scripts/android.sh apps/mobile/build-apk.sh test
+	scripts/android.sh --emulator apps/mobile/e2e/run.sh
 
 # The browser build in build/web, for a site that serves it under this path.
 MKFA_WEB_BASE ?= /mkfa

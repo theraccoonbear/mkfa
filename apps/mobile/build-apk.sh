@@ -1,16 +1,27 @@
 #!/usr/bin/env bash
 # Build build/apk/mkfa-VARIANT.apk. Runs in the Android container: make apk.
 #
-# Usage: build-apk.sh [release|debug]
+# Usage: build-apk.sh [release|debug|test]
 #   release  runs on its own, JavaScript included
 #   debug    development build: loads JavaScript from a running Metro server
-#   MKFA_ABIS=LIST  comma-separated ABIs (default arm64-v8a)
+#   test     runs the recorder's unit tests and builds what e2e/run.sh needs in
+#            build/apk-test: the release app for the emulator, and the
+#            recorder's instrumented tests
+#   MKFA_ABIS=LIST  comma-separated ABIs (default arm64-v8a, for test x86_64)
 #
-# Both are signed with the public debug key of Expo's template; there is no
+# All are signed with the public debug key of Expo's template; there is no
 # release key.
 set -euo pipefail
 variant=${1:-release}
-case $variant in release | debug) ;; *) echo "usage: build-apk.sh [release|debug]" >&2; exit 2 ;; esac
+abis=arm64-v8a
+case $variant in
+    release | debug) tasks=(":app:assemble${variant^}") ;;
+    test)
+        tasks=(:app:assembleRelease :recorder:testReleaseUnitTest :recorder:assembleReleaseAndroidTest)
+        abis=x86_64
+        ;;
+    *) echo "usage: build-apk.sh [release|debug|test]" >&2; exit 2 ;;
+esac
 cd "$(dirname "$0")"
 export EXPO_NO_TELEMETRY=1
 npx --no-install expo prebuild --platform android --no-install --clean
@@ -22,10 +33,19 @@ cd android
     -Pkotlin.compiler.execution.strategy=in-process \
     -Pandroid.builder.sdkDownload=false \
     -Pandroid.cmakeVersion=3.30.5 \
-    -PreactNativeArchitectures="${MKFA_ABIS:-arm64-v8a}" \
-    ":app:assemble${variant^}"
+    -PreactNativeArchitectures="${MKFA_ABIS:-$abis}" \
+    "${tasks[@]}"
+apks=app/build/outputs/apk
+if [ "$variant" = test ]; then
+    out=../../../build/apk-test
+    mkdir -p "$out"
+    cp "$apks/release/app-release.apk" "$out/app.apk"
+    cp ../modules/recorder/android/build/outputs/apk/androidTest/release/*.apk "$out/recorder-test.apk"
+    ls -l "$out"
+    exit
+fi
 out=../../../build/apk
 mkdir -p "$out"
-cp "app/build/outputs/apk/$variant/app-$variant.apk" "$out/mkfa-$variant.apk"
+cp "$apks/$variant/app-$variant.apk" "$out/mkfa-$variant.apk"
 "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$out/mkfa-$variant.apk"
 ls -l "$out/mkfa-$variant.apk"
