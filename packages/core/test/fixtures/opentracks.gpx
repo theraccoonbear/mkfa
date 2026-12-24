@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx
+version="1.1"
+creator="OpenTracks"
+xmlns="http://www.topografix.com/GPX/1/1"
+xmlns:topografix="http://www.topografix.com/GPX/Private/TopoGrafix/0/1"
+xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+xmlns:opentracks="http://opentracksapp.com/xmlschemas/v1"
+xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v2"
+xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
+<trk>
+<name><![CDATA[2026-01-02T16:04+01]]></name>
+<desc><![CDATA[]]></desc>
+<type><![CDATA[unknown]]></type>
+<extensions>
+<topografix:color>c0c0c0</topografix:color>
+<opentracks:trackid>00000000-0000-0000-0000-000000000000</opentracks:trackid>
+</extensions>
+<trkseg>
+<trkpt lat="43.418" lon="-89.73">
+<ele>294.2</ele>
+<time>2026-01-02T16:04:05.123+01:00</time>
+<extensions><gpxtpx:TrackPointExtension><gpxtpx:speed>1.2</gpxtpx:speed></gpxtpx:TrackPointExtension></extensions>
+</trkpt>
+</trkseg>
+<trkseg>
+<trkpt lat="43.4181" lon="-89.7301">
+<time>2026-01-02T16:05:05.123+01:00</time>
+</trkpt>
+</trkseg>
+</trk>
+</gpx>

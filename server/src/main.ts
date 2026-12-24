@@ -4,6 +4,7 @@ import {
   readLandSources,
   readLogLevel,
   readPort,
+  readServeRole,
   readServerConfig,
   readTrustedProxies,
   requireDatabaseEnv,
@@ -60,9 +61,10 @@ async function serve(): Promise<void> {
 
 async function runMigrations(): Promise<void> {
   requireDatabaseEnv(process.env);
+  const role = readServeRole(process.env);
   const sql = postgres({ max: 1, connect_timeout: 10, onnotice: false });
   try {
-    await migrate(sql, await loadMigrations(), log);
+    await migrate(sql, await loadMigrations(), role, log);
   } finally {
     await sql.end();
   }

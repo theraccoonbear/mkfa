@@ -7,14 +7,13 @@ x-server: &server
   build:
     context: .
     dockerfile: server/Dockerfile
-  environment:
+  environment: &environment
     PGHOST: db
-    PGUSER: mkfa
     PGDATABASE: mkfa
-    PGPASSWORD: ${POSTGRES_PASSWORD:?set it in the environment or .env}
     LOG_LEVEL: ${LOG_LEVEL:-info}
-    LAND_SOURCES: ${LAND_SOURCES:-}
-    TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+    # The role of the server (ADR-1017); migrate replaces both and creates it.
+    PGUSER: &serve-user mkfa_serve
+    PGPASSWORD: &serve-password ${SERVE_PASSWORD:?set it in the environment or .env}
   read_only: true
   cap_drop: [ALL]
   security_opt: ['no-new-privileges:true']
@@ -42,6 +41,12 @@ services:
   migrate:
     <<: *server
     command: migrate
+    environment:
+      <<: *environment
+      PGUSER: mkfa
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set it in the environment or .env}
+      SERVE_USER: *serve-user
+      SERVE_PASSWORD: *serve-password
     healthcheck:
       disable: true
     depends_on:
@@ -50,6 +55,10 @@ services:
 
   server:
     <<: *server
+    environment:
+      <<: *environment
+      LAND_SOURCES: ${LAND_SOURCES:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     ports:
       - '127.0.0.1:${MKFA_PORT:-3000}:3000'
     healthcheck:

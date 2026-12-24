@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import {
   readLandSources,
   readLogLevel,
+  readServeRole,
   readServerConfig,
   readTrustedProxies,
   requireDatabaseEnv,
@@ -41,4 +42,17 @@ test('TRUSTED_PROXIES takes addresses and ranges, and refuses the rest', () => {
   for (const TRUSTED_PROXIES of ['true', '0.0.0.0/0', '10.0.0.0/33', '10.0.0.0/8/1', '1']) {
     expect(() => readTrustedProxies({ TRUSTED_PROXIES })).toThrow('TRUSTED_PROXIES');
   }
+});
+
+test('the serve role needs a password and a plain name', () => {
+  expect(() => readServeRole({ SERVE_USER: 'a', SERVE_PASSWORD: '' })).toThrow(
+    'not set: SERVE_PASSWORD',
+  );
+  for (const SERVE_USER of ['a"b', 'a b', 'A', 'a;b', 'a\n', 'a'.repeat(64)]) {
+    expect(() => readServeRole({ SERVE_USER, SERVE_PASSWORD: 'x' })).toThrow('SERVE_USER');
+  }
+  expect(readServeRole({ SERVE_USER: 'mkfa_serve', SERVE_PASSWORD: "'x" })).toEqual({
+    user: 'mkfa_serve',
+    password: "'x",
+  });
 });
