@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<gpx version="1.1" creator="OsmAnd" xmlns="http://www.topografix.com/GPX/1/1" xmlns:osmand="https://osmand.net" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
+  <metadata>
+    <name>2026-01-02_15-04_Fri</name>
+  </metadata>
+  <trk>
+    <trkseg>
+      <trkpt lat="43.418" lon="-89.73">
+        <ele>294.2</ele>
+        <time>2026-01-02T15:04:05Z</time>
+        <hdop>2</hdop>
+        <extensions>
+          <osmand:speed>1.079</osmand:speed>
+        </extensions>
+      </trkpt>
+    </trkseg>
+    <trkseg>
+      <trkpt lat="43.4181" lon="-89.7301" />
+      <trkpt lat="43.4182" lon="-89.7302">
+        <ele>-1.5</ele>
+        <hdop>6</hdop>
+      </trkpt>
+    </trkseg>
+  </trk>
+  <extensions>
+    <osmand:route><osmand:segment id="1" length="150" startTrkptIdx="0"/></osmand:route>
+  </extensions>
+</gpx>
