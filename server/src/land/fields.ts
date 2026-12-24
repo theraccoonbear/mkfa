@@ -13,6 +13,12 @@ export function isoDate(year: string, month?: string, day?: string): string | un
   return real ? date : undefined;
 }
 
+/** The UTC day of a time in milliseconds, as ArcGIS sends dates; absent unless it is one. */
+export function dayOf(value: unknown): string | undefined {
+  const date = new Date(typeof value === 'number' ? value : NaN);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString().slice(0, 10);
+}
+
 type Present<T> = { [K in keyof T]: Exclude<T[K], undefined> };
 
 /** The object without its undefined fields, or undefined when none is left. */

@@ -1,6 +1,7 @@
 import type { LatLon } from '@mkfa/core';
 import { ExpiringCache } from '../expiring-cache.ts';
 import { SafeError } from '../log.ts';
+import { dayOf } from './fields.ts';
 
 /** Room for the largest pages seen (105 kB) and for a building with hundreds of parcels. */
 const MAX_BYTES = 512 * 1024;
@@ -23,6 +24,7 @@ export class ArcgisLayer {
   readonly #url: string;
   readonly #fetch: typeof fetch;
   readonly #info = new ExpiringCache<LayerInfo>(INFO_MS, 1);
+  readonly #latest = new ExpiringCache<string>(INFO_MS, 1);
 
   constructor(url: string, fetcher: typeof fetch) {
     this.#url = url;
@@ -36,13 +38,36 @@ export class ArcgisLayer {
   async #askInfo(signal: AbortSignal): Promise<LayerInfo> {
     const { copyrightText, editingInfo } = await this.#request('', { f: 'json' }, signal);
     const edited = isObject(editingInfo) ? editingInfo.dataLastEditDate : undefined;
-    const date = new Date(typeof edited === 'number' ? edited : NaN);
-    if (Number.isNaN(date.getTime())) throw new SafeError('source gives no date');
+    const date = dayOf(edited);
+    if (date === undefined) throw new SafeError('source gives no date');
     const attribution = typeof copyrightText === 'string' ? copyrightText.trim() : '';
     if (attribution === '' || attribution.length > MAX_ATTRIBUTION) {
       throw new SafeError('source gives no usable attribution');
     }
-    return { date: date.toISOString().slice(0, 10), attribution };
+    return { date, attribution };
+  }
+
+  /** The newest day in a date field, YYYY-MM-DD, for layers whose description gives no date. */
+  latest(field: string, signal: AbortSignal): Promise<string> {
+    return this.#latest.get(field, () => this.#askLatest(field, signal));
+  }
+
+  async #askLatest(field: string, signal: AbortSignal): Promise<string> {
+    const statistic = {
+      statisticType: 'max',
+      onStatisticField: field,
+      outStatisticFieldName: 'latest',
+    };
+    const { features } = await this.#request(
+      '/query',
+      { f: 'json', where: '1=1', outStatistics: JSON.stringify([statistic]) },
+      signal,
+    );
+    const [first] = Array.isArray(features) ? (features as unknown[]) : [];
+    const attributes = isObject(first) ? first.attributes : undefined;
+    const day = isObject(attributes) ? dayOf(attributes.latest) : undefined;
+    if (day === undefined) throw new SafeError('source gives no date');
+    return day;
   }
 
   /** The attributes of every feature that covers the point, with coded values spelled out. */

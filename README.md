@@ -39,7 +39,7 @@ The image has the commands `serve` (default), `migrate` and `healthcheck [PATH]`
 | `SERVE_USER`, `SERVE_PASSWORD` | Required by `migrate`: the role `serve` connects as, which `migrate` creates and updates ([ADR-1017](docs/adr/1017-serve-has-its-own-database-role.md)) |
 | `HOST`, `PORT` | Listening address, default `0.0.0.0` and `3000` |
 | `LOG_LEVEL` | Default `info` |
-| `LAND_SOURCES` | Default `pad-us`; read [ADR-1008](docs/adr/1008-land-sources.md) before adding `wi-parcels` |
+| `LAND_SOURCES` | Default `pad-us`; read [ADR-1008](docs/adr/1008-land-sources.md) before adding `wi-parcels` and [ADR-1019](docs/adr/1019-minnesota-parcels.md) before adding `mn-metro-parcels` |
 | `TRUSTED_PROXIES` | Addresses or CIDR ranges of the proxy in front, as the server sees them. Without it all clients behind a proxy share one rate limit |
 
 What is known about a point:
