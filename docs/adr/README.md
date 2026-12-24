@@ -12,6 +12,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1002](1002-moving-time-and-elevation-noise.md) | Accepted | Moving time from a 15 s window, elevation gain between turning points |
 | [1003](1003-gpx-with-a-reader-of-our-own.md) | Accepted | GPX is read with a small strict XML reader of our own |
 | [1007](1007-backend-runtime-and-migrations.md) | Accepted | Backend runs TypeScript directly, plain SQL through postgres.js, own migration runner |
+| [1008](1008-land-sources.md) | Accepted | PAD-US is on by default, Wisconsin parcels are built but off |
 | [1017](1017-serve-has-its-own-database-role.md) | Accepted | `migrate` creates the database role of `serve` and grants its rights |
 | [1024](1024-images-from-the-first-registry-that-answers.md) | Accepted | Images come by digest from the first registry that answers |
 <!-- adr-index:end -->

@@ -2,3 +2,4 @@ build/
 .claude/
 package-lock.json
 *.md
+server/test/land/recordings/

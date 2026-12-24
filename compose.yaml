@@ -59,6 +59,10 @@ services:
 
   server:
     <<: *server
+    environment:
+      <<: *environment
+      LAND_SOURCES: ${LAND_SOURCES:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     ports:
       - '127.0.0.1:${MKFA_PORT:-3000}:3000'
     healthcheck:

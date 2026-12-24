@@ -1,12 +1,15 @@
 import postgres from 'postgres';
 import { buildApp } from './app.ts';
 import {
+  readLandSources,
   readLogLevel,
   readPort,
   readServeRole,
   readServerConfig,
+  readTrustedProxies,
   requireDatabaseEnv,
 } from './config.ts';
+import { DEFAULT_LAND_SOURCES, LAND_SOURCES } from './land/sources.ts';
 import { createLogger, SafeError } from './log.ts';
 import { appliedMigrations, loadMigrations, migrate } from './migrations.ts';
 import { checkReadiness } from './readiness.ts';
@@ -20,6 +23,12 @@ let log = createLogger('info');
 
 async function serve(): Promise<void> {
   const { host, port } = readServerConfig(process.env);
+  const trustedProxies = readTrustedProxies(process.env);
+  const landSources = readLandSources(
+    process.env,
+    Object.keys(LAND_SOURCES),
+    DEFAULT_LAND_SOURCES,
+  ).flatMap((id) => LAND_SOURCES[id]?.(fetch) ?? []);
   requireDatabaseEnv(process.env);
   const migrations = await loadMigrations();
   const sql = postgres({
@@ -27,7 +36,10 @@ async function serve(): Promise<void> {
     query_timeout: DATABASE_TIMEOUT,
     onnotice: false,
   });
-  const app = buildApp(log, () => checkReadiness(() => appliedMigrations(sql), migrations, log));
+  const app = buildApp(log, () => checkReadiness(() => appliedMigrations(sql), migrations, log), {
+    landSources,
+    trustedProxies,
+  });
 
   let stopping = false;
   const stop = async (signal: string) => {

@@ -27,4 +27,5 @@ exec docker run --rm --init "${tty[@]}" \
     -v "$ROOT:$ROOT" -w "$ROOT" -e HOME="$ROOT/build/home" \
     -e COMPOSE_PROJECT_NAME -e POSTGRES_PASSWORD -e SERVE_PASSWORD -e MKFA_IMAGE -e MKFA_PORT -e LOG_LEVEL \
     -e MKFA_NODE_IMAGE -e MKFA_POSTGIS_IMAGE \
+    -e LAND_SOURCES -e TRUSTED_PROXIES \
     "$IMAGE" docker compose "$@"

@@ -19,7 +19,7 @@ Planned: `apps/mobile` (M2).
 - **Point**: one GPS fix: position, time, and accuracy or altitude when known.
 - **Route**: the ordered points of one recording. Private by default.
 - **Recorder**: the native module that writes points to on-device storage (ADR-0001).
-- **Source**: an outside GIS service, reached only through its backend adapter (ADR-0002).
+- **Source**: an outside GIS service, reached only through its backend adapter in `server/src/land` (ADR-0002, ADR-1008).
 
 ## Milestones
 
