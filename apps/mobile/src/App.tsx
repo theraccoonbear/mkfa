@@ -1,13 +1,12 @@
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { RouteScreen } from './RouteScreen';
-import { syntheticRoute } from './syntheticRoute';
+import { RecordScreen } from './record/RecordScreen';
 
 export function App() {
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="dark-content" />
-      <RouteScreen route={syntheticRoute} />
+      <RecordScreen />
     </SafeAreaProvider>
   );
 }
