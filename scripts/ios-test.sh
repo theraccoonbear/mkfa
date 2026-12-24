@@ -5,7 +5,7 @@ set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-mkdir -p "$T/bin" "$T/home"
+mkdir -p "$T/bin"
 fail=0
 result() { # NAME OK
     if [ "$2" = 1 ]; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi
@@ -91,7 +91,7 @@ esac
 STUB
 smoke() { # NAME LIVES SCREEN WANT TEXT
     : >"$STUB_LOG"
-    HOME=$T/home SIM_DEVICE=d SIM_RUNTIME=r MKFA_SMOKE_LIMIT=4 MKFA_SMOKE_STAY=3 \
+    SIM_DEVICE=d SIM_RUNTIME=r MKFA_SMOKE_LIMIT=4 MKFA_SMOKE_STAY=3 \
         MKFA_SMOKE_OUT=$T/out MKFA_SMOKE_LOGS=$T/logs STUB_LIVES=$2 STUB_SCREEN=$3 \
         "$ROOT/scripts/ios-smoke.sh" app.zip >"$T/smoke" 2>&1
     status=$?

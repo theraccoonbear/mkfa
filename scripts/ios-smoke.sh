@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Start the app in a new simulator. It must show the distance label and still
 # run some time later. Writes build/ios/screenshot.png, also when the check
-# fails; crash reports go to build/ios-logs.
+# fails; the app's log then goes to build/ios-logs/app.log.
 #
 # Usage: scripts/ios.sh scripts/ios-smoke.sh APP.zip
 #   MKFA_SMOKE_LIMIT=N  seconds until the label must show (default 120)
@@ -16,7 +16,6 @@ STAY=${MKFA_SMOKE_STAY:-30}
 LABEL='^[[:space:]]*[0-9]+\.[0-9]{2} km[[:space:]]*$'
 shot=${MKFA_SMOKE_OUT:-$ROOT/build/ios}/screenshot.png
 logs=${MKFA_SMOKE_LOGS:-$ROOT/build/ios-logs}
-reports=$HOME/Library/Logs/DiagnosticReports
 mkdir -p "${shot%/*}" "$logs"
 rm -f "$shot"
 
@@ -37,9 +36,6 @@ die() {
     xcrun simctl spawn "$udid" log show --last 5m --style compact \
         --predicate 'process == "mkfa"' >"$logs/app.log" 2>&1 || true
     grep -iE 'fatal|exception|error' "$logs/app.log" | head -n 20 >&2 || true
-    # the report is written a moment after the crash
-    sleep 5
-    cp "$reports"/mkfa-*.ips "$logs/" 2>/dev/null || true
     exit 1
 }
 
