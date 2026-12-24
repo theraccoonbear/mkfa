@@ -17,7 +17,7 @@ npx --no-install expo prebuild --platform android --no-install --clean
 cd android
 # sdkDownload=false: a component missing from the image fails the build instead
 # of being fetched unpinned.
-gradle --no-daemon --build-cache --max-workers=2 \
+../../../scripts/gradle-retry.sh --no-daemon --build-cache --max-workers=2 \
     -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1g" \
     -Pkotlin.compiler.execution.strategy=in-process \
     -Pandroid.builder.sdkDownload=false \

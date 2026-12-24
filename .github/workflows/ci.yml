@@ -26,7 +26,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/apk
-          key: apk-${{ hashFiles('apps/mobile/**', 'packages/**', 'docker/android/**', 'scripts/android.sh', 'scripts/dev.sh', 'Makefile', 'node.ref', 'package.json', 'package-lock.json') }}
+          key: apk-${{ hashFiles('apps/mobile/**', 'packages/**', 'docker/android/**', 'scripts/android.sh', 'scripts/gradle-retry.sh', 'scripts/dev.sh', 'Makefile', 'node.ref', 'package.json', 'package-lock.json') }}
       - if: steps.apk.outputs.cache-hit != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
