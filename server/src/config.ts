@@ -5,6 +5,12 @@ export interface ServerConfig {
   port: number;
 }
 
+/** The role `serve` connects as, which `migrate` maintains. */
+export interface ServeRole {
+  user: string;
+  password: string;
+}
+
 type Env = Record<string, string | undefined>;
 
 const LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'];
@@ -28,6 +34,19 @@ export function readLogLevel(env: Env): string {
 
 /** The postgres client reads the PG* variables itself but would fall back to defaults for missing ones. */
 export function requireDatabaseEnv(env: Env): void {
-  const missing = ['PGHOST', 'PGUSER', 'PGPASSWORD', 'PGDATABASE'].filter((name) => !env[name]);
+  requireEnv(env, ['PGHOST', 'PGUSER', 'PGPASSWORD', 'PGDATABASE']);
+}
+
+export function readServeRole(env: Env): ServeRole {
+  requireEnv(env, ['SERVE_USER', 'SERVE_PASSWORD']);
+  const { SERVE_USER: user = '', SERVE_PASSWORD: password = '' } = env;
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(user)) {
+    throw new SafeError('SERVE_USER is not lower-case letters, digits and underscores');
+  }
+  return { user, password };
+}
+
+function requireEnv(env: Env, names: string[]): void {
+  const missing = names.filter((name) => !env[name]);
   if (missing.length > 0) throw new SafeError(`not set: ${missing.join(', ')}`);
 }

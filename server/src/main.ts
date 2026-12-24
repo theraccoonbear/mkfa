@@ -1,6 +1,12 @@
 import postgres from 'postgres';
 import { buildApp } from './app.ts';
-import { readLogLevel, readPort, readServerConfig, requireDatabaseEnv } from './config.ts';
+import {
+  readLogLevel,
+  readPort,
+  readServeRole,
+  readServerConfig,
+  requireDatabaseEnv,
+} from './config.ts';
 import { createLogger, SafeError } from './log.ts';
 import { appliedMigrations, loadMigrations, migrate } from './migrations.ts';
 import { checkReadiness } from './readiness.ts';
@@ -43,9 +49,10 @@ async function serve(): Promise<void> {
 
 async function runMigrations(): Promise<void> {
   requireDatabaseEnv(process.env);
+  const role = readServeRole(process.env);
   const sql = postgres({ max: 1, connect_timeout: 10, onnotice: false });
   try {
-    await migrate(sql, await loadMigrations(), log);
+    await migrate(sql, await loadMigrations(), role, log);
   } finally {
     await sql.end();
   }
