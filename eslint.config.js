@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint';
 export default tseslint.config(
   {
     ignores: [
-      'build/',
+      '**/build/',
       '.claude/',
       '**/node_modules/',
       'apps/mobile/android/',

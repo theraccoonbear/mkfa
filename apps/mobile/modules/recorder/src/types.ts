@@ -1,0 +1,77 @@
+import type { SegmentedPoint } from '@mkfa/core';
+
+/** What a platform says about recording a route. Nothing here is specific to one platform. */
+export interface Recorder {
+  /** False where nothing can be recorded; every other member then fails. */
+  readonly available: boolean;
+  access(): Promise<Access>;
+  /** Shows the system's questions, as far as it still shows them. */
+  requestAccess(): Promise<Access>;
+  /** Opens the place where location is switched on for the whole device. */
+  openLocationSettings(): Promise<void>;
+
+  state(): Promise<RecorderState>;
+  /** The app has to be visible, access has to be granted and no recording may be unfinished. */
+  start(): Promise<void>;
+  pause(): Promise<void>;
+  /** Goes on with a paused or interrupted recording, in a new segment. */
+  resume(): Promise<void>;
+  /** The id of the finished recording; nothing when it had no fix and was dropped. */
+  stop(): Promise<number | null>;
+
+  lastFinished(): Promise<Recording | null>;
+  /**
+   * The next fixes of a recording after the fix with this id, in the order they
+   * came. May return only some of them: read on until there are none.
+   */
+  fixes(recording: number, after: number): Promise<Fix[]>;
+}
+
+export interface Access {
+  readonly location: 'precise' | 'approximate' | 'none';
+  /** False when the system no longer shows its question, so that only its settings help. */
+  readonly canAskAgain: boolean;
+  /** Whether the device can receive satellite positions at all. */
+  readonly hasReceiver: boolean;
+  /** Whether location is switched on for the whole device. */
+  readonly locationOn: boolean;
+  readonly notifications: boolean;
+}
+
+export interface RecorderState {
+  /** `interrupted`: a recording is unfinished, but nothing is being recorded. */
+  readonly status: 'idle' | 'recording' | 'paused' | 'interrupted';
+  /** The unfinished recording. */
+  readonly recording?: Recording;
+  /** Why a running recording stores nothing at the moment. */
+  readonly problem?: 'locationOff' | 'storage';
+}
+
+export interface Recording {
+  readonly id: number;
+  /** Unix time in milliseconds, like every time here. */
+  readonly startedAt: number;
+  readonly endedAt?: number;
+  readonly segments: readonly RecordedSegment[];
+}
+
+/** A stretch between start, pause, resume and interruptions. */
+export interface RecordedSegment {
+  readonly id: number;
+  readonly startedAt: number;
+  /** Missing while it runs, and when it was cut off. */
+  readonly endedAt?: number;
+}
+
+/** A fix as the platform gave it: not filtered, smoothed or corrected. */
+export interface Fix extends SegmentedPoint {
+  readonly id: number;
+  /** Metres above the WGS84 ellipsoid, not above sea level. */
+  readonly altitude?: number;
+  /** Metres. */
+  readonly altitudeAccuracy?: number;
+  /** Metres per second, measured by the receiver and not derived from positions. */
+  readonly speed?: number;
+  /** Metres per second. */
+  readonly speedAccuracy?: number;
+}

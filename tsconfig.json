@@ -11,5 +11,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["packages/*/src", "packages/*/test", "server/src", "server/test"]
+  "include": ["packages/*/src", "packages/*/test", "server/src", "server/test", "apps/mobile/e2e"]
 }

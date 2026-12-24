@@ -7,5 +7,5 @@
     "allowImportingTsExtensions": true,
     "types": ["jest", "geojson", "expo/types"]
   },
-  "include": ["app.config.ts", "index.ts", "src", "test"]
+  "include": ["app.config.ts", "index.ts", "modules", "src", "test"]
 }

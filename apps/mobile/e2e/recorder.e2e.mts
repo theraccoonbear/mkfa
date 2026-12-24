@@ -1,0 +1,263 @@
+/**
+ * Drives the release app on an emulator with a computed track as mock
+ * locations. What the database has to hold follows from the track that was fed.
+ */
+import geodesic from 'geographiclib-geodesic';
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import {
+  adb,
+  APP,
+  appPid,
+  booted,
+  instrument,
+  notifications,
+  open,
+  query,
+  see,
+  shell,
+  storedFixes,
+  tap,
+  until,
+  whiteness,
+  type Row,
+} from './device.mts';
+
+const root = join(import.meta.dirname, '../../..');
+const apks = join(root, 'build/apk-test');
+const DEVICE_TRACK = '/data/local/tmp/track.csv';
+
+/** A straight walk of 1.5 m/s in Devil's Lake State Park, one fix a second: computed, not recorded. */
+const startTime = Date.now();
+const track = Array.from({ length: 400 }, (_, i): Omit<Row, 'segment'> => {
+  const { lat2, lon2 } = geodesic.Geodesic.WGS84.Direct(43.418, -89.745, 60, i * 1.5);
+  assert(lat2 !== undefined && lon2 !== undefined);
+  // Every tenth fix has a position only.
+  const known = i % 10 !== 9;
+  return {
+    time: startTime + i * 1000,
+    lat: lat2,
+    lon: lon2,
+    accuracy: 3.5 + (i % 4),
+    altitude: known ? 290 + i / 8 : null,
+    altitude_accuracy: known ? 2.5 : null,
+    speed: known ? 1.5 : null,
+    speed_accuracy: known ? 0.25 : null,
+  };
+});
+
+const feed = (from: number, to: number) =>
+  instrument('Feed', { track: DEVICE_TRACK, from: String(from), to: String(to) });
+const expected = (from: number, to: number, segment: number) =>
+  track.slice(from, to).map((fix) => ({ segment, ...fix }));
+const kilometres = (points: number) => ((points * 1.5) / 1000).toFixed(2);
+const stateOf = (rows: readonly Row[]) => rows.map((row) => ({ ...row }));
+
+await booted();
+await adb('install', '-r', join(apks, 'app.apk'));
+await adb('install', '-r', '-t', join(apks, 'recorder-test.apk'));
+await shell(`appops set ${APP}.recorder.test android:mock_location allow`);
+const trackFile = join(root, 'build/emulator/track.csv');
+await writeFile(
+  trackFile,
+  track
+    .map((fix) =>
+      Object.values(fix)
+        .map((value) => value ?? '')
+        .join(','),
+    )
+    .join('\n'),
+);
+await adb('push', trackFile, DEVICE_TRACK);
+await shell(`chmod 644 ${DEVICE_TRACK}`);
+await adb('logcat', '-G', '16M');
+
+test('the store on the SQLite of the device', () => instrument('RecordingStoreTest'));
+
+test('only the permissions that the app uses are requested', async () => {
+  const dump = await shell(`dumpsys package ${APP}`);
+  const requested = /requested permissions:\n((?: {6}\S.*\n)+)/.exec(dump)?.[1] ?? '';
+  const names = requested
+    .trim()
+    .split(/\s*\n\s*/)
+    .map((line) => line.replace(/:.*/, ''))
+    .sort();
+  assert.deepEqual(names, [
+    'android.permission.ACCESS_COARSE_LOCATION',
+    'android.permission.ACCESS_FINE_LOCATION',
+    'android.permission.ACCESS_NETWORK_STATE',
+    'android.permission.FOREGROUND_SERVICE',
+    'android.permission.FOREGROUND_SERVICE_LOCATION',
+    'android.permission.INTERNET',
+    'android.permission.POST_NOTIFICATIONS',
+    `${APP}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`,
+  ]);
+});
+
+test('refusal, approximate location and location switched off are shown', async () => {
+  await shell('cmd location set-location-enabled false');
+  await open();
+  await tap('Start');
+  await see('To draw and measure your route, .*');
+  await tap('Continue');
+  await tap('(?i)don.t allow');
+  // Notifications are asked for in the same request.
+  await tap('(?i)don.t allow');
+  await see('Without access to your location .*');
+  await tap('Ask again');
+  await tap('Approximate.*');
+  await tap('(?i)while using the app');
+  await tap('(?i)allow');
+  await see('Only your approximate location is allowed.*');
+  await shell(`pm grant ${APP} android.permission.ACCESS_FINE_LOCATION`);
+  await shell(`am force-stop ${APP}`);
+  await open();
+  await tap('Start');
+  await see('Location is switched off on this device.*');
+  await tap('Not now');
+  await shell('cmd location set-location-enabled true');
+  assert.deepEqual(await query('SELECT * FROM recording'), []);
+});
+
+test('a recording survives lock, swiping away, a kill, lost signal and a pause', async () => {
+  // Feeding nothing replaces the emulator's own GPS, whose position is not on the track.
+  await feed(0, 0);
+  await tap('Start');
+  await see('Waiting for the first position.*');
+  await feed(0, 20);
+  await see(`${kilometres(19)} km`);
+  assert.match(await notifications(), /Recording your route/);
+  // The tree of views knows the numbers even when the map covers them.
+  const white = await whiteness(200, 72, 520, 168);
+  assert(white > 0.4, `the numbers are visible, on a panel that is ${white} white`);
+
+  await shell('input keyevent SLEEP');
+  await feed(20, 40);
+  await shell('input keyevent WAKEUP');
+  await shell('wm dismiss-keyguard');
+
+  const pid = await appPid();
+  const task = /taskId=(\d+)/.exec(await shell(`am stack list | grep ${APP}`))?.[1];
+  assert(task, 'the app has a task');
+  await shell(`am stack remove ${task}`);
+  await feed(40, 60);
+  assert.equal(await appPid(), pid, 'the process outlives its task');
+  assert.deepEqual(stateOf(await storedFixes()), expected(0, 60, 0));
+
+  // Killed while the track goes on; the system has to bring the service back.
+  const feeding = feed(60, 140);
+  await until('fixes before the kill', async () => (await storedFixes()).length >= 80);
+  await shell(`kill -9 ${pid}`);
+  const atKill = (await storedFixes()).length;
+  await feeding;
+  const rows = await storedFixes();
+  const before = rows.filter((row) => row.segment === 0).length;
+  const after = rows.length - before;
+  assert.notEqual(await appPid(), pid);
+  assert(before >= atKill, 'what was stored before the kill is still there');
+  assert(after > 0, 'the system restarted the service');
+  assert.deepEqual(stateOf(rows), [...expected(0, before, 0), ...expected(140 - after, 140, 1)]);
+  console.log(`the kill cost ${140 - after - before} fixes`);
+
+  // The track goes on 20 s later: longer than ADR-1005 connects.
+  await feed(160, 180);
+  await open();
+  const walked = before - 1 + (after - 1) + 19;
+  await see(`${kilometres(walked)} km`);
+
+  await tap('Pause');
+  await see('Resume');
+  await feed(180, 185);
+  await tap('Resume');
+  await see('Pause');
+  await feed(200, 210);
+  await see(`${kilometres(walked + 9)} km`);
+  await tap('Stop');
+  await see('Start');
+  assert.deepEqual(stateOf(await storedFixes()), [
+    ...expected(0, before, 0),
+    ...expected(140 - after, 140, 1),
+    ...expected(160, 180, 1),
+    ...expected(200, 210, 2),
+  ]);
+  const [recording] = await query<{ ended_at: number | null }>('SELECT ended_at FROM recording');
+  assert.equal(typeof recording?.ended_at, 'number');
+  assert.equal(
+    await shell(`dumpsys activity services ${APP} | grep -c RecorderService || true`),
+    '0',
+  );
+});
+
+test('after a stop by the user or a reboot the app says that it was interrupted', async () => {
+  await tap('Start');
+  await see('Pause');
+  await feed(220, 230);
+  // What the Stop button of Android's task manager does.
+  await shell(`cmd activity stop-app ${APP}`);
+  await feed(230, 235);
+  await open();
+  await see('The recording was interrupted at .*');
+  assert.deepEqual(stateOf(await storedFixes()), expected(220, 230, 0));
+
+  await tap('Resume');
+  await see('Pause');
+  await feed(240, 250);
+  await adb('reboot');
+  await sleep(5000);
+  await booted();
+  assert.deepEqual(stateOf(await storedFixes()), [
+    ...expected(220, 230, 0),
+    ...expected(240, 250, 1),
+  ]);
+  await open();
+  await see('The recording was interrupted at .*');
+  await tap('Stop');
+  await see(`${kilometres(18)} km`);
+  const recordings = await query<{ ended_at: number }>(
+    'SELECT ended_at FROM recording ORDER BY id',
+  );
+  assert.equal(recordings.length, 2);
+  assert.equal(recordings[1]?.ended_at, track[249]?.time, 'it ends with its last fix');
+
+  await shell(`am force-stop ${APP}`);
+  await open();
+  await tap('Show last recording');
+  await see(`${kilometres(18)} km`);
+});
+
+test('location switched off and access taken away while recording are shown', async () => {
+  await feed(0, 0);
+  await tap('Start');
+  await see('Pause');
+  await feed(300, 305);
+  await shell('cmd location set-location-enabled false');
+  await see('Location is switched off: nothing is being recorded.');
+  assert.match(await notifications(), /Location is off: nothing is being recorded/);
+  await shell('cmd location set-location-enabled true');
+  await feed(310, 315);
+  assert.doesNotMatch(await notifications(), /Location is off/);
+  assert.deepEqual(stateOf(await storedFixes()), [
+    ...expected(300, 305, 0),
+    ...expected(310, 315, 0),
+  ]);
+
+  // Android ends the process, and the restarted service may not use the location.
+  await shell(`pm revoke ${APP} android.permission.ACCESS_FINE_LOCATION`);
+  await until('the notification', async () =>
+    /Recording was interrupted/.test(await notifications()),
+  );
+  await open();
+  await see('The recording was interrupted at .*');
+  await tap('Stop');
+  await see('Start');
+});
+
+test('no position of the track is in the log', async () => {
+  const log = await adb('logcat', '-d', '-b', 'main,system,crash,events');
+  assert(log.includes(APP), 'the log covers the app');
+  const found = log.split('\n').filter((line) => /43\.4\d{4}|89\.7\d{4}/.test(line));
+  assert.deepEqual(found, []);
+});
