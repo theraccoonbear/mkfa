@@ -93,7 +93,8 @@ export function RecordingScreen({
             },
           ]}
         >
-          {shown && (
+          {/* They make room for the question, so that its buttons are seen with large text too. */}
+          {shown && !(asking && beside) && (
             <Numbers
               distance={shown.track.distance}
               duration={elapsedMs(shown.recording, shown.recording.endedAt ?? 0)}
@@ -102,7 +103,7 @@ export function RecordingScreen({
           {message !== undefined && <Text style={styles.message}>{message}</Text>}
           {asking && (
             <Text accessibilityLiveRegion="polite" style={styles.message}>
-              Delete this recording and its route for good?
+              Delete this recording for good?
             </Text>
           )}
           {shown && (

@@ -103,7 +103,10 @@ function Recorder({ openRecordings }: { openRecordings: () => void }) {
             style={[styles.numbers, { top: insets.top + 12 }]}
           />
         )}
-        <View style={[styles.attribution, { right: insets.right }]}>
+        <View
+          style={[styles.attribution, { left: insets.left, right: insets.right }]}
+          pointerEvents="box-none"
+        >
           <Attribution />
         </View>
       </View>
@@ -175,7 +178,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: 'white',
   },
-  attribution: { position: 'absolute', bottom: 0 },
+  attribution: { position: 'absolute', bottom: 0, alignItems: 'flex-end' },
   panel: { gap: 12, paddingTop: 12, backgroundColor: 'white' },
   message: { color: 'black', fontSize: 15 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },

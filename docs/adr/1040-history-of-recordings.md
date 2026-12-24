@@ -17,7 +17,7 @@ The app has to list its finished recordings, show one on the map and delete it (
 
 **If the app is killed in between.** A summary is written by one `UPDATE`, version and numbers together. A recording has either the old summary or the new one, or none, and is calculated when the list is opened the next time. There is no record of progress that could be wrong. The migration itself runs in the transaction of `SQLiteOpenHelper`: it happens completely or again.
 
-**Turned phones and large text.** One recording shows its map beside the numbers when the screen is wider than high, since a map between a title and a panel has no height left for the route. The panel scrolls.
+**Turned phones and large text.** One recording shows its map beside the numbers when the screen is wider than high, since a map between a title and a panel has no height left for the route. The panel scrolls, and the question before deleting takes the place of the numbers there.
 
 **Deleting** is on the screen of the recording, not in the list, and asks on the same screen, because `Alert` does nothing in the browser build. `remove` deletes the row, and the foreign keys take the segments and fixes with it, in one transaction. The store refuses the unfinished recording. The list does not contain it either; it says that there is one and leads to the recorder.
 
