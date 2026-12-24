@@ -1,4 +1,5 @@
 import type { Sql, TransactionSql } from 'postgres';
+import { deleteRecordings } from '../recordings/store.ts';
 import type { ProviderId } from './config.ts';
 import type { Attempt } from './providers.ts';
 import { hash, matchesChallenge, newSecret } from './secrets.ts';
@@ -199,7 +200,11 @@ export class AuthStore {
 
   /** The foreign keys remove everything that refers to the account. */
   async deleteAccount(account: string): Promise<void> {
-    await this.#sql`delete from accounts where id = ${account}`;
+    await this.#sql.begin(async (tx) => {
+      await tx`select from accounts where id = ${account} for update`;
+      await deleteRecordings(tx, account);
+      await tx`delete from accounts where id = ${account}`;
+    });
   }
 }
 
