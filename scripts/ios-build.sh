@@ -40,8 +40,6 @@ pods() { (cd apps/mobile/ios && "$ROOT/scripts/ios-retry.sh" pod install); }
 
 step "npm ci" npm ci --no-audit --no-fund
 step "expo prebuild" prebuild
-sed -i '' 's/let delegate = ReactNativeDelegate()/fatalError("temporary: crash at start"); &/' apps/mobile/ios/mkfa/AppDelegate.swift
-grep -n fatalError apps/mobile/ios/mkfa/AppDelegate.swift
 step "pod install" pods
 step "Swift packages" scripts/ios-retry.sh xcodebuild -resolvePackageDependencies \
     -workspace apps/mobile/ios/mkfa.xcworkspace -scheme mkfa -derivedDataPath "$derived"

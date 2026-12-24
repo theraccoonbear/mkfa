@@ -84,11 +84,6 @@ jobs:
           key: ios-compile-${{ hashFiles('tools/ios/**', 'apps/mobile/app.*', 'package-lock.json') }}
       - if: steps.app.outputs.cache-hit != 'true'
         run: scripts/ios.sh scripts/ios-build.sh
-      - if: steps.app.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/ios-derived/CompilationCache.noindex
-          key: ios-compile-${{ hashFiles('tools/ios/**', 'apps/mobile/app.*', 'package-lock.json') }}
       # Tests do not call live map services: the app finds no tile server here.
       - if: steps.app.outputs.cache-hit != 'true'
         run: |
