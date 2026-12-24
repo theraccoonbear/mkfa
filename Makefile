@@ -14,6 +14,7 @@ script-test:
 	scripts/merge-pr-test.sh
 	scripts/pull-image-test.sh
 	scripts/gradle-retry-test.sh
+	scripts/ios-test.sh
 	scripts/adr-index.sh --check
 
 stack-test:

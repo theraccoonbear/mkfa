@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Tests of scripts/ios.sh, ios-retry.sh and ios-smoke.sh with stand-ins for the
+# Mac's tools on PATH. The stand-in app is a process of this machine.
+set -uo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/bin" "$T/home"
+fail=0
+result() { # NAME OK
+    if [ "$2" = 1 ]; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi
+}
+stub() { # NAME: a script on PATH, from stdin
+    cat >"$T/bin/$1"
+    chmod +x "$T/bin/$1"
+}
+REAL_PATH=$PATH
+export PATH="$T/bin:$PATH" STUB_LOG="$T/log"
+
+# --- versions
+. "$ROOT/tools/ios/versions.env"
+[ "$(PATH=$REAL_PATH "$ROOT/scripts/dev.sh" node --version)" = "v$NODE" ] && ok=1 || ok=0
+result "Node is the version in node.ref" "$ok"
+
+# --- ios-retry.sh: a command that prints $STUB_TEXT and exits $STUB_STATUS the first $STUB_FAILS times
+stub download <<'STUB'
+#!/bin/sh
+echo "download $*" >>"$STUB_LOG"
+[ "$(grep -c '^download' "$STUB_LOG")" -gt "$STUB_FAILS" ] && exit 0
+echo "$STUB_TEXT" >&2
+exit "$STUB_STATUS"
+STUB
+printf '#!/bin/sh\necho "sleep $*" >>"$STUB_LOG"\n' | stub sleep
+retry() { # NAME FAILS TEXT STATUS WANT RUNS
+    : >"$STUB_LOG"
+    STUB_FAILS=$2 STUB_TEXT=$3 STUB_STATUS=$4 "$ROOT/scripts/ios-retry.sh" download a "b c" >/dev/null 2>&1
+    status=$?
+    [ "$status" -eq "$5" ] && [ "$(grep -cx 'download a b c' "$STUB_LOG")" -eq "$6" ] && ok=1 || ok=0
+    result "$1" "$ok"
+}
+prebuilt='[ReactNativeCore] No prebuilt artifacts found, reverting to building from source.'
+retry "success runs once" 0 "" 0 0 1
+retry "a failed download is tried again" 2 "curl: (56) Recv failure: Connection reset by peer" 3 0 3
+retry "the last failure is reported" 9 "fatal: unable to access 'https://github.com/a/b/'" 3 3 4
+retry "a wrong Podfile is not tried again" 1 "[!] Invalid Podfile file: syntax error" 3 3 1
+retry "a missing prebuilt file is tried again" 1 "$prebuilt" 0 0 2
+retry "a build from source is not accepted" 9 "$prebuilt" 0 1 4
+rm "$T/bin/sleep"
+
+# --- ios.sh: an Xcode directory, a Node archive with the wrong content
+mkdir -p "$T/xcode"
+MKFA_XCODE_DIR=$T/xcode "$ROOT/scripts/ios.sh" true >/dev/null 2>"$T/err"
+[ "$?" -eq 1 ] && grep -q "no $T/xcode/Xcode_$XCODE.app" "$T/err" && ok=1 || ok=0
+result "a missing Xcode is reported" "$ok"
+# a copy, so that its build directory is not this checkout's
+mkdir -p "$T/copy/scripts" "$T/copy/tools" "$T/xcode/Xcode_$XCODE.app"
+cp "$ROOT/scripts/ios.sh" "$T/copy/scripts/"
+cp -R "$ROOT/tools/ios" "$T/copy/tools/"
+stub curl <<'STUB'
+#!/bin/sh
+while [ "$1" != -o ]; do shift; done
+echo wrong >"$2"
+STUB
+MKFA_XCODE_DIR=$T/xcode "$T/copy/scripts/ios.sh" touch "$T/ran" >/dev/null 2>&1
+[ "$?" -ne 0 ] && [ ! -e "$T/ran" ] && ok=1 || ok=0
+result "a Node archive with another checksum is refused" "$ok"
+tools=$T/copy/build/ios-tools
+mkdir -p "$tools/node-v$NODE-darwin-arm64/bin"
+printf '#!/bin/sh\n' >"$tools/node-v$NODE-darwin-arm64/bin/node"
+chmod +x "$tools/node-v$NODE-darwin-arm64/bin/node"
+printf '#!/bin/sh\necho %s\n' "$COCOAPODS" | stub pod
+got=$(MKFA_XCODE_DIR=$T/xcode "$T/copy/scripts/ios.sh" sh -c 'echo "$DEVELOPER_DIR $(command -v node) $SIM_DEVICE"')
+[ "$got" = "$T/xcode/Xcode_$XCODE.app/Contents/Developer $tools/node-v$NODE-darwin-arm64/bin/node $SIM_DEVICE" ] && ok=1 || ok=0
+result "the command gets the pinned tools" "$ok"
+
+# --- ios-smoke.sh: the app is a sleep of $STUB_LIVES seconds, the screen reads $STUB_SCREEN
+printf '#!/bin/sh\nmkdir -p "$4/mkfa.app"\n' | stub unzip
+stub xcrun <<'STUB'
+#!/bin/bash
+echo "xcrun $*" >>"$STUB_LOG"
+case "$*" in
+    *swiftc*) printf '#!/bin/sh\necho "$STUB_SCREEN"\n' >"$5"; chmod +x "$5" ;;
+    "simctl create"*) echo UDID ;;
+    "simctl launch"*)
+        [ "$STUB_LIVES" != none ] || exit 1
+        sleep "$STUB_LIVES" >/dev/null 2>&1 &
+        echo "$4: $!"
+        ;;
+    "simctl io"*) echo png >"$5" ;;
+esac
+STUB
+smoke() { # NAME LIVES SCREEN WANT TEXT
+    : >"$STUB_LOG"
+    HOME=$T/home SIM_DEVICE=d SIM_RUNTIME=r MKFA_SMOKE_LIMIT=4 MKFA_SMOKE_STAY=3 \
+        MKFA_SMOKE_OUT=$T/out MKFA_SMOKE_LOGS=$T/logs STUB_LIVES=$2 STUB_SCREEN=$3 \
+        "$ROOT/scripts/ios-smoke.sh" app.zip >"$T/smoke" 2>&1
+    status=$?
+    [ "$status" -eq "$4" ] && grep -q "$5" "$T/smoke" && [ -s "$T/out/screenshot.png" ] &&
+        grep -qx "xcrun simctl delete UDID" "$STUB_LOG" && ok=1 || ok=0
+    result "$1" "$ok"
+}
+smoke "an app that shows the distance and stays passes" 20 "12.34 km" 0 "ok: still running"
+smoke "an app that does not start fails" none "" 1 "does not start"
+smoke "an app that stops at start fails" 0 "9:41" 1 "stopped before"
+smoke "an app that stops later fails" 1 "12.34 km" 1 "stopped after"
+smoke "an app without the label fails" 20 "Data from OpenStreetMap" 1 "no distance label"
+exit "$fail"
