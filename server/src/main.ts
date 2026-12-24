@@ -1,5 +1,6 @@
 import postgres from 'postgres';
 import { buildApp } from './app.ts';
+import { readAuthConfig } from './auth/config.ts';
 import {
   readLandSources,
   readLogLevel,
@@ -29,6 +30,7 @@ async function serve(): Promise<void> {
     Object.keys(LAND_SOURCES),
     DEFAULT_LAND_SOURCES,
   ).flatMap((id) => LAND_SOURCES[id]?.(fetch) ?? []);
+  const authConfig = readAuthConfig(process.env);
   requireDatabaseEnv(process.env);
   const migrations = await loadMigrations();
   const sql = postgres({
@@ -39,6 +41,7 @@ async function serve(): Promise<void> {
   const app = buildApp(log, () => checkReadiness(() => appliedMigrations(sql), migrations, log), {
     landSources,
     trustedProxies,
+    auth: { config: authConfig, sql },
   });
 
   let stopping = false;
