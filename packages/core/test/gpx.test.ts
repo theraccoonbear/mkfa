@@ -246,7 +246,7 @@ describe('hostile files', () => {
     expect(() => readGpx(' '.repeat(MAX_GPX_LENGTH + 1))).toThrow('the file is longer than');
   });
 
-  test('more points than the limit', { timeout: 60_000 }, () => {
+  test('more points than the limit', () => {
     const file = (points: number) =>
       gpxFile(`<trk><trkseg>${'<trkpt lat="1" lon="2"/>'.repeat(points)}</trkseg></trk>`);
     const most = MAX_GPX_ITEMS - 2; // the track and the segment count too
