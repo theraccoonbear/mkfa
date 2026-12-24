@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx creator="Garmin Connect" version="1.1"
+  xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/11.xsd"
+  xmlns:ns3="http://www.garmin.com/xmlschemas/TrackPointExtension/v1"
+  xmlns="http://www.topografix.com/GPX/1/1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ns2="http://www.garmin.com/xmlschemas/GpxExtensions/v3">
+  <metadata>
+    <link href="connect.garmin.com">
+      <text>Garmin Connect</text>
+    </link>
+    <time>2026-01-02T15:04:05.000Z</time>
+  </metadata>
+  <trk>
+    <name>Synthetic Running</name>
+    <type>running</type>
+    <trkseg>
+      <trkpt lat="43.41800000332295894622802734375" lon="-89.7300000023096799850463867187500">
+        <ele>294.20001220703125</ele>
+        <time>2026-01-02T15:04:05.000Z</time>
+        <extensions>
+          <ns3:TrackPointExtension>
+            <ns3:hr>101</ns3:hr>
+            <ns3:cad>80</ns3:cad>
+          </ns3:TrackPointExtension>
+        </extensions>
+      </trkpt>
+      <trkpt lat="43.4181" lon="-89.7301">
+        <ele>294.6000061035156</ele>
+        <time>2026-01-02T15:04:08.250Z</time>
+      </trkpt>
+    </trkseg>
+  </trk>
+</gpx>
