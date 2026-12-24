@@ -7,10 +7,12 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | Path | What |
 |---|---|
 | `packages/core` | Route logic shared by app and backend; no I/O |
-| `scripts` | Dev container, merge, CI gate, ADR index, worktree cleanup |
+| `server` | Fastify backend, its image and SQL migrations (ADR-1007) |
+| `compose.yaml` | The backend with PostGIS, for development and as the reference deployment |
+| `scripts` | Dev container, compose, stack test, merge, CI gate, ADR index, worktree cleanup |
 | `docs/adr` | Decisions |
 
-Planned: `apps/mobile` (M2), `server` (M4).
+Planned: `apps/mobile` (M2).
 
 ## Vocabulary
 

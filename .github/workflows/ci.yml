@@ -16,11 +16,17 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: make
       - run: make test
+  server-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: make stack-test
   gate:
     if: always()
-    needs: [build-test]
+    needs: [build-test, server-image]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: scripts/ci-gate.sh build-test=${{ needs.build-test.result }}
+      - run: scripts/ci-gate.sh build-test=${{ needs.build-test.result }} server-image=${{ needs.server-image.result }}

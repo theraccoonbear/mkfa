@@ -2,7 +2,7 @@
 DEV := scripts/dev.sh
 DEPS := node_modules/.package-lock.json
 
-.PHONY: check test script-test format
+.PHONY: check test script-test stack-test format
 check: $(DEPS)
 	$(DEV) npm run check
 
@@ -13,6 +13,9 @@ script-test:
 	scripts/ci-gate-test.sh
 	scripts/merge-pr-test.sh
 	scripts/adr-index.sh --check
+
+stack-test:
+	scripts/stack-test.sh
 
 format: $(DEPS)
 	$(DEV) npm run format

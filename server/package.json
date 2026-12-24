@@ -1,0 +1,12 @@
+{
+  "name": "@mkfa/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mkfa/core": "*",
+    "fastify": "^5.12.10",
+    "pino": "^10.4.0",
+    "postgres": "^4.3.0"
+  }
+}
