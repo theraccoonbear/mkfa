@@ -1,0 +1,29 @@
+# mkfa: context
+
+A route tracker for iOS and Android that also answers "is this public land?" and "who owns this?" for a point on the map.
+
+## Map
+
+| Path | What |
+|---|---|
+| `packages/core` | Route logic shared by app and backend; no I/O |
+| `scripts` | Dev container, merge, CI gate, ADR index, worktree cleanup |
+| `docs/adr` | Decisions |
+
+Planned: `apps/mobile` (M2), `server` (M4).
+
+## Vocabulary
+
+- **Point**: one GPS fix: position, time, and accuracy or altitude when known.
+- **Route**: the ordered points of one recording. Private by default.
+- **Recorder**: the native module that writes points to on-device storage (ADR-0001).
+- **Source**: an outside GIS service, reached only through its backend adapter (ADR-0002).
+
+## Milestones
+
+- **M1** repository, CI, shared route math
+- **M2** Android recording that survives a locked screen, lost signal and app restarts
+- **M3** history, stats, splits, auto-pause, GPX import and export
+- **M4** backend as a container image with a compose stack (ADR-0004), accounts, offline-first sync
+- **M5** land and owner lookup, map overlay
+- **M6** iOS on devices, offline maps

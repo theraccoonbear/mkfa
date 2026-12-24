@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Rejects AI attribution in commit messages.
+# Enable once per clone: git config core.hooksPath tools/git-hooks
+if grep -qiE '^Co-Authored-By:[[:space:]]*Claude|^Claude-Session:|Generated with \[Claude Code\]' "$1"; then
+    echo "commit-msg: blocked: remove the AI attribution line" >&2
+    exit 1
+fi

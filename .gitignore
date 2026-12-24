@@ -1,0 +1,7 @@
+node_modules/
+build/
+.env
+.env.*
+!.env.example
+.claude/worktrees/
+.claude/settings.local.json
