@@ -27,7 +27,8 @@ xcode() {
 compile() {
     # what is not resolved by now fails the build instead of being fetched here
     if ! xcode -disableAutomaticPackageResolution ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
-        COMPILER_INDEX_STORE_ENABLE=NO build >"$logs/xcodebuild.log" 2>&1; then
+        COMPILER_INDEX_STORE_ENABLE=NO \
+        COMPILATION_CACHE_ENABLE_CACHING=YES build >"$logs/xcodebuild.log" 2>&1; then
         grep -E '(error|fatal): |error:|\*\* BUILD' "$logs/xcodebuild.log" | head -n 40 >&2 || true
         tail -n 40 "$logs/xcodebuild.log" >&2
         return 1
@@ -46,6 +47,11 @@ step "Swift packages" scripts/ios-retry.sh xcodebuild -resolvePackageDependencie
 cp apps/mobile/ios/Podfile.lock "$logs/"
 find apps/mobile/ios/mkfa.xcworkspace -name Package.resolved -exec cp {} "$logs/" \;
 step "xcodebuild" compile
+
+# temporary measurement: the same build with only the compilation cache left
+du -sh "$derived"/*
+rm -rf "$derived/Build" "$derived/ModuleCache.noindex"
+step "xcodebuild with a warm cache" compile
 
 app=$derived/Build/Products/Release-iphonesimulator/mkfa.app
 [ -s "$app/main.jsbundle" ] || { echo "ios-build: $app has no JavaScript" >&2; exit 1; }

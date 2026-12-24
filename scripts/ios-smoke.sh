@@ -50,6 +50,7 @@ udid=$(xcrun simctl create mkfa-smoke "$SIM_DEVICE" "$SIM_RUNTIME")
 xcrun simctl bootstatus "$udid" -b >/dev/null
 say "simulator ready"
 xcrun simctl install "$udid" "$T/app/mkfa.app"
+say "app installed"
 launched=$(xcrun simctl launch "$udid" "$ID") || die "the app does not start"
 # "BUNDLE-ID: PID"; the processes of a simulator are processes of the Mac
 pid=${launched##*: }
