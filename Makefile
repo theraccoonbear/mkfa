@@ -12,6 +12,7 @@ test: script-test $(DEPS)
 script-test:
 	scripts/ci-gate-test.sh
 	scripts/merge-pr-test.sh
+	scripts/pull-image-test.sh
 	scripts/adr-index.sh --check
 
 stack-test:

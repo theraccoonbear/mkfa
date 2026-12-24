@@ -1,0 +1,32 @@
+/**
+ * Records what the live services answer at the landmarks. Run by hand, never by a test:
+ *   MKFA_DEV_NET=1 scripts/dev.sh node server/test/land/record.ts
+ */
+import { writeFile } from 'node:fs/promises';
+import { LAND_SOURCES } from '../../src/land/sources.ts';
+import { LANDMARKS, PLACES } from './landmarks.ts';
+import type { Recording } from './replay.ts';
+
+/** Of a layer's description, only what the adapters read: the rest is 100 kB of styling. */
+function shorten(answer: Record<string, unknown>): Record<string, unknown> {
+  if ('features' in answer) return answer;
+  const { name, copyrightText, editingInfo } = answer;
+  return { name, copyrightText, editingInfo };
+}
+
+for (const [id, places] of Object.entries(PLACES)) {
+  const recordings: Recording[] = [];
+  const recorder: typeof fetch = async (input, init) => {
+    const response = await fetch(input, init);
+    const answer = (await response.clone().json()) as Record<string, unknown>;
+    recordings.push({ url: String(input), form: String(init?.body), response: shorten(answer) });
+    return response;
+  };
+  const source = LAND_SOURCES[id]?.(recorder);
+  for (const place of places) {
+    const answer = await source?.lookup(LANDMARKS[place], AbortSignal.timeout(30_000));
+    console.log(id, place, JSON.stringify(answer?.records));
+  }
+  const text = recordings.map((recording) => JSON.stringify(recording)).join(',\n');
+  await writeFile(new URL(`recordings/${id}.json`, import.meta.url), `[\n${text}\n]\n`);
+}

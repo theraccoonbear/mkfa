@@ -86,10 +86,6 @@ ungranted() { # ROLE [DATABASE]
         order by 1" "${2:-mkfa}"
 }
 
-for wait in 0 10 30 60; do
-    sleep "$wait"
-    if compose pull --quiet db; then break; fi
-done
 compose build --quiet
 echo "image size: $(docker image inspect "$MKFA_IMAGE" --format '{{.Size}}') bytes"
 
@@ -210,6 +206,16 @@ eventually "not ready without the database" '503 {"status":"database"}' /readyz
 check "live without the database" '200 {"status":"ok"}' "$(get /livez)"
 docker start "$db" >/dev/null
 eventually "ready again with the database" '200 {"status":"ok"}' /readyz
+
+post() { # BODY: status and body of a land lookup, from inside the server container
+    docker exec "$server" node -e '
+        fetch("http://127.0.0.1:3000/land/lookup", { method: "POST", body: process.argv[1],
+            headers: { "content-type": "application/json" } })
+            .then(async (r) => console.log(r.status, await r.text()))' "$1"
+}
+# No source covers this point, so none is asked.
+check "a land lookup answers" '200 {"sources":[]}' "$(post '{"lat":43.0747,"lon":8.3125}')"
+check "a land lookup needs a point" '400 {"error":"Bad Request"}' "$(post '{"lat":43.0747}')"
 
 check "unknown path" '404 {"error":"Not Found"}' "$(get '/nowhere?lat=43.0747&lon=-89.3841')"
 docker stop "$server" >/dev/null
