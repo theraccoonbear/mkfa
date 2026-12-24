@@ -265,9 +265,9 @@ cat >"$scratch/stand-in.yaml" <<YAML
 services:
   stand-in:
     image: $(scripts/pull-image.sh "$(cat node.ref)")
-    command: node /test/stand-in-server.ts
+    command: node /test/auth/stand-in-server.ts
     environment: { NODE_EXTRA_CA_CERTS: /tls/cert.pem }
-    volumes: ['$PWD/server/test/auth:/test:ro', '$PWD/$scratch/tls:/tls:ro']
+    volumes: ['$PWD/server/test:/test:ro', '$PWD/$scratch/tls:/tls:ro']
     networks: { default: { aliases: [${hosts// /, }] } }
   server:
     environment: { NODE_EXTRA_CA_CERTS: /tls/cert.pem }
@@ -288,18 +288,55 @@ linking: 204
 account: {"providers":["github","google"]}
 both providers, unlinked at once: 204 409
 a new person, five times at once: 201 201 201 201 201'
-check "signing in through the stand-in" "$expected" "$(docker exec "$stand_in" node /test/stack-sign-in.ts leave)"
+check "signing in through the stand-in" "$expected" "$(docker exec "$stand_in" node /test/auth/stack-sign-in.ts leave)"
 check "two accounts, of which one has five sessions" '2 2 6 0' "$(sql "select (select count(*) from accounts),
     (select count(*) from identities), (select count(*) from sessions),
     (select count(*) from sign_in_flows)" | tr '|' ' ')"
 sql 'delete from accounts' >/dev/null
 check "signing in again and deleting the accounts" "$expected
-deleting both accounts: 204 204" "$(docker exec "$stand_in" node /test/stack-sign-in.ts)"
+deleting both accounts: 204 204" "$(docker exec "$stand_in" node /test/auth/stack-sign-in.ts)"
 check "nothing of the accounts is left" '0 0 0' "$(sql "select (select count(*) from accounts),
     (select count(*) from identities), (select count(*) from sessions)" | tr '|' ' ')"
 logs=$(docker logs "$server" 2>&1)
 has "sign-in requests are logged by route" "$logs" '"route":"/auth/callback/:provider"'
 lacks "no code, token, name or secret in the logs" "$logs" 'CODE-|ACCESS-|NAME|EMAIL|SECRET|-client|code=|state='
+
+# Recordings (ADR-1043). Server and database are killed in the middle of an upload.
+recordings() { docker exec "$stand_in" node /test/recordings/stack-recordings.ts "$1"; }
+recordings begin >"$scratch/begin.log" 2>&1 &
+begin=$!
+for _ in $(seq 60); do
+    ! grep -q sent "$scratch/begin.log" || break
+    sleep 1
+done
+docker kill "$db" "$server" >/dev/null
+wait "$begin" || { cat "$scratch/begin.log"; exit 1; }
+check "an upload runs until the crash" '20 pieces sent' "$(cat "$scratch/begin.log")"
+docker start "$db" "$server" >/dev/null
+eventually "ready after the crash" '200 {"status":"ok"}' /readyz
+check "the upload continues" 'missing after the crash: 24 from 20
+not visible yet: 404
+last piece, five times at once: 200 200 200 200 200
+changes: 1 cursor: 1
+12 hours in 44 pieces come back the same: true' "$(recordings finish)"
+check "uploads, deletions and a cursor at once" 'one upload, begun five times at once: 200 200 200 200 200
+both pieces at once, completed by: 1
+followed while written: 41 right: true
+nothing heard twice: true
+deleted while completed: 410 410 410 410 410' "$(recordings races)"
+check "deleted recordings leave no pieces" 0 "$(sql 'select count(*) from recording_pieces
+    join recordings on key = recording_key where deleted')"
+check "accounts go while they upload" 'account deleted: 204 uploads failed otherwise: 0
+afterwards: 401
+account deleted: 204 uploads failed otherwise: 0
+afterwards: 401' "$(recordings leave)"
+check "nothing of the recordings is left" '0 0' "$(sql "select (select count(*) from recordings),
+    (select count(*) from recording_pieces)" | tr '|' ' ')"
+logs=$(docker logs "$server" 2>&1; docker logs "$db" 2>&1)
+has "recordings are logged by route" "$logs" '"route":"/recordings/:id/pieces/:position"'
+check "no position or time in the logs of server and database" 'true false' \
+    "$(docker exec -i "$stand_in" node /test/recordings/stack-recordings.ts traces <<<"$logs")"
+lacks "no id of a recording in them" "$logs" '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
 unset AUTH_BASE_URL AUTH_REDIRECTS GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET FACEBOOK_CLIENT_ID \
     FACEBOOK_CLIENT_SECRET GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET
 

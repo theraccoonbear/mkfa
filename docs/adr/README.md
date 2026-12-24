@@ -21,4 +21,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1017](1017-serve-has-its-own-database-role.md) | Accepted | `migrate` creates the database role of `serve` and grants its rights |
 | [1019](1019-minnesota-parcels.md) | Accepted | Minnesota metro parcels are built but off until the rules on judges' data are settled |
 | [1024](1024-images-from-the-first-registry-that-answers.md) | Accepted | Images come by digest from the first registry that answers |
+| [1043](1043-upload-and-download-of-recordings.md) | Accepted | Recordings are uploaded in numbered pieces and downloaded by a cursor per account |
 <!-- adr-index:end -->

@@ -1,9 +1,10 @@
 import cors from '@fastify/cors';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Sql } from 'postgres';
-import { RateLimiter, type Limit } from '../rate-limit.ts';
+import { limitRequests, type Limit } from '../rate-limit.ts';
 import { PROVIDERS, type AuthConfig, type ProviderId } from './config.ts';
 import { createProvider, isDenial } from './providers.ts';
+import { corsFor, sessionOf } from './session.ts';
 import { AuthStore } from './store.ts';
 
 export interface AuthOptions {
@@ -68,44 +69,21 @@ export function addAuth(app: FastifyInstance, { config, sql, fetch }: AuthOption
   const cookie = (value: string, seconds: number) =>
     `${cookieName}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
 
-  const limit = (limits: readonly Limit[]) => {
-    const limiter = new RateLimiter(limits);
-    return async (request: FastifyRequest, reply: FastifyReply) => {
-      const wait = limiter.take(request.ip);
-      if (wait > 0) {
-        return reply.code(429).header('retry-after', wait).send({ error: 'Too Many Requests' });
-      }
-    };
-  };
   const bad = (reply: FastifyReply) => reply.code(400).send({ error: 'Bad Request' });
   const conflict = (reply: FastifyReply, reason: string) =>
     reply.code(409).send({ error: 'Conflict', reason });
 
-  /** The session of a request, or undefined after answering 401. */
-  const session = async (request: FastifyRequest, reply: FastifyReply) => {
-    const [, token = ''] = /^Bearer ([\w-]{43})$/i.exec(request.headers.authorization ?? '') ?? [];
-    const account = token && (await store.accountOf(token));
-    if (account) return { token, account };
-    await reply.code(401).header('www-authenticate', 'Bearer').send({ error: 'Unauthorized' });
-    return undefined;
-  };
+  const session = (request: FastifyRequest, reply: FastifyReply) =>
+    sessionOf(store, request, reply);
 
   app.register(
     async (auth) => {
-      // The web build may be on another origin than the server.
-      await auth.register(cors, {
-        origin: config.redirects
-          .filter((url) => /^https?:/.test(url))
-          .map((u) => new URL(u).origin),
-        methods: ['GET', 'POST', 'DELETE'],
-        allowedHeaders: ['authorization', 'content-type'],
-        maxAge: 600,
-      });
+      await auth.register(cors, corsFor(config, ['GET', 'POST', 'DELETE']));
       auth.addHook('onRequest', async (_request, reply) => {
         reply.header('cache-control', 'no-store').header('referrer-policy', 'no-referrer');
       });
-      const starting = { onRequest: limit(START_LIMITS), bodyLimit: 2048 };
-      const limited = { onRequest: limit(AUTH_LIMITS), bodyLimit: 2048 };
+      const starting = { onRequest: limitRequests(START_LIMITS), bodyLimit: 2048 };
+      const limited = { onRequest: limitRequests(AUTH_LIMITS), bodyLimit: 2048 };
       // a HEAD request must not use up a step
       const step = { ...limited, exposeHeadRoute: false };
 
