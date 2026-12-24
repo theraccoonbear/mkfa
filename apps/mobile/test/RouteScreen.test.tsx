@@ -62,4 +62,6 @@ test('GeoJSON has longitude first; bounds run west, south, east, north', () => {
     [-20, 2],
   ]);
   expect(bounds(route)).toEqual([-30, 1, -10, 3]);
+  const long = Array.from({ length: 100_000 }, () => route).flat();
+  expect(bounds(long)).toEqual([-30, 1, -10, 3]);
 });
