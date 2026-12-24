@@ -5,7 +5,7 @@
 
 ## Context
 
-The phone is the source of a recording and can be offline for days (ADR-1005). Its recordings are to reach the backend, and from there the other devices of the account, over connections that lose answers (#43). 12 hours at one fix a second are 43,200 fixes, 5 to 6 MB of JSON. The app half is a separate issue.
+The phone is the source of a recording and can be offline for days (ADR-1005). Its recordings are to reach the backend, and from there the other devices of the account, over connections that lose answers (#43). 12 hours at one fix a second are 43,200 fixes, 5 to 6 MB of JSON. The app half is #44.
 
 ## Decision
 
