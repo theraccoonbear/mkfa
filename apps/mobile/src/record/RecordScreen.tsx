@@ -76,44 +76,44 @@ function Recorder() {
 
   return (
     <View style={styles.screen}>
-      <TrackMap
-        stretches={shown?.track.stretches ?? []}
-        live={status !== 'idle'}
-        id={shown?.recording.id}
-      />
-      {shown && (
-        <View style={[styles.numbers, { top: insets.top + 12 }]}>
-          <Text style={styles.number}>{(shown.track.distance / 1000).toFixed(2)} km</Text>
-          <Text style={styles.number}>
-            {formatDuration(elapsedMs(shown.recording, running ? now : (shown.last?.time ?? 0)))}
-          </Text>
-        </View>
-      )}
-      <View style={styles.bottom}>
+      <View style={styles.map}>
+        <TrackMap
+          stretches={shown?.track.stretches ?? []}
+          live={status !== 'idle'}
+          id={shown?.recording.id}
+        />
+        {shown && (
+          <View style={[styles.numbers, { top: insets.top + 12 }]}>
+            <Text style={styles.number}>{(shown.track.distance / 1000).toFixed(2)} km</Text>
+            <Text style={styles.number}>
+              {formatDuration(elapsedMs(shown.recording, running ? now : (shown.last?.time ?? 0)))}
+            </Text>
+          </View>
+        )}
         <View style={styles.attribution}>
           <Attribution />
         </View>
-        <View style={[styles.panel, { paddingBottom: insets.bottom + 12 }]}>
-          {messages.map((message) => (
-            <Text key={message} style={styles.message}>
-              {message}
-            </Text>
-          ))}
-          <View style={styles.buttons}>
-            {blocked && <Remedy {...blocked} ask={() => begin(true)} />}
-            {status === 'idle' && !blocked && (
-              <>
-                <Button label="Start" onPress={() => begin(false)} />
-                {!shown && <Button label="Show last recording" onPress={showLast} plain />}
-              </>
-            )}
-            {running && <Button label="Pause" onPress={pause} plain />}
-            {(status === 'paused' || status === 'interrupted') && !blocked && (
-              <Button label="Resume" onPress={() => begin(false)} />
-            )}
-            {status !== 'idle' && <Button label="Stop" onPress={stop} plain={!running} />}
-            {blocked && <Button label="Not now" onPress={() => setBlocked(undefined)} plain />}
-          </View>
+      </View>
+      <View style={[styles.panel, { paddingBottom: insets.bottom + 12 }]}>
+        {messages.map((message) => (
+          <Text key={message} style={styles.message}>
+            {message}
+          </Text>
+        ))}
+        <View style={styles.buttons}>
+          {blocked && <Remedy {...blocked} ask={() => begin(true)} />}
+          {status === 'idle' && !blocked && (
+            <>
+              <Button label="Start" onPress={() => begin(false)} />
+              {!shown && <Button label="Show last recording" onPress={showLast} plain />}
+            </>
+          )}
+          {running && <Button label="Pause" onPress={pause} plain />}
+          {(status === 'paused' || status === 'interrupted') && !blocked && (
+            <Button label="Resume" onPress={() => begin(false)} />
+          )}
+          {status !== 'idle' && <Button label="Stop" onPress={stop} plain={!running} />}
+          {blocked && <Button label="Not now" onPress={() => setBlocked(undefined)} plain />}
         </View>
       </View>
     </View>
@@ -166,6 +166,7 @@ function Button({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  map: { flex: 1 },
   failed: { marginTop: 96, textAlign: 'center' },
   numbers: {
     position: 'absolute',
@@ -178,8 +179,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'white',
   },
   number: { color: 'black', fontSize: 24, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  bottom: { position: 'absolute', bottom: 0, left: 0, right: 0 },
-  attribution: { alignSelf: 'flex-end' },
+  attribution: { position: 'absolute', right: 0, bottom: 0 },
   panel: { gap: 12, padding: 12, backgroundColor: 'white' },
   message: { color: 'black', fontSize: 15 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
