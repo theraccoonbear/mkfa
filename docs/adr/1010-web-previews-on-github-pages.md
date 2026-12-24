@@ -42,7 +42,7 @@ Rejected: a `gh-pages` branch, which needs a token that can write to the reposit
 ## Consequences
 
 - A preview appears after all of CI, not only after the job `web`.
-- People who can push to this repository are trusted: their previews run scripts on the same origin as the live page. The browser build must not store sign-ins or other private data there while previews share its origin.
+- People who can push to this repository are trusted: their previews run scripts on the same origin as the live page. The browser build must not store sign-ins or other private data there while previews share its origin, and that origin must not be listed in `AUTH_REDIRECTS` (ADR-1014).
 - After 90 days without a CI run on `main` its artifact is gone, and publishing stops with the old site in place until `gh workflow run ci.yml` makes a new one. A preview that old disappears.
 - Without OpenFreeMap the browser build shows neither map nor route; the native app still draws the route.
 - The browser comes from `chromedp/headless-shell`, pinned by digest, because ADR-1024 needs an image on Docker Hub.
