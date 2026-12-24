@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests of scripts/pull-image.sh, and of its use by scripts/dev.sh and
-# scripts/compose.sh, with a stand-in docker on PATH. The stand-in knows the
+# Tests of scripts/pull-image.sh, and of its use by scripts/dev.sh,
+# scripts/android.sh and scripts/compose.sh, with a stand-in docker on PATH. The stand-in knows the
 # images listed in $STUB_IMAGES, serves pulls from the registries matching
 # $STUB_SERVES, refuses the others, and logs every call. sleep only logs.
 set -uo pipefail
@@ -22,6 +22,7 @@ case "$1 $2" in
         exit 1
     fi
     ;;
+"build --build-arg") ;;
 "run --rm") echo "node=${MKFA_NODE_IMAGE:-} postgis=${MKFA_POSTGIS_IMAGE:-}" ;;
 *)
     echo "stub docker: unexpected call: $*" >&2
@@ -96,6 +97,15 @@ check "dev.sh runs the image under the name that was served" $?
 fresh
 [ "$(status dev.sh true)" = 1 ] && ! grep -q '^run' "$STUB_LOG"
 check "dev.sh runs nothing without the image" $?
+
+gradle=mirror.gcr.io/library/gradle@$(sed 's/.*@//' "$ROOT/docker/android/gradle.ref")
+fresh
+[ "$(STUB_SERVES=mirror.gcr.io status android.sh true)" = 0 ] &&
+    grep -q "^build --build-arg NODE_IMAGE=$node --build-arg GRADLE_IMAGE=$gradle " "$STUB_LOG"
+check "android.sh builds from the names that were served" $?
+fresh
+[ "$(status android.sh true)" = 1 ] && ! grep -qE '^(build|run)' "$STUB_LOG"
+check "android.sh builds nothing without the images" $?
 
 fresh
 [ "$(STUB_SERVES=mirror.gcr.io status compose.sh up --build)" = 0 ] &&

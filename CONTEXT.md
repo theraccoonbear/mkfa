@@ -7,12 +7,12 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | Path | What |
 |---|---|
 | `packages/core` | Route logic shared by app and backend; no I/O |
+| `apps/mobile` | The app: Expo, React Native, MapLibre (ADR-1004) |
 | `server` | Fastify backend, its image and SQL migrations (ADR-1007) |
 | `compose.yaml` | The backend with PostGIS, for development and as the reference deployment |
-| `scripts` | Image pulls, dev container, compose, stack test, merge, CI gate, ADR index, worktree cleanup |
+| `docker/android` | Android toolchain image |
+| `scripts` | Image pulls, dev and Android containers, compose, stack test, merge, CI gate, ADR index, worktree cleanup |
 | `docs/adr` | Decisions |
-
-Planned: `apps/mobile` (M2).
 
 ## Vocabulary
 

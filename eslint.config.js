@@ -3,7 +3,9 @@ import prettier from 'eslint-config-prettier';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['build/', '.claude/', '**/node_modules/'] },
+  {
+    ignores: ['build/', '.claude/', '**/node_modules/', 'apps/mobile/android/', 'apps/mobile/ios/'],
+  },
   js.configs.recommended,
   tseslint.configs.strict,
   prettier,

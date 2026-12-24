@@ -7,16 +7,17 @@
     "node": ">=24"
   },
   "workspaces": [
+    "apps/*",
     "packages/*",
     "server"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && npm run typecheck -w @mkfa/mobile",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run typecheck && npm run lint && npm run format:check",
-    "test": "vitest run"
+    "test": "vitest run && npm test -w @mkfa/mobile"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
