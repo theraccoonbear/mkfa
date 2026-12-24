@@ -7,10 +7,12 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | Path | What |
 |---|---|
 | `packages/core` | Route logic shared by app and backend; no I/O |
-| `scripts` | Dev container, merge, CI gate, ADR index, worktree cleanup |
+| `apps/mobile` | The app: Expo, React Native, MapLibre |
+| `docker/android` | Android toolchain image |
+| `scripts` | Dev and Android containers, merge, CI gate, ADR index, worktree cleanup |
 | `docs/adr` | Decisions |
 
-Planned: `apps/mobile` (M2), `server` (M4).
+Planned: `server` (M4).
 
 ## Vocabulary
 

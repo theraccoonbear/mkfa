@@ -16,11 +16,38 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: make
       - run: make test
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # The key covers everything the APK is built from: unchanged inputs reuse the APK.
+      - id: apk
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/apk
+          key: apk-${{ hashFiles('apps/mobile/**', 'packages/**', 'docker/android/**', 'scripts/android.sh', 'scripts/dev.sh', 'Makefile', 'node.ref', 'package.json', 'package-lock.json') }}
+      - if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/gradle/caches/modules-2
+            build/gradle/caches/build-cache-1
+          key: gradle-${{ hashFiles('docker/android/**', 'package-lock.json') }}
+          restore-keys: gradle-
+      - if: steps.apk.outputs.cache-hit != 'true'
+        run: make apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mkfa-apk
+          path: build/apk/mkfa-release.apk
+          if-no-files-found: error
+          retention-days: 14
   gate:
     if: always()
-    needs: [build-test]
+    needs: [build-test, android]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: scripts/ci-gate.sh build-test=${{ needs.build-test.result }}
+      - run: scripts/ci-gate.sh build-test=${{ needs.build-test.result }} android=${{ needs.android.result }}
