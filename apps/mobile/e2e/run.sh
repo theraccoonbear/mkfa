@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Boot an emulator without a window and run recorder.e2e.mts against it. Runs in
-# the emulator container, after the APKs of "build-apk.sh test" are built:
+# Boot an emulator without a window and run recorder.e2e.mts and
+# history.e2e.mts against it. Runs in the emulator container, after the APKs of "build-apk.sh test" are built:
 # make recorder-test.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd -P)
@@ -35,3 +35,4 @@ until timeout 5 adb wait-for-device; do
     kill -0 "$emulator" 2>/dev/null || { tail -n 40 "$work/emulator.log" >&2; exit 1; }
 done
 node "$root/apps/mobile/e2e/recorder.e2e.mts"
+node "$root/apps/mobile/e2e/history.e2e.mts"

@@ -1,19 +1,26 @@
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { recorder, type Access } from '../../modules/recorder';
 import { Attribution } from '../Attribution';
+import { Button } from '../Button';
+import { summarize } from '../history/summary';
+import { Numbers } from '../Numbers';
 import { TrackMap } from '../RouteMap';
 import { blockerOf, explanations, type Blocker } from './access';
-import { elapsedMs, formatDuration } from './elapsed';
+import { elapsedMs } from './elapsed';
 import { RecordingUnavailable } from './RecordingUnavailable';
 import { useRecording } from './useRecording';
 
-export function RecordScreen() {
-  return recorder.available ? <Recorder /> : <RecordingUnavailable />;
+export function RecordScreen({ openRecordings }: { openRecordings: () => void }) {
+  return recorder.available ? (
+    <Recorder openRecordings={openRecordings} />
+  ) : (
+    <RecordingUnavailable openRecordings={openRecordings} />
+  );
 }
 
-function Recorder() {
+function Recorder({ openRecordings }: { openRecordings: () => void }) {
   const insets = useSafeAreaInsets();
   const { state, shown, now, failed, act, show } = useRecording();
   const [blocked, setBlocked] = useState<{ by: Blocker; canAskAgain: boolean }>();
@@ -42,17 +49,24 @@ function Recorder() {
     act(async () => {
       if ((await recorder.state()).status === 'idle') return;
       setBlocked(undefined);
-      if ((await recorder.stop()) === null) {
+      const id = await recorder.stop();
+      if (id === null) {
         setNotice('No position was received, so nothing was kept.');
         show(null);
-      } else show(await recorder.lastFinished());
+        return;
+      }
+      show(await recorder.find(id));
+      // Not awaited: if it fails or the app ends first, the list makes up for it.
+      void summarize(recorder, id)
+        .then((summary) => summary && recorder.saveSummary(id, summary))
+        .catch(() => undefined);
     });
-  const showLast = () =>
-    act(async () => {
-      const last = await recorder.lastFinished();
-      setNotice(last ? undefined : 'Nothing has been recorded yet.');
-      show(last);
-    });
+  /** The recording shown after Stop is let go, since it can be deleted there. */
+  const openHistory = () => {
+    openRecordings();
+    setNotice(undefined);
+    return act(async () => show(null));
+  };
 
   if (!state) return failed ? <Text style={styles.failed}>{FAILED}</Text> : null;
   const { status, problem } = state;
@@ -83,12 +97,11 @@ function Recorder() {
           id={shown?.recording.id}
         />
         {shown && (
-          <View style={[styles.numbers, { top: insets.top + 12 }]}>
-            <Text style={styles.number}>{(shown.track.distance / 1000).toFixed(2)} km</Text>
-            <Text style={styles.number}>
-              {formatDuration(elapsedMs(shown.recording, running ? now : (shown.last?.time ?? 0)))}
-            </Text>
-          </View>
+          <Numbers
+            distance={shown.track.distance}
+            duration={elapsedMs(shown.recording, running ? now : (shown.last?.time ?? 0))}
+            top={insets.top + 12}
+          />
         )}
         <View style={styles.attribution}>
           <Attribution />
@@ -102,18 +115,14 @@ function Recorder() {
         ))}
         <View style={styles.buttons}>
           {blocked && <Remedy {...blocked} ask={() => begin(true)} />}
-          {status === 'idle' && !blocked && (
-            <>
-              <Button label="Start" onPress={() => begin(false)} />
-              {!shown && <Button label="Show last recording" onPress={showLast} plain />}
-            </>
-          )}
+          {status === 'idle' && !blocked && <Button label="Start" onPress={() => begin(false)} />}
           {running && <Button label="Pause" onPress={pause} plain />}
           {(status === 'paused' || status === 'interrupted') && !blocked && (
             <Button label="Resume" onPress={() => begin(false)} />
           )}
           {status !== 'idle' && <Button label="Stop" onPress={stop} plain={!running} />}
           {blocked && <Button label="Not now" onPress={() => setBlocked(undefined)} plain />}
+          {!blocked && <Button label="Recordings" onPress={openHistory} plain />}
         </View>
       </View>
     </View>
@@ -144,56 +153,12 @@ function Remedy({ by, canAskAgain, ask }: { by: Blocker; canAskAgain: boolean; a
   );
 }
 
-function Button({
-  label,
-  onPress,
-  plain = false,
-}: {
-  label: string;
-  onPress: () => unknown;
-  plain?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      style={[styles.button, plain && styles.plainButton]}
-      onPress={() => void onPress()}
-    >
-      <Text style={[styles.buttonText, plain && styles.plainButtonText]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   map: { flex: 1 },
   failed: { marginTop: 96, textAlign: 'center' },
-  numbers: {
-    position: 'absolute',
-    alignSelf: 'center',
-    flexDirection: 'row',
-    gap: 24,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: 'white',
-  },
-  number: { color: 'black', fontSize: 24, fontWeight: '600', fontVariant: ['tabular-nums'] },
   attribution: { position: 'absolute', right: 0, bottom: 0 },
   panel: { gap: 12, padding: 12, backgroundColor: 'white' },
   message: { color: 'black', fontSize: 15 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  button: {
-    flexGrow: 1,
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#a61e4d',
-    backgroundColor: '#a61e4d',
-  },
-  plainButton: { backgroundColor: 'white' },
-  buttonText: { color: 'white', fontSize: 16, fontWeight: '600' },
-  plainButtonText: { color: '#a61e4d' },
 });

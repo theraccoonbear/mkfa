@@ -1,0 +1,114 @@
+import { memo } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { FinishedRecording, Recordings } from '../../modules/recorder';
+import { Button } from '../Button';
+import { dateAndTime, kilometres, spokenDuration, spokenKilometres } from '../format';
+import { Header } from '../Header';
+import { formatDuration } from '../record/elapsed';
+import { ExamplesNotice } from './ExamplesNotice';
+import { useHistory } from './useHistory';
+
+/** The finished recordings, newest first. `covered` means that another screen lies on this one. */
+export function RecordingsScreen({
+  source,
+  covered,
+  open,
+  back,
+}: {
+  source: Recordings;
+  covered: boolean;
+  open: (id: number) => void;
+  back: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { list, unfinished, failed } = useHistory(source, !covered);
+  return (
+    <View style={styles.screen}>
+      <Header title="Recordings" back={back} />
+      <ExamplesNotice />
+      {failed && <Text style={styles.message}>The recordings cannot be read.</Text>}
+      {list && (
+        <FlatList
+          data={list}
+          keyExtractor={({ id }) => String(id)}
+          renderItem={({ item }) => <Row recording={item} open={open} />}
+          ItemSeparatorComponent={Separator}
+          ListHeaderComponent={
+            unfinished ? (
+              <View style={styles.unfinished}>
+                <Text style={styles.text}>
+                  One recording is not finished. It is listed here once it is stopped.
+                </Text>
+                <Button label="Show it" onPress={back} plain />
+              </View>
+            ) : undefined
+          }
+          ListEmptyComponent={<Text style={styles.message}>There are no recordings yet.</Text>}
+          contentContainerStyle={{
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+            paddingBottom: insets.bottom,
+          }}
+        />
+      )}
+    </View>
+  );
+}
+
+const Row = memo(function Row({
+  recording: { id, startedAt, summary },
+  open,
+}: {
+  recording: FinishedRecording;
+  open: (id: number) => void;
+}) {
+  const date = dateAndTime(startedAt);
+  const spoken = summary
+    ? `${spokenKilometres(summary.distance)}, ${spokenDuration(summary.duration)}`
+    : 'distance not calculated yet';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${date}, ${spoken}`}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      onPress={() => open(id)}
+    >
+      <Text style={styles.date}>{date}</Text>
+      <View style={styles.numbers}>
+        <Text style={styles.text}>{summary ? kilometres(summary.distance) : 'Calculating…'}</Text>
+        {summary && <Text style={styles.text}>{formatDuration(summary.duration)}</Text>}
+      </View>
+    </Pressable>
+  );
+}, sameRow);
+
+/** `open` is another function each time but always does the same. */
+function sameRow(a: { recording: FinishedRecording }, b: { recording: FinishedRecording }) {
+  return (
+    a.recording.id === b.recording.id &&
+    a.recording.startedAt === b.recording.startedAt &&
+    a.recording.summary?.distance === b.recording.summary?.distance &&
+    a.recording.summary?.duration === b.recording.summary?.duration
+  );
+}
+
+const Separator = () => <View style={styles.separator} />;
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  message: { padding: 16, color: 'black', fontSize: 16 },
+  unfinished: { gap: 12, padding: 16, backgroundColor: '#f1f3f5' },
+  row: {
+    minHeight: 64,
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  pressed: { backgroundColor: '#f1f3f5' },
+  date: { color: 'black', fontSize: 16, fontWeight: '600' },
+  numbers: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 },
+  text: { color: 'black', fontSize: 16, fontVariant: ['tabular-nums'] },
+  separator: { height: 1, backgroundColor: '#dee2e6' },
+});

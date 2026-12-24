@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import geodesic from 'geographiclib-geodesic';
-import type { Access, Fix, Recorder, RecorderState } from '../modules/recorder';
+import type { Access, Fix, Recorder, RecorderState, Summary } from '../modules/recorder';
 import { RecordScreen } from '../src/record/RecordScreen';
 import { RecordScreen as WebRecordScreen } from '../src/record/RecordScreen.web';
 import { recorder as webRecorder } from '../modules/recorder/src/recorder.web';
+import { T0, walk } from './walk';
 
 const mockLines = new Map<string, unknown[]>();
 jest.mock('@maplibre/maplibre-react-native', () => {
@@ -28,7 +28,6 @@ jest.mock('../modules/recorder', () => ({
   },
 }));
 
-const T0 = Date.UTC(2026, 0, 1, 12);
 const granted: Access = {
   location: 'precise',
   canAskAgain: true,
@@ -63,21 +62,18 @@ const mockRecorder: jest.Mocked<Recorder> = {
     state = { status: 'idle' };
     return stored.length > 0 ? 1 : null;
   }),
-  lastFinished: jest.fn(async () =>
-    stored.length > 0
-      ? { id: 1, startedAt: T0, endedAt: T0 + 60_000, segments: [{ id: 1, startedAt: T0 }] }
-      : null,
-  ),
+  finished: jest.fn(async () => []),
+  find: jest.fn(async (id) => ({
+    id,
+    startedAt: T0,
+    endedAt: T0 + 60_000,
+    segments: [{ id: 1, startedAt: T0 }],
+  })),
   fixes: jest.fn(async (_, after) => stored.filter(({ id }) => id > after).slice(0, 10)),
+  saveSummary: jest.fn<Promise<void>, [number, Summary]>(async () => undefined),
+  remove: jest.fn<Promise<void>, [number]>(async () => undefined),
 };
-
-/** A computed walk of 10 m a second in Devil's Lake State Park. */
-const walk = (from: number, to: number, segment = 1): Fix[] =>
-  Array.from({ length: to - from }, (_, i) => {
-    const { lat2, lon2 } = geodesic.Geodesic.WGS84.Direct(43.418, -89.745, 60, (from + i) * 10);
-    if (lat2 === undefined || lon2 === undefined) throw new Error('GeographicLib gave no point');
-    return { id: from + i + 1, segment, time: T0 + (from + i) * 1000, lat: lat2, lon: lon2 };
-  });
+const openRecordings = jest.fn();
 
 const tick = (ms = 1000) => act(() => jest.advanceTimersByTimeAsync(ms));
 const press = async (label: string) => {
@@ -85,7 +81,7 @@ const press = async (label: string) => {
   await tick();
 };
 const show = async () => {
-  await render(<RecordScreen />);
+  await render(<RecordScreen openRecordings={openRecordings} />);
   await tick();
 };
 
@@ -211,12 +207,40 @@ test('a recording without a position is not kept', async () => {
   expect(screen.getByText('No position was received, so nothing was kept.')).toBeTruthy();
 });
 
-test('the last recording can be shown again', async () => {
-  stored = walk(0, 11);
+test('Stop keeps the numbers of the recording for the list', async () => {
   await show();
-  expect(screen.queryByText('0.10 km')).toBeNull();
-  await press('Show last recording');
+  await press('Start');
+  stored = walk(0, 26);
+  await press('Stop');
+  expect(mockRecorder.saveSummary).toHaveBeenCalledTimes(1);
+  const [id, summary] = mockRecorder.saveSummary.mock.calls[0] ?? [];
+  expect(id).toBe(1);
+  expect(summary?.distance).toBeCloseTo(250, 1);
+  expect(summary?.duration).toBe(60_000);
+});
+
+test('a summary that cannot be saved does not disturb the recorder', async () => {
+  mockRecorder.saveSummary.mockRejectedValueOnce(new Error('disk full'));
+  await show();
+  await press('Start');
+  stored = walk(0, 26);
+  await press('Stop');
+  expect(screen.queryByText('The recorder does not answer.')).toBeNull();
+  expect(screen.getByText('0.25 km')).toBeTruthy();
+});
+
+test('the recordings are one tap away, also while recording', async () => {
+  await show();
+  await press('Start');
+  stored = walk(0, 11);
+  await press('Recordings');
+  expect(openRecordings).toHaveBeenCalledTimes(1);
   expect(screen.getByText('0.10 km')).toBeTruthy();
+  await press('Stop');
+  // A finished recording can be deleted there, so it does not stay on this screen.
+  await press('Recordings');
+  expect(openRecordings).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText('0.10 km')).toBeNull();
 });
 
 test('a failing recorder is reported without its error', async () => {
@@ -231,6 +255,6 @@ test('a failing recorder is reported without its error', async () => {
 test('the web build says that recording is not available', async () => {
   expect(webRecorder.available).toBe(false);
   await expect(webRecorder.start()).rejects.toThrow('not available');
-  await render(<WebRecordScreen />);
+  await render(<WebRecordScreen openRecordings={openRecordings} />);
   expect(screen.getByText(/^Recording is not available here/)).toBeTruthy();
 });

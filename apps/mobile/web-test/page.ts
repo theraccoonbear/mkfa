@@ -95,9 +95,9 @@ await page.send('Page.navigate', { url: `${origin}${base}/` });
 await loaded;
 
 /** Pixels per colour in a screenshot, and the box around those of the route. */
-async function look() {
+async function look(name = 'web-test') {
   const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
-  await writeFile('build/web-test.png', Buffer.from(String(data), 'base64'));
+  await writeFile(`build/${name}.png`, Buffer.from(String(data), 'base64'));
   return (await page.evaluate(`(async () => {
     const image = new Image();
     image.src = 'data:image/png;base64,${data}';
@@ -120,12 +120,37 @@ async function look() {
   })()`)) as Record<'background' | 'route' | 'left' | 'top' | 'right' | 'bottom', number>;
 }
 
-try {
-  let seen = await look();
+async function lookAtRoute(name?: string) {
+  let seen = await look(name);
   for (let tries = 0; tries < 60 && (seen.route === 0 || seen.background === 0); tries++) {
     await new Promise((resolve) => setTimeout(resolve, 500));
-    seen = await look();
+    seen = await look(name);
   }
+  return seen;
+}
+
+/** Repeats an expression in the page until it gives what is expected. */
+async function becomes(expression: string, expected: unknown, what: string) {
+  let value = await page.evaluate(expression);
+  for (let tries = 0; tries < 20 && JSON.stringify(value) !== JSON.stringify(expected); tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    value = await page.evaluate(expression);
+  }
+  assert.deepEqual(value, expected, what);
+}
+
+/** The labels of the buttons that can be reached: those of a covered screen cannot. */
+const buttons = `[...document.querySelectorAll('[role=button]')]
+  .filter((button) => getComputedStyle(button).visibility === 'visible')`;
+const labels = `${buttons}.map((button) => button.ariaLabel ?? button.textContent)`;
+const press = (label: string) =>
+  page.evaluate(`${buttons}.find((button) => 
+    (button.ariaLabel ?? button.textContent).includes(${JSON.stringify(label)})).click()`);
+const rows = `${labels}.filter((label) => label.includes('kilometres')).length`;
+const examplesNotice = `document.body.innerText.includes('Examples: these recordings are made up')`;
+
+try {
+  const seen = await lookAtRoute();
   assert.deepEqual(errors, [], 'the page logged errors');
   assert.equal(styleRequests, 1, 'the map asks for its style once');
 
@@ -169,10 +194,44 @@ try {
   ];
   assert.ok(Math.min(...gaps) >= -4, `the route stays inside the padding: ${gaps}`);
   assert.ok(Math.min(...gaps) <= 4, `the route fills the window: ${gaps}`);
+
+  await press('Recordings');
+  await becomes(rows, 3, 'the list shows the examples with their numbers');
+  await look('web-test-list');
+  assert.equal(await page.evaluate(examplesNotice), true, 'the list says that they are examples');
+  const [, newest] = (await page.evaluate(labels)) as string[];
+  assert.ok(
+    newest?.endsWith(`${(metres / 1000).toFixed(2)} kilometres, 1 hour 24 minutes`),
+    `the newest example is one lap: ${newest}`,
+  );
+
+  await press('1 hour 24 minutes');
+  await becomes('location.hash', '#/recordings/3', 'the address names the recording');
+  assert.ok((await lookAtRoute('web-test-recording')).route > 500, 'its route is on the map');
+  assert.equal(await page.evaluate(examplesNotice), true, 'it is marked as an example');
+  await page.evaluate('history.back()');
+  await becomes(rows, 3, 'the back button of the browser leads to the list');
+
+  await press('1 hour 24 minutes');
+  await becomes(`${labels}.length`, 2, 'the list cannot be reached under the recording');
+  await press('Delete recording');
+  await becomes(labels, ['Back', 'Delete', 'Keep'], 'deleting asks first');
+  await press('Delete');
+  await becomes(rows, 2, 'the deleted recording is not in the list');
+  await press('Back');
+  await becomes('location.hash', '', 'back at the start');
+
+  // A link to a recording has no history of this page behind it.
+  await page.evaluate("location.replace('#/recordings/2')");
+  await becomes(labels, ['Back', 'Delete recording'], 'a link opens the recording');
+  await press('Back');
+  await becomes(rows, 2, 'and back leads to the list');
   assert.deepEqual(errors, [], 'the page logged errors');
 } catch (error) {
   console.error(`FAIL ${base}/`, error, errors);
   process.exit(1);
 }
-console.log(`ok   ${base}/ shows the distance, the credit and the route on the map`);
+console.log(
+  `ok   ${base}/ shows the distance, the credit, the route on the map and the recordings`,
+);
 process.exit(0);

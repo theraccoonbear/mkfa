@@ -12,10 +12,12 @@ import {
   adb,
   APP,
   appPid,
+  back,
   booted,
   instrument,
   notifications,
   open,
+  positionsInLog,
   query,
   see,
   shell,
@@ -224,8 +226,9 @@ test('after a stop by the user or a reboot the app says that it was interrupted'
 
   await shell(`am force-stop ${APP}`);
   await open();
-  await tap('Show last recording');
-  await see(`${kilometres(18)} km`);
+  await tap('Recordings');
+  await see(`.*, ${kilometres(18)} kilometres, .*`);
+  await back();
 });
 
 test('location switched off and access taken away while recording are shown', async () => {
@@ -255,9 +258,5 @@ test('location switched off and access taken away while recording are shown', as
   await see('Start');
 });
 
-test('no position of the track is in the log', async () => {
-  const log = await adb('logcat', '-d', '-b', 'main,system,crash,events');
-  assert(log.includes(APP), 'the log covers the app');
-  const found = log.split('\n').filter((line) => /43\.4\d{4}|89\.7\d{4}/.test(line));
-  assert.deepEqual(found, []);
-});
+test('no position of the track is in the log', async () =>
+  assert.deepEqual(await positionsInLog(), []));

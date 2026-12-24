@@ -28,6 +28,16 @@ data class Recording(
   val segments: List<Segment>,
 )
 
+/** Numbers that TypeScript has calculated; [version] tells which calculation it was. */
+data class Summary(val version: String, val distance: Double, val duration: Long)
+
+data class FinishedRecording(
+  val id: Long,
+  val startedAt: Long,
+  val endedAt: Long,
+  val summary: Summary?,
+)
+
 enum class Status { IDLE, RECORDING, PAUSED, INTERRUPTED }
 
 /**

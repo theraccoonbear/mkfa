@@ -76,7 +76,26 @@ class RecorderModule : Module() {
       store.finish(System.currentTimeMillis(), cutOff).also { RecorderService.stop(context) }
     }
 
-    AsyncFunction("lastFinished") { store.lastFinished()?.toMap() }
+    AsyncFunction("finished") {
+      store.finished().map { (id, startedAt, endedAt, summary) ->
+        present(
+          "id" to id,
+          "startedAt" to startedAt,
+          "endedAt" to endedAt,
+          "summary" to summary?.let {
+            mapOf("version" to it.version, "distance" to it.distance, "duration" to it.duration)
+          },
+        )
+      }
+    }
+
+    AsyncFunction("find") { recording: Long -> store.find(recording)?.toMap() }
+
+    AsyncFunction("saveSummary") { recording: Long, version: String, distance: Double, duration: Long ->
+      store.saveSummary(recording, Summary(version, distance, duration))
+    }
+
+    AsyncFunction("remove") { recording: Long -> store.remove(recording) }
 
     AsyncFunction("fixes") { recording: Long, after: Long ->
       store.fixes(recording, after, FIXES_PER_READ).map { (id, segment, fix) ->

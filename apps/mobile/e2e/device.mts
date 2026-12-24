@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -63,7 +63,18 @@ export async function instrument(name: string, args: Record<string, string> = {}
 export const see = (text: string) => instrument('Screen', { text });
 export const tap = (text: string) => instrument('Screen', { text, tap: '1' });
 
+export const back = () => shell('input keyevent BACK');
+
 export const open = () => shell(`am start -W -n ${APP}/.MainActivity`);
+
+/** Leaves a picture of the screen in build/emulator. */
+export async function screenshot(name: string): Promise<void> {
+  const { stdout } = await run('adb', ['exec-out', 'screencap', '-p'], {
+    encoding: 'buffer',
+    maxBuffer: 1 << 28,
+  });
+  await writeFile(join(import.meta.dirname, `../../../build/emulator/${name}.png`), stdout);
+}
 
 /** The share of white pixels in a rectangle of the screen. */
 export async function whiteness(left: number, top: number, right: number, bottom: number) {
@@ -82,6 +93,13 @@ export async function whiteness(left: number, top: number, right: number, bottom
   return white / ((right - left) * (bottom - top));
 }
 
+/** Lines of the log with a position of the walks, which all are at Devil's Lake. */
+export async function positionsInLog(): Promise<string[]> {
+  const log = await adb('logcat', '-d', '-b', 'main,system,crash,events');
+  if (!log.includes(APP)) throw new Error('the log does not cover the app');
+  return log.split('\n').filter((line) => /43\.4\d{4}|89\.7\d{4}/.test(line));
+}
+
 export const notifications = () => shell('dumpsys notification --noredact');
 
 export const appPid = () => shell(`pidof ${APP} || true`);
@@ -96,6 +114,16 @@ export interface Row {
   readonly altitude_accuracy: number | null;
   readonly speed: number | null;
   readonly speed_accuracy: number | null;
+}
+
+/** Gives the app another database, as if it had been there before an update. */
+export async function replaceDatabase(file: string): Promise<void> {
+  await shell(`am force-stop ${APP}`);
+  await shell(`rm -f ${DATABASE} ${DATABASE}-wal ${DATABASE}-shm ${DATABASE}-journal`);
+  await adb('push', file, DATABASE);
+  await shell(`chown $(stat -c %u:%g /data/data/${APP}) ${DATABASE}`);
+  await shell(`chmod 660 ${DATABASE}`);
+  await shell(`restorecon ${DATABASE}`);
 }
 
 /** Reads a copy of the app's database, with its write-ahead log. */
