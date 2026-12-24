@@ -16,10 +16,10 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
 DEF=$ROOT/docker/android
 MEMORY=${MKFA_ANDROID_MEMORY:-6g}
 IMAGE=mkfa-android:$(cat "$ROOT/node.ref" "$DEF"/* | sha256sum | cut -c1-16)
-build() { # IMAGE ARG...: docker build, tried again when a download fails
+build() { # IMAGE DIRECTORY ARG...: docker build, tried again when a download fails
     for wait in 0 10 30 60; do
         sleep "$wait"
-        if docker build -t "$@" >&2; then return; fi
+        if docker build "${@:3}" -t "$1" "$2" >&2; then return; fi
     done
     echo "android: cannot build $1" >&2
     exit 1
@@ -27,7 +27,7 @@ build() { # IMAGE ARG...: docker build, tried again when a download fails
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
     node=$("$ROOT/scripts/pull-image.sh" "$(cat "$ROOT/node.ref")")
     gradle=$("$ROOT/scripts/pull-image.sh" "$(cat "$DEF/gradle.ref")")
-    build "$IMAGE" --build-arg "NODE_IMAGE=$node" --build-arg "GRADLE_IMAGE=$gradle" "$DEF"
+    build "$IMAGE" "$DEF" --build-arg "NODE_IMAGE=$node" --build-arg "GRADLE_IMAGE=$gradle"
 fi
 options=()
 if [ "$emulator" = 1 ]; then
@@ -35,7 +35,7 @@ if [ "$emulator" = 1 ]; then
     base=$IMAGE
     IMAGE=mkfa-emulator:$(echo "$base" | cat - "$ROOT"/docker/emulator/* | sha256sum | cut -c1-16)
     docker image inspect "$IMAGE" >/dev/null 2>&1 ||
-        build "$IMAGE" --build-arg "ANDROID_IMAGE=$base" "$ROOT/docker/emulator"
+        build "$IMAGE" "$ROOT/docker/emulator" --build-arg "ANDROID_IMAGE=$base"
     options=(--device /dev/kvm --group-add "$(stat -c %g /dev/kvm)")
 fi
 mkdir -p "$ROOT/build/home" "$ROOT/build/gradle"
