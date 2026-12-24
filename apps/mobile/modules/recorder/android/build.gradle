@@ -1,0 +1,27 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'io.github.theraccoonbear.mkfa'
+version = '0.0.0'
+
+android {
+  namespace 'io.github.theraccoonbear.mkfa.recorder'
+  defaultConfig {
+    testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+  }
+  // The tests run against what is shipped, and no debug variants have to be built for them.
+  testBuildType 'release'
+  buildTypes {
+    release {
+      signingConfig signingConfigs.debug
+    }
+  }
+}
+
+dependencies {
+  testImplementation 'junit:junit:4.13.2'
+  androidTestImplementation 'androidx.test:runner:1.6.2'
+  androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}

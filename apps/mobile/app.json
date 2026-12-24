@@ -7,7 +7,14 @@
     "platforms": ["android", "ios"],
     "orientation": "default",
     "android": {
-      "package": "io.github.theraccoonbear.mkfa"
+      "package": "io.github.theraccoonbear.mkfa",
+      "blockedPermissions": [
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "ios": {
       "bundleIdentifier": "io.github.theraccoonbear.mkfa"
