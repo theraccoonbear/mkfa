@@ -120,6 +120,26 @@ test('records, pauses, resumes and stops', async () => {
   expect(screen.getByText('0:01:00')).toBeTruthy();
 });
 
+test('a second tap does nothing', async () => {
+  const twice = async (label: string) => {
+    const { onClick } = screen.getByRole('button', { name: label }).props;
+    await act(() => {
+      for (let i = 0; i < 2; i++) onClick({ stopPropagation: () => undefined });
+    });
+    await tick();
+    expect(screen.queryByText('The recorder does not answer.')).toBeNull();
+  };
+  await show();
+  await twice('Start');
+  await twice('Pause');
+  await twice('Resume');
+  stored = walk(0, 2);
+  await twice('Stop');
+  for (const action of ['start', 'pause', 'resume', 'stop'] as const) {
+    expect(mockRecorder[action]).toHaveBeenCalledTimes(1);
+  }
+});
+
 test('a gap is neither drawn nor counted', async () => {
   await show();
   await press('Start');

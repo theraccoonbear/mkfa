@@ -29,12 +29,18 @@ function Recorder() {
       const by = blockerOf(answer, asked);
       setBlocked(by && { by, canAskAgain: answer.canAskAgain });
       if (by) return;
-      if ((await recorder.state()).status === 'idle') await recorder.start();
-      else await recorder.resume();
+      // Asked again at each action: a second tap arrives after the first one has worked.
+      const { status } = await recorder.state();
+      if (status === 'idle') await recorder.start();
+      else if (status !== 'recording') await recorder.resume();
     });
-  const pause = () => act(() => recorder.pause());
+  const pause = () =>
+    act(async () => {
+      if ((await recorder.state()).status === 'recording') await recorder.pause();
+    });
   const stop = () =>
     act(async () => {
+      if ((await recorder.state()).status === 'idle') return;
       setBlocked(undefined);
       if ((await recorder.stop()) === null) {
         setNotice('No position was received, so nothing was kept.');
