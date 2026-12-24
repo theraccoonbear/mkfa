@@ -41,6 +41,8 @@ The image has the commands `serve` (default), `migrate` and `healthcheck [PATH]`
 | `LOG_LEVEL` | Default `info` |
 | `LAND_SOURCES` | Default `pad-us`; read [ADR-1008](docs/adr/1008-land-sources.md) before adding `wi-parcels` and [ADR-1019](docs/adr/1019-minnesota-parcels.md) before adding `mn-metro-parcels` |
 | `TRUSTED_PROXIES` | Addresses or CIDR ranges of the proxy in front, as the server sees them. Without it all clients behind a proxy share one rate limit |
+| `AUTH_BASE_URL`, `AUTH_REDIRECTS` | Required once a provider has keys: the public origin of the server, and the exact URLs of the app and the web build that a sign-in may return to |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and the same for `FACEBOOK` and `GITHUB` | Optional; a provider with both is offered for signing in ([ADR-1014](docs/adr/1014-sign-in-with-providers.md)) |
 
 What is known about a point:
 
@@ -49,6 +51,8 @@ curl localhost:3000/land/lookup --json '{"lat": 38.7, "lon": -109.55}'
 ```
 
 Each source answers `match`, `unknown` (which does not mean private) or `failed`.
+
+Signing in: register `AUTH_BASE_URL/auth/callback/google` (or `facebook`, `github`) as the redirect URL at the provider and set its keys. `GET /auth/providers` lists what is offered. A proxy in front should not log query strings under `/auth`.
 
 MIT licensed; see [LICENSE](LICENSE). Map and land data keep their own terms.
 
