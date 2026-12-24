@@ -40,7 +40,7 @@ RMS and shares are over the 500,000 [test points of GeographicLib](https://geogr
 
 ## Consequences
 
-- The JavaScript bundle of the Android app grows by 589 KB, from 1.69 to 2.28 MB. The web page grows by a separate file of 586 KB (252 KB with gzip), not loaded at present.
+- The APK grows by 588 KB, from 32.87 to 33.46 MB: it stores the JavaScript bundle without compression. The web page grows by a separate file of 586 KB (252 KB with gzip), not loaded at present.
 - Loading takes about 20 ms in Node on the development host (Core i5-7260U), and 100,000 elevations take 5 to 12 ms. With V8's interpreter alone (`--jitless`), which is closer to Hermes, both take 0.10 to 0.16 s. It has not been measured on Hermes.
 - The loaded grid takes 1.2 MB of memory.
 - Someone who imports a GPX file has to add `height()` to its elevations before storing them as altitudes.
