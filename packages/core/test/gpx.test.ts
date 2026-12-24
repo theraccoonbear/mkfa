@@ -10,6 +10,7 @@ import {
   writeGpx,
   type Gpx,
   type GpxPoint,
+  type Point,
 } from '../src/index.ts';
 import { schemaErrors } from './xmllint.ts';
 
@@ -43,10 +44,10 @@ describe('reads files with the structure of common exporters', () => {
                 {
                   lat: 43.41800000332296,
                   lon: -89.73000000230968,
-                  altitude: 294.20001220703125,
+                  elevation: 294.20001220703125,
                   time: start,
                 },
-                { lat: 43.4181, lon: -89.7301, altitude: 294.6000061035156, time: start + 3250 },
+                { lat: 43.4181, lon: -89.7301, elevation: 294.6000061035156, time: start + 3250 },
               ],
             ],
           },
@@ -61,8 +62,8 @@ describe('reads files with the structure of common exporters', () => {
             name: 'Gr\u{F6}\u{DF}e & H\u{F6}he \u{1F97E}',
             segments: [
               [
-                { lat: 43.418, lon: -89.73, altitude: 294.2, time: start },
-                { lat: 43.4181, lon: -89.7301, altitude: 294.6, time: start + 1000 },
+                { lat: 43.418, lon: -89.73, elevation: 294.2, time: start },
+                { lat: 43.4181, lon: -89.7301, elevation: 294.6, time: start + 1000 },
               ],
             ],
           },
@@ -76,10 +77,10 @@ describe('reads files with the structure of common exporters', () => {
         tracks: [
           {
             segments: [
-              [{ lat: 43.418, lon: -89.73, altitude: 294.2, time: start }],
+              [{ lat: 43.418, lon: -89.73, elevation: 294.2, time: start }],
               [
                 { lat: 43.4181, lon: -89.7301 },
-                { lat: 43.4182, lon: -89.7302, altitude: -1.5 },
+                { lat: 43.4182, lon: -89.7302, elevation: -1.5 },
               ],
             ],
           },
@@ -93,7 +94,7 @@ describe('reads files with the structure of common exporters', () => {
           {
             name: '2026-01-02T16:04+01',
             segments: [
-              [{ lat: 43.418, lon: -89.73, altitude: 294.2, time: start + 123 }],
+              [{ lat: 43.418, lon: -89.73, elevation: 294.2, time: start + 123 }],
               [{ lat: 43.4181, lon: -89.7301, time: start + 60123 }],
             ],
           },
@@ -169,7 +170,7 @@ describe('accepts and refuses the same values as the schema', () => {
       if ((await schemaErrors(text)).length > 0) {
         expect(() => readGpx(text)).toThrow('line 1: invalid elevation');
       } else {
-        expect(firstPoint(readGpx(text))?.altitude).toBe(Number(elevation));
+        expect(firstPoint(readGpx(text))?.elevation).toBe(Number(elevation));
       }
     },
   );
@@ -199,14 +200,14 @@ test('space around a value is ignored', () => {
   expect(firstPoint(readGpx(text))).toStrictEqual({
     lat: 1,
     lon: 2,
-    altitude: 1.5,
+    elevation: 1.5,
     time: Date.UTC(2026, 0, 2, 3, 4, 5),
   });
 });
 
 test('reads two forms the schema excludes: an exponent and longitude 180', () => {
   const text = pointFile('<ele>-1.5E-5</ele>', '1e-5', '180');
-  expect(firstPoint(readGpx(text))).toStrictEqual({ lat: 0.00001, lon: 180, altitude: -0.000015 });
+  expect(firstPoint(readGpx(text))).toStrictEqual({ lat: 0.00001, lon: 180, elevation: -0.000015 });
 });
 
 test.each([
@@ -220,7 +221,7 @@ test.each([
     'line 1: not GPX 1.1: its namespace is "http://www.topografix.com/GPX/1/0"',
   ],
   [gpxFile('<trk><trkseg><trkpt lon="1"/></trkseg></trk>'), 'line 1: a track point has no lat'],
-  [pointFile('<ele>1</ele><ele>2</ele>'), 'line 1: repeated altitude'],
+  [pointFile('<ele>1</ele><ele>2</ele>'), 'line 1: repeated elevation'],
   [pointFile('<ele>1<b/>2</ele>'), 'line 1: unexpected element in ele'],
   [pointFile('<ele>1e999</ele>'), 'line 1: invalid elevation "1e999"'],
   [pointFile(`<ele>${'9'.repeat(401)}</ele>`), `line 1: invalid elevation "${'9'.repeat(60)}..."`],
@@ -269,7 +270,7 @@ describe('written files are valid and read back the same', () => {
   const synthetic: GpxPoint[] = Array.from({ length: 500 }, (_, i) => ({
     lat: next() * 180 - 90,
     lon: next() * 360 - 180,
-    ...(i % 3 === 0 ? {} : { altitude: next() * 9000 - 400 }),
+    ...(i % 3 === 0 ? {} : { elevation: next() * 9000 - 400 }),
     ...(i % 5 === 0 ? {} : { time: Math.floor(next() * 4e12) }),
   }));
 
@@ -292,8 +293,8 @@ describe('written files are valid and read back the same', () => {
     ],
     ['spacing in a name', { name: ' a\r\nb\rc\td\n', tracks: [{ name: '', segments: [] }] }],
     ['other scripts in a name', { name: '\u{540D}\u{524D} \u{1F97E}', tracks: [] }],
-    ['very small numbers', onePoint({ lat: 1.5e-7, lon: -5e-324, altitude: 1e-10 })],
-    ['very large numbers', onePoint({ lat: 90, lon: -180, altitude: -1.2345e21 })],
+    ['very small numbers', onePoint({ lat: 1.5e-7, lon: -5e-324, elevation: 1e-10 })],
+    ['very large numbers', onePoint({ lat: 90, lon: -180, elevation: -1.2345e21 })],
     ['earliest time', onePoint({ lat: 0, lon: 0, time: -62135596800000 })],
     ['latest time', onePoint({ lat: 0, lon: 0, time: 253402300799999 })],
   ])('%s', async (_name, gpx) => {
@@ -315,10 +316,16 @@ describe('written files are valid and read back the same', () => {
   });
 });
 
+test('an altitude above the ellipsoid is not written as an elevation', () => {
+  const recorded: Point = { lat: 43.4, lon: -89.7, time: 0, altitude: 258.6 };
+  // @ts-expect-error it has to be converted first
+  expect(writeGpx(onePoint(recorded))).not.toContain('<ele>');
+});
+
 test.each<[GpxPoint, string]>([
   [{ lat: 91, lon: 0 }, 'invalid position 91, 0'],
   [{ lat: 0, lon: NaN }, 'invalid position 0, NaN'],
-  [{ lat: 0, lon: 0, altitude: Infinity }, 'invalid elevation Infinity'],
+  [{ lat: 0, lon: 0, elevation: Infinity }, 'invalid elevation Infinity'],
   [{ lat: 0, lon: 0, time: NaN }, 'invalid time NaN'],
   [{ lat: 0, lon: 0, time: 253402300800000 }, 'invalid time 253402300800000'],
 ])('refuses to write %j', (point, message) => {
