@@ -4,7 +4,8 @@
 # definition has changed. Gradle's cache is build/gradle.
 #
 # Usage: scripts/android.sh [--emulator] CMD...
-#   --emulator              use the image with an emulator (docker/emulator); needs /dev/kvm
+#   --emulator              use the image with an emulator (docker/emulator); needs /dev/kvm;
+#                           without a network, because tests do not call live services
 #   MKFA_ANDROID_MEMORY=N   memory limit (default 6g, no swap)
 #   MKFA_ANDROID_CPUS=N     CPU limit (default 2)
 #   MKFA_ANDROID_TIMEOUT=N  seconds CMD may run (default 3600)
@@ -36,7 +37,7 @@ if [ "$emulator" = 1 ]; then
     IMAGE=mkfa-emulator:$(echo "$base" | cat - "$ROOT"/docker/emulator/* | sha256sum | cut -c1-16)
     docker image inspect "$IMAGE" >/dev/null 2>&1 ||
         build "$IMAGE" "$ROOT/docker/emulator" --build-arg "ANDROID_IMAGE=$base"
-    options=(--device /dev/kvm --group-add "$(stat -c %g /dev/kvm)")
+    options=(--network none --device /dev/kvm --group-add "$(stat -c %g /dev/kvm)")
 fi
 mkdir -p "$ROOT/build/home" "$ROOT/build/gradle"
 # timeout runs inside the container: killing the client would leave it running

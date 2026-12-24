@@ -1,13 +1,15 @@
-import { execFile } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { execFile, spawn } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { HOST, land } from './stand-in.mts';
 
 const run = promisify(execFile);
 export const APP = 'io.github.theraccoonbear.mkfa';
+const WORK = join(import.meta.dirname, '../../../build/emulator');
 const TESTS = `${APP}.recorder.test`;
 const DATABASE = `/data/data/${APP}/no_backup/recordings.db`;
 
@@ -65,21 +67,119 @@ export const tap = (text: string) => instrument('Screen', { text, tap: '1' });
 
 export const open = () => shell(`am start -W -n ${APP}/.MainActivity`);
 
-/** The share of white pixels in a rectangle of the screen. */
-export async function whiteness(left: number, top: number, right: number, bottom: number) {
+/** Calls `visit` for the pixels in a rectangle of the screen, with their red, green and blue. */
+async function pixels(
+  [left, top, right, bottom]: readonly [number, number, number, number],
+  visit: (x: number, y: number, colour: readonly [number, number, number]) => void,
+) {
   const { stdout } = await run('adb', ['exec-out', 'screencap'], {
     encoding: 'buffer',
     maxBuffer: 1 << 28,
   });
   // Width, height, format and colour space, then four bytes a pixel.
   const width = stdout.readUInt32LE(0);
-  let white = 0;
   for (let y = top; y < bottom; y++) {
     for (let x = left; x < right; x++) {
-      if (stdout.readUIntLE(16 + 4 * (y * width + x), 3) === 0xffffff) white++;
+      const at = 16 + 4 * (y * width + x);
+      visit(x, y, [stdout.readUInt8(at), stdout.readUInt8(at + 1), stdout.readUInt8(at + 2)]);
     }
   }
+}
+
+const near = (a: readonly number[], b: readonly number[]) =>
+  a.every((value, i) => Math.abs(value - (b[i] ?? 0)) < 8);
+
+/** The share of white pixels in a rectangle of the screen. */
+export async function whiteness(left: number, top: number, right: number, bottom: number) {
+  let white = 0;
+  await pixels([left, top, right, bottom], (_x, _y, colour) => {
+    if (colour.every((value) => value === 0xff)) white++;
+  });
   return white / ((right - left) * (bottom - top));
+}
+
+/** The part of the map that neither the numbers nor the buttons cover. */
+const MAP = [0, 180, 720, 800] as const;
+
+/** The box around the route on the map, and the share that the stand-in's tiles cover. */
+export async function map() {
+  const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+  let tiles = 0;
+  await pixels(MAP, (x, y, colour) => {
+    if (near(colour, land)) tiles++;
+    if (!near(colour, [0xd6, 0x33, 0x6c])) return;
+    box.left = Math.min(box.left, x);
+    box.top = Math.min(box.top, y);
+    box.right = Math.max(box.right, x);
+    box.bottom = Math.max(box.bottom, y);
+  });
+  return { box, tiles: tiles / ((MAP[2] - MAP[0]) * (MAP[3] - MAP[1])) };
+}
+
+/** Waits for a route line that is longer than the dot at its end, and returns its box. */
+export async function drawn(what: string, tiles = false, seconds = 60) {
+  try {
+    return await until(
+      what,
+      async () => {
+        const { box, tiles: share } = await map();
+        const length = Math.max(box.right - box.left, box.bottom - box.top);
+        return length > 60 && share > 0.5 === tiles && box;
+      },
+      seconds,
+    );
+  } finally {
+    // CI keeps it.
+    const name = `${what.replaceAll(' ', '-')}.png`;
+    await shell('screencap -p /data/local/tmp/screen.png');
+    await adb('pull', '/data/local/tmp/screen.png', join(WORK, name));
+  }
+}
+
+export const airplane = (on: boolean) =>
+  shell(`cmd connectivity airplane-mode ${on ? 'enable' : 'disable'}`);
+
+/**
+ * Starts the stand-in for the tile server, and makes the device take this
+ * machine for it, until the next boot. Resolves with a function that stops it.
+ */
+export async function serveTiles(directory: string): Promise<() => void> {
+  await run(join(import.meta.dirname, 'tile-certificate.sh'), [directory]);
+  const authority = join(directory, 'ca.pem');
+  const { stdout } = await run('openssl', [
+    'x509',
+    '-in',
+    authority,
+    '-noout',
+    '-subject_hash_old',
+  ]);
+  const hosts = join(directory, 'hosts');
+  await writeFile(hosts, `127.0.0.1 localhost\n10.0.2.2 ${HOST}\n`);
+  const work = '/data/local/tmp/tiles';
+  await shell(`rm -rf ${work}; mkdir -p ${work}`);
+  await shell(`cp -r /apex/com.android.conscrypt/cacerts ${work}/cacerts`);
+  await adb('push', hosts, `${work}/hosts`);
+  await adb('push', authority, `${work}/cacerts/${stdout.trim()}.0`);
+  await shell(`chmod -R a+rX ${work}; chcon -R u:object_r:system_file:s0 ${work}`);
+  await shell(`mount --bind ${work}/hosts /system/etc/hosts`);
+  // Apps get the file system that the zygote sees.
+  await shell(`for pid in $(pidof zygote64 zygote); do nsenter --mount=/proc/$pid/ns/mnt -- \
+    mount --bind ${work}/cacerts /apex/com.android.conscrypt/cacerts; done`);
+  const server = spawn(
+    process.execPath,
+    [join(import.meta.dirname, 'tile-server.mts'), directory],
+    {
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
+  );
+  await new Promise<void>((resolve, reject) => {
+    server.stdout.on('data', (text) => {
+      process.stdout.write(`tile server: ${text}`);
+      resolve();
+    });
+    server.on('exit', () => reject(new Error('the tile server does not start')));
+  });
+  return () => void server.kill();
 }
 
 export const notifications = () => shell('dumpsys notification --noredact');

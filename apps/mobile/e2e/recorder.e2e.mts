@@ -10,14 +10,17 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   adb,
+  airplane,
   APP,
   appPid,
   booted,
+  drawn,
   instrument,
   notifications,
   open,
   query,
   see,
+  serveTiles,
   shell,
   storedFixes,
   tap,
@@ -167,6 +170,9 @@ test('a recording survives lock, swiping away, a kill, lost signal and a pause',
   await open();
   const walked = before - 1 + (after - 1) + 19;
   await see(`${kilometres(walked)} km`);
+  // This container has no network, so the route is all there is.
+  await drawn('the route without a tile server');
+  await see('The map is not available.');
 
   await tap('Pause');
   await see('Resume');
@@ -226,6 +232,41 @@ test('after a stop by the user or a reboot the app says that it was interrupted'
   await open();
   await tap('Show last recording');
   await see(`${kilometres(18)} km`);
+});
+
+test('a recording is drawn in airplane mode, and the map appears when there is a network', async () => {
+  await airplane(true);
+  await shell(`am force-stop ${APP}`);
+  await open();
+  await feed(0, 0);
+  await tap('Start');
+  await see('Pause');
+  await feed(255, 295);
+  await see(`${kilometres(39)} km`);
+  const alone = await drawn('the route in airplane mode');
+  await see('The map is not available.');
+
+  const stopTiles = await serveTiles(join(root, 'build/emulator/tiles'));
+  try {
+    await airplane(false);
+    const box = await drawn('the route on the map', true, 150);
+    for (const side of ['left', 'top', 'right', 'bottom'] as const) {
+      assert(Math.abs(box[side] - alone[side]) <= 3, 'the route stays where it was');
+    }
+    await see('Data from OpenStreetMap');
+  } finally {
+    stopTiles();
+  }
+
+  // What has been seen is in MapLibre's cache.
+  await airplane(true);
+  await shell(`am force-stop ${APP}`);
+  await open();
+  await drawn('the route on the cached map', true);
+  await see('Data from OpenStreetMap');
+  await tap('Stop');
+  await see('Start');
+  await airplane(false);
 });
 
 test('location switched off and access taken away while recording are shown', async () => {

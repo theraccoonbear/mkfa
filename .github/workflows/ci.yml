@@ -58,7 +58,7 @@ jobs:
           key: recorder-gradle-${{ hashFiles('docker/android/**', 'package-lock.json') }}
           restore-keys: recorder-gradle-
       - run: make recorder-test
-      - if: failure()
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: recorder-test
@@ -122,7 +122,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mkfa-ios-screenshot
-          path: build/ios/screenshot.png
+          path: build/ios/screenshot*.png
           retention-days: 14
       - if: always() && steps.app.outputs.cache-hit != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

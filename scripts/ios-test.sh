@@ -73,13 +73,23 @@ got=$(MKFA_XCODE_DIR=$T/xcode "$T/copy/scripts/ios.sh" sh -c 'echo "$DEVELOPER_D
 [ "$got" = "$T/xcode/Xcode_$XCODE.app/Contents/Developer $tools/node-v$NODE-darwin-arm64/bin/node $SIM_DEVICE" ] && ok=1 || ok=0
 result "the command gets the pinned tools" "$ok"
 
-# --- ios-smoke.sh: the app is a sleep of $STUB_LIVES seconds, the screen reads $STUB_SCREEN
+# --- ios-smoke.sh: the app is a sleep of $STUB_LIVES seconds; the screen reads
+# $STUB_SCREEN, and $STUB_LATER once the tile server runs
+printf '#!/bin/sh\n' | stub openssl
+stub node <<'STUB'
+#!/bin/sh
+touch "$STUB_LOG.server"
+exec sleep 20 >/dev/null 2>&1
+STUB
 printf '#!/bin/sh\nmkdir -p "$4/mkfa.app"\n' | stub unzip
 stub xcrun <<'STUB'
 #!/bin/bash
 echo "xcrun $*" >>"$STUB_LOG"
 case "$*" in
-    *swiftc*) printf '#!/bin/sh\necho "$STUB_SCREEN"\n' >"$5"; chmod +x "$5" ;;
+    *swiftc*)
+        printf '#!/bin/sh\n[ -e "$STUB_LOG.server" ] && echo "$STUB_LATER" || echo "$STUB_SCREEN"\n' >"$5"
+        chmod +x "$5"
+        ;;
     "simctl create"*) echo UDID ;;
     "simctl launch"*)
         [ "$STUB_LIVES" != none ] || exit 1
@@ -89,17 +99,25 @@ case "$*" in
     "simctl io"*) echo png >"$5" ;;
 esac
 STUB
-smoke() { # NAME LIVES SCREEN WANT TEXT
+smoke() { # NAME LIVES SCREEN WANT TEXT [LATER]
     : >"$STUB_LOG"
+    rm -f "$STUB_LOG.server"
     SIM_DEVICE=d SIM_RUNTIME=r MKFA_SMOKE_LIMIT=4 MKFA_SMOKE_STAY=3 \
-        MKFA_SMOKE_OUT=$T/out MKFA_SMOKE_LOGS=$T/logs STUB_LIVES=$2 STUB_SCREEN=$3 \
+        MKFA_SMOKE_OUT=$T/out MKFA_SMOKE_LOGS=$T/logs STUB_LIVES=$2 STUB_SCREEN=$3 STUB_LATER=${6:-} \
         "$ROOT/scripts/ios-smoke.sh" app.zip >"$T/smoke" 2>&1
     status=$?
     [ "$status" -eq "$4" ] && grep -q "$5" "$T/smoke" && [ -s "$T/out/screenshot.png" ] &&
         grep -qx "xcrun simctl delete UDID" "$STUB_LOG" && ok=1 || ok=0
     result "$1" "$ok"
 }
-smoke "an app that shows the distance and stays passes" 20 "12.34 km" 0 "ok: still running"
+route=$'12.34 km\nroute 9000 100 300 900 1500'
+offline=$route$'\nThe map is not available.\nland 0'
+online=$route$'\nData from OpenStreetMap\nland 80'
+smoke "an app that shows the route, and later the map, passes" 20 "$offline" 0 "ok: the map appeared" "$online"
+smoke "an app without the route fails" 20 $'12.34 km\nThe map is not available.\nroute 0 1200 2600 0 0' 1 "no route without"
+smoke "an app that does not mention the missing map fails" 20 "$route" 1 "nothing says"
+smoke "an app that never shows the map fails" 20 "$offline" 1 "no map after" "$offline"
+smoke "an app that moves the route fails" 20 "$offline" 1 "the route moved" "${online/300/340}"
 smoke "an app that does not start fails" none "" 1 "does not start"
 smoke "an app that stops at start fails" 0 "9:41" 1 "stopped before"
 smoke "an app that stops later fails" 1 "12.34 km" 1 "stopped after"
