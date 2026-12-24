@@ -1,0 +1,65 @@
+# The backend with PostGIS: development and the reference deployment (ADR-0004).
+# Settings come from the environment or .env; see .env.example.
+name: mkfa
+
+x-server: &server
+  image: ${MKFA_IMAGE:-mkfa-server}
+  build:
+    context: .
+    dockerfile: server/Dockerfile
+  environment:
+    PGHOST: db
+    PGUSER: mkfa
+    PGDATABASE: mkfa
+    PGPASSWORD: ${POSTGRES_PASSWORD:?set it in the environment or .env}
+    LOG_LEVEL: ${LOG_LEVEL:-info}
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+
+services:
+  db:
+    # postgis/postgis:18-3.7
+    image: postgis/postgis@sha256:5444531ee802df86c55f9c9b36f95b1c56b99768278c48105e9e927fe8359a7a
+    # terse: error details quote row values, which can be positions
+    command: postgres -c log_error_verbosity=terse
+    environment:
+      POSTGRES_USER: mkfa
+      POSTGRES_DB: mkfa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in the environment or .env}
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      # over TCP: the temporary server that initialises the volume has only a socket
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, mkfa]
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+    restart: unless-stopped
+
+  migrate:
+    <<: *server
+    command: migrate
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+
+  server:
+    <<: *server
+    ports:
+      - '127.0.0.1:${MKFA_PORT:-3000}:3000'
+    healthcheck:
+      test: [CMD, node, server/src/main.ts, healthcheck, /readyz]
+      interval: 30s
+      timeout: 6s
+      start_period: 30s
+      start_interval: 1s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  db:

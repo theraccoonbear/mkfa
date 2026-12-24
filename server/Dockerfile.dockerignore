@@ -1,0 +1,8 @@
+*
+!package.json
+!package-lock.json
+!packages/core/package.json
+!packages/core/src
+!server/package.json
+!server/migrations
+!server/src
