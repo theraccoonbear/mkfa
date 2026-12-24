@@ -34,7 +34,7 @@ After each merge, check `main`'s CI run. Classify a red run from its log before 
 
 ## Commands
 
-`make`, `make test`, `make format`, `make apk`. Node runs in the pinned container: `scripts/dev.sh CMD`, with `MKFA_DEV_NET=1` for network.
+`make`, `make test`, `make format`, `make apk`, `make stack-test` (backend image and compose stack). Node runs in the pinned container: `scripts/dev.sh CMD`, with `MKFA_DEV_NET=1` for network.
 
 ## Done
 

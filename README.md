@@ -20,4 +20,25 @@ docker run --rm -it --init --network=host --user "$(id -u):$(id -g)" -v "$PWD:$P
     -e HOME="$PWD/build/home" "$(cat node.ref)" npx expo start --dev-client
 ```
 
+## Backend
+
+```sh
+cp .env.example .env               # then set POSTGRES_PASSWORD
+scripts/compose.sh up --build      # PostGIS, migrations, the server on 127.0.0.1:3000
+curl localhost:3000/readyz
+make stack-test                    # builds the image and tests the real stack
+```
+
+`scripts/compose.sh` runs `docker compose` from a pinned container; an installed compose plugin works as well. To deploy, run the same stack with `up --build --detach` behind a proxy that terminates TLS. After an update, that command also applies new migrations.
+
+The image has the commands `serve` (default), `migrate` and `healthcheck [PATH]`, and reads:
+
+| Variable | |
+|---|---|
+| `PGHOST`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` | Required; `PGPORT` and `PGSSLMODE` are optional |
+| `HOST`, `PORT` | Listening address, default `0.0.0.0` and `3000` |
+| `LOG_LEVEL` | Default `info` |
+
+MIT licensed; see [LICENSE](LICENSE). Map and land data keep their own terms.
+
 See [CONTEXT.md](CONTEXT.md) for the map and milestones, [CLAUDE.md](CLAUDE.md) for how work is done.
