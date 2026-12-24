@@ -88,11 +88,53 @@ jobs:
           path: build/web
           if-no-files-found: error
           retention-days: 90
+  ios:
+    # A standard runner, free for public repositories; larger ones are not (ADR-1006).
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # Saved only when the job succeeds: unchanged inputs reuse an app that passed the check.
+      - id: app
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/ios
+          key: ios-${{ hashFiles('apps/mobile/**', 'packages/**', 'scripts/ios*', 'tools/ios/**', 'package.json', 'package-lock.json') }}
+      - if: steps.app.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/ios-derived/CompilationCache.noindex
+          key: ios-compile-${{ hashFiles('tools/ios/**', 'apps/mobile/app.*', 'package-lock.json') }}
+      - if: steps.app.outputs.cache-hit != 'true'
+        run: scripts/ios.sh scripts/ios-build.sh
+      # Tests do not call live map services: the app finds no tile server here.
+      - if: steps.app.outputs.cache-hit != 'true'
+        run: |
+          echo '127.0.0.1 tiles.openfreemap.org' | sudo tee -a /etc/hosts
+          scripts/ios.sh scripts/ios-smoke.sh build/ios/mkfa-simulator.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mkfa-ios-simulator
+          path: build/ios/mkfa-simulator.zip
+          if-no-files-found: error
+          retention-days: 14
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mkfa-ios-screenshot
+          path: build/ios/screenshot.png
+          retention-days: 14
+      - if: always() && steps.app.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mkfa-ios-logs
+          path: build/ios-logs
+          retention-days: 14
   gate:
     if: always()
-    needs: [build-test, android, recorder, server-image, web]
+    needs: [build-test, android, recorder, server-image, web, ios]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: scripts/ci-gate.sh build-test=${{ needs.build-test.result }} android=${{ needs.android.result }} recorder=${{ needs.recorder.result }} server-image=${{ needs.server-image.result }} web=${{ needs.web.result }}
+      - run: scripts/ci-gate.sh build-test=${{ needs.build-test.result }} android=${{ needs.android.result }} recorder=${{ needs.recorder.result }} server-image=${{ needs.server-image.result }} web=${{ needs.web.result }} ios=${{ needs.ios.result }}

@@ -21,6 +21,22 @@ docker run --rm -it --init --network=host --user "$(id -u):$(id -g)" -v "$PWD:$P
     -e HOME="$PWD/build/home" "$(cat node.ref)" npx expo start --dev-client
 ```
 
+## iOS simulator
+
+There is no iPhone build yet. Each CI run has the app for the simulator of an Apple silicon Mac in the artifact `mkfa-ios-simulator`, and a screenshot in `mkfa-ios-screenshot` ([ADR-1006](docs/adr/1006-ios-simulator-build-on-a-macos-runner.md)). Unzip the artifact and the archive in it, then, with a simulator running:
+
+```sh
+xcrun simctl install booted mkfa.app
+xcrun simctl launch booted io.github.theraccoonbear.mkfa
+```
+
+With the Xcode version of `tools/ios/versions.env`, a Mac can also build and check it:
+
+```sh
+scripts/ios.sh scripts/ios-build.sh
+scripts/ios.sh scripts/ios-smoke.sh build/ios/mkfa-simulator.zip
+```
+
 ## Browser build
 
 The app without recording, showing a made-up route. `main` is live at <https://theraccoonbear.github.io/mkfa/>; each pull request from a branch of this repository gets a preview, linked in a comment ([ADR-1010](docs/adr/1010-web-previews-on-github-pages.md)).
