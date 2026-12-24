@@ -1,12 +1,32 @@
-import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
+import {
+  Camera,
+  GeoJSONSource,
+  Layer,
+  LogManager,
+  Map,
+  NetworkManager,
+} from '@maplibre/maplibre-react-native';
 import type { LatLon } from '@mkfa/core';
-import { memo, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { memo, useEffect, useState, type ReactNode } from 'react';
+import { AppState, Pressable, StyleSheet, Text } from 'react-native';
 import { bounds, toLineString } from './geo';
-import { MAP_STYLE_URL, routeLine, routePadding } from './mapStyle';
+import { MapNotice } from './MapNotice';
+import { routeLine, routePadding } from './mapStyle';
+import { useMapStyle } from './useMapStyle';
 
 /** Points per source: only the source that grows is sent to the map again. */
 const CHUNK = 500;
+
+/** URLSession would answer from its cache without a network. */
+const uncached = { headers: { 'Cache-Control': 'no-cache' } };
+
+/** MapLibre Native reports failed tiles and sources only in its log. */
+const onDataFailed = new Set<() => void>();
+function readLog({ message }: { message: string }): boolean {
+  if (!/Failed to load (tile|source) /.test(message)) return false;
+  onDataFailed.forEach((report) => report());
+  return true;
+}
 
 /**
  * The only file that imports MapLibre Native; the browser build takes
@@ -81,22 +101,50 @@ export function TrackMap({
   );
 }
 
+/**
+ * Android only. Without a network MapLibre there holds requests back and does
+ * not report them as failed, and in the background it repeats failed ones.
+ */
+function useConnection() {
+  useEffect(() => {
+    const follow = () => NetworkManager.setConnected(AppState.currentState !== 'background');
+    follow();
+    const subscription = AppState.addEventListener('change', follow);
+    return () => subscription.remove();
+  }, []);
+}
+
 function BaseMap({ children, onMove }: { children: ReactNode; onMove?: () => void }) {
+  const { style, state, givenUp, reports } = useMapStyle(uncached);
+  useConnection();
+  useEffect(() => {
+    LogManager.onLog(readLog);
+    onDataFailed.add(reports.dataFailed);
+    return () => void onDataFailed.delete(reports.dataFailed);
+  }, [reports]);
   return (
-    <Map
-      // With the default surface, views that appear later stay hidden behind the map.
-      androidView="texture"
-      style={StyleSheet.absoluteFill}
-      mapStyle={MAP_STYLE_URL}
-      attribution={false}
-      logo={false}
-      testID="map"
-      onRegionWillChange={(event) => {
-        if (event.nativeEvent.userInteraction) onMove?.();
-      }}
-    >
-      {children}
-    </Map>
+    <>
+      <Map
+        // On Android a style that replaces one that never loaded would lose the layers.
+        key={givenUp}
+        // With the default surface, views that appear later stay hidden behind the map.
+        androidView="texture"
+        style={StyleSheet.absoluteFill}
+        mapStyle={typeof style === 'string' ? style : JSON.stringify(style)}
+        attribution={false}
+        logo={false}
+        testID="map"
+        onDidFinishLoadingStyle={reports.styleLoaded}
+        onDidFailLoadingMap={reports.styleFailed}
+        onDidFinishLoadingMap={reports.finished}
+        onRegionWillChange={(event) => {
+          if (event.nativeEvent.userInteraction) onMove?.();
+        }}
+      >
+        {children}
+      </Map>
+      <MapNotice state={state} />
+    </>
   );
 }
 

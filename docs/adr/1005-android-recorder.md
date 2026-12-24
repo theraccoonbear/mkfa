@@ -39,7 +39,7 @@ Altitude is in metres above the WGS84 ellipsoid, not sea level. The difference f
 
 **Interface.** `modules/recorder/src/types.ts` names nothing of Android, so that a Swift module (M6) can implement it. JavaScript polls once a second while the app is in front. Where there is no native module, a stand-in has `available: false`; the web build always uses it.
 
-**Tests.** `make recorder-test` runs the release app on an emulator with plain Android 16, without Google's services, in a pinned image, and compares the database with the track that was fed. GitHub's runners have KVM, so CI runs it too.
+**Tests.** `make recorder-test` runs the release app on an emulator with plain Android 16, without Google's services, in a pinned image, and compares the database with the track that was fed. The container has no network; the map is checked without one and with a stand-in for the tile server (ADR-1032). GitHub's runners have KVM, so CI runs it too.
 
 ## Consequences
 

@@ -21,4 +21,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1017](1017-serve-has-its-own-database-role.md) | Accepted | `migrate` creates the database role of `serve` and grants its rights |
 | [1019](1019-minnesota-parcels.md) | Accepted | Minnesota metro parcels are built but off until the rules on judges' data are settled |
 | [1024](1024-images-from-the-first-registry-that-answers.md) | Accepted | Images come by digest from the first registry that answers |
+| [1032](1032-the-route-without-the-map.md) | Accepted | Without the tile server the route is drawn on a style of the app's own |
 <!-- adr-index:end -->

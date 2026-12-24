@@ -18,7 +18,7 @@ GitHub's documentation, read on 2026-12-24:
 
 **Build.** `make web` exports the app with Expo for the path in `MKFA_WEB_BASE`: `/mkfa` or `/mkfa/pr-N`. `RouteMap.web.tsx` draws the map with MapLibre GL JS. Its worker is a file beside the page, because Metro cannot bundle it.
 
-**Test.** The CI job `web` opens the built page in headless Chromium, in a container without network access. The request for the style URL is answered with a local style, so the files tested are the files published. The job then keeps them as an artifact for 90 days, the longest GitHub allows. It belongs to `gate`.
+**Test.** The CI job `web` opens the built page in headless Chromium, in a container without network access. The requests for the style and its tiles are answered by the test, or made to fail (ADR-1032), so the files tested are the files published. The job then keeps them as an artifact for 90 days, the longest GitHub allows. It belongs to `gate`.
 
 **Publish.** `pages.yml` starts when CI ends. `scripts/pages-site.sh` puts together the newest build of `main` and the newest build of each open pull request, and the result replaces the site.
 
@@ -44,5 +44,5 @@ Rejected: a `gh-pages` branch, which needs a token that can write to the reposit
 - A preview appears after all of CI, not only after the job `web`.
 - People who can push to this repository are trusted: their previews run scripts on the same origin as the live page. The browser build must not store sign-ins or other private data there while previews share its origin, and that origin must not be listed in `AUTH_REDIRECTS` (ADR-1014).
 - After 90 days without a CI run on `main` its artifact is gone, and publishing stops with the old site in place until `gh workflow run ci.yml` makes a new one. A preview that old disappears.
-- Without OpenFreeMap the browser build shows neither map nor route; the native app still draws the route.
+- Without OpenFreeMap the browser build shows the route on a plain background, as the native app does (ADR-1032).
 - The browser comes from `chromedp/headless-shell`, pinned by digest, because ADR-1024 needs an image on Docker Hub.
