@@ -124,16 +124,24 @@ test.each(['google', 'facebook', 'github'] as const)('signing in with %s', async
   // the same person again gets the same account and another session
   expect(await newSession(provider)).not.toBe(token);
   expect([await count('accounts'), await count('sessions')]).toEqual([1, 2]);
-  standIn.user = '1002';
+  standIn.user = '9007199254740002';
   await newSession(provider);
   expect(await count('accounts')).toBe(2);
   expect(await sql`select provider, subject from identities order by subject`).toEqual([
-    { provider, subject: '1001' },
-    { provider, subject: '1002' },
+    { provider, subject: '9007199254740001' },
+    { provider, subject: '9007199254740002' },
   ]);
 
   // nor does anything that was sent or stored appear in the logs
-  const secrets = [token, answer.get('code'), STATE, CHALLENGE, VERIFIER, '1001', '1002'];
+  const secrets = [
+    token,
+    answer.get('code'),
+    STATE,
+    CHALLENGE,
+    VERIFIER,
+    '9007199254740001',
+    '9007199254740002',
+  ];
   for (const secret of secrets) expect(lines.join('')).not.toContain(secret);
   expect(lines.join('')).not.toMatch(/CODE-|ACCESS-|-SECRET|NAME|EMAIL|-client/);
   expect(lines.join('')).toContain('"route":"/auth/callback/:provider"');
@@ -323,12 +331,12 @@ test.each<[string, string, (standIn: StandIn) => void]>([
     expect(records().find(({ msg }) => msg === 'sign-in failed')).toMatchObject({
       err: { code: `OAUTH_${code}` },
     });
-    expect(lines.join('')).not.toMatch(/evil|other|1001|NAME|EMAIL|CODE-|ACCESS-/);
+    expect(lines.join('')).not.toMatch(/evil|other|9007199254740001|NAME|EMAIL|CODE-|ACCESS-/);
   }
   expect([await count('accounts'), await count('sign_in_flows')]).toEqual([0, 0]);
 });
 
-test.each([{ id: null }, { id: '1001' }, { id: 0 }, { id: 1.5 }, {}])(
+test.each([{ id: null }, { id: '9007199254740001' }, { id: 0 }, { id: 1.5 }, {}])(
   'a GitHub user with %j is refused',
   async (user) => {
     const { signIn, standIn } = setUp();
@@ -373,7 +381,7 @@ test('linking needs a session, and that of the account that began it', async () 
   const { start, newSession, signIn, collect, call, standIn } = setUp();
   expect((await start('github', { link: true })).statusCode).toBe(401);
   const mine = await newSession('google');
-  standIn.user = '1002';
+  standIn.user = '9007199254740002';
   const theirs = await newSession('google');
   const attempt = async (token?: string) => {
     const { answer } = await signIn('github', { link: true, token: mine });
@@ -401,7 +409,7 @@ test('an identity of another account is not linked, and accounts are not merged'
   expect(await count('accounts')).toBe(2);
   const taken = await link('github', token);
   expect([taken.statusCode, taken.json().reason]).toEqual([409, 'identity_in_use']);
-  standIn.user = '1002';
+  standIn.user = '9007199254740002';
   const second = await link('google', token);
   expect([second.statusCode, second.json().reason]).toEqual([409, 'provider_already_linked']);
   expect((await account(token)).json()).toEqual({ providers: ['google'] });
@@ -427,7 +435,7 @@ test('signing out ends one session or all of the account', async () => {
     await newSession('google'),
     await newSession('google'),
   ];
-  standIn.user = '1002';
+  standIn.user = '9007199254740002';
   const other = await newSession('google');
   expect((await call('DELETE', '/auth/session', { token: a })).statusCode).toBe(204);
   expect((await account(a)).statusCode).toBe(401);
@@ -442,7 +450,7 @@ test('deleting an account removes everything that refers to it, and nothing else
   const token = await newSession('google');
   await link('github', token);
   await start('facebook', { link: true, token });
-  standIn.user = '1002';
+  standIn.user = '9007199254740002';
   const other = await newSession('google');
   expect((await call('DELETE', '/auth/account', { token })).statusCode).toBe(204);
   expect((await account(token)).statusCode).toBe(401);
@@ -451,7 +459,7 @@ test('deleting an account removes everything that refers to it, and nothing else
   for (const table of ['accounts', 'identities', 'sessions', 'sign_in_flows'])
     left.push(await count(table));
   expect(left).toEqual([1, 1, 1, 0]);
-  standIn.user = '1001';
+  standIn.user = '9007199254740001';
   await newSession('google');
   expect(await count('accounts')).toBe(2);
 });
