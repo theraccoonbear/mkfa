@@ -15,6 +15,8 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1005](1005-android-recorder.md) | Accepted | Android recorder on the platform's GPS provider, restarted by the system, honest about gaps |
 | [1007](1007-backend-runtime-and-migrations.md) | Accepted | Backend runs TypeScript directly, plain SQL through postgres.js, own migration runner |
 | [1008](1008-land-sources.md) | Accepted | PAD-US is on by default, Wisconsin parcels are built but off |
+| [1010](1010-web-previews-on-github-pages.md) | Accepted | The live page and all previews are one GitHub Pages site, assembled again for each publication |
+| [1014](1014-sign-in-with-providers.md) | Accepted | The backend signs users in and hands the app a session of its own |
 | [1017](1017-serve-has-its-own-database-role.md) | Accepted | `migrate` creates the database role of `serve` and grants its rights |
 | [1019](1019-minnesota-parcels.md) | Accepted | Minnesota metro parcels are built but off until the rules on judges' data are settled |
 | [1024](1024-images-from-the-first-registry-that-answers.md) | Accepted | Images come by digest from the first registry that answers |

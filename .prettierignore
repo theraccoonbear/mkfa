@@ -2,6 +2,7 @@ build/
 .claude/
 apps/mobile/android/
 apps/mobile/ios/
+apps/mobile/public/
 package-lock.json
 *.md
 server/test/land/recordings/

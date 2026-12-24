@@ -1,5 +1,6 @@
 import { STATUS_CODES } from 'node:http';
 import { fastify, type FastifyBaseLogger, type FastifyInstance } from 'fastify';
+import { addAuth, type AuthOptions } from './auth/routes.ts';
 import { landLookup } from './land/lookup.ts';
 import { addLandLookup } from './land/route.ts';
 import type { LandSource } from './land/source.ts';
@@ -9,12 +10,13 @@ export interface AppOptions {
   readonly landSources?: readonly LandSource[];
   /** Addresses whose X-Forwarded-For names the client; without them it is ignored. */
   readonly trustedProxies?: readonly string[];
+  readonly auth?: AuthOptions;
 }
 
 export function buildApp(
   log: FastifyBaseLogger,
   readiness: () => Promise<Readiness>,
-  { landSources = [], trustedProxies = [] }: AppOptions = {},
+  { landSources = [], trustedProxies = [], auth }: AppOptions = {},
 ): FastifyInstance {
   const app = fastify({
     loggerInstance: log,
@@ -41,6 +43,7 @@ export function buildApp(
   });
 
   addLandLookup(app, landLookup(landSources, log));
+  if (auth) addAuth(app, auth);
 
   return app;
 }

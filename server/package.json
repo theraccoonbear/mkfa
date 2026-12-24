@@ -4,8 +4,10 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@fastify/cors": "11.4.3",
     "@mkfa/core": "*",
     "fastify": "^5.12.10",
+    "oauth4webapi": "3.8.9",
     "pino": "^10.4.0",
     "postgres": "^4.3.0"
   }

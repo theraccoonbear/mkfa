@@ -3,20 +3,19 @@ import type { LatLon } from '@mkfa/core';
 import { memo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { bounds, toLineString } from './geo';
-import { MAP_STYLE_URL } from './mapStyle';
+import { MAP_STYLE_URL, routeLine, routePadding } from './mapStyle';
 
-const padding = { top: 96, right: 48, bottom: 96, left: 48 };
 /** Points per source: only the source that grows is sent to the map again. */
 const CHUNK = 500;
 
 /**
- * The only file that imports MapLibre Native, so that a web build can supply
- * RouteMap.web.tsx beside it. The credit is drawn by Attribution.
+ * The only file that imports MapLibre Native; the browser build takes
+ * RouteMap.web.tsx instead. The credit is drawn by Attribution.
  */
 export function RouteMap({ route }: { route: readonly LatLon[] }) {
   return (
     <BaseMap>
-      <Camera initialViewState={{ bounds: bounds(route), padding }} />
+      <Camera initialViewState={{ bounds: bounds(route), padding: routePadding }} />
       <Line id="route" points={route} />
     </BaseMap>
   );
@@ -52,7 +51,7 @@ export function TrackMap({
           ) : (
             <Camera
               key={`whole-${id}`}
-              initialViewState={{ bounds: bounds(stretches.flat()), padding }}
+              initialViewState={{ bounds: bounds(stretches.flat()), padding: routePadding }}
             />
           ))}
         {chunks(stretches).map(({ key, points }) => (
@@ -65,7 +64,7 @@ export function TrackMap({
               type="circle"
               paint={{
                 'circle-radius': 7,
-                'circle-color': '#d6336c',
+                'circle-color': routeLine.paint['line-color'],
                 'circle-stroke-color': 'white',
                 'circle-stroke-width': 2,
               }}
@@ -106,12 +105,7 @@ const Line = memo(
   function Line({ id, points }: { id: string; points: readonly LatLon[] }) {
     return (
       <GeoJSONSource id={id} data={toLineString(points)}>
-        <Layer
-          id={`${id}-line`}
-          type="line"
-          layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-          paint={{ 'line-color': '#d6336c', 'line-width': 5 }}
-        />
+        <Layer id={`${id}-line`} type="line" {...routeLine} />
       </GeoJSONSource>
     );
   },
