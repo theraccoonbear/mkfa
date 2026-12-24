@@ -54,7 +54,7 @@ die() {
 
 mkdir "$T/app"
 unzip -q "$1" -d "$T/app"
-xcrun --sdk macosx swiftc -o "$T/ocr" "$ROOT/scripts/ios-ocr.swift"
+xcrun --sdk macosx swiftc -o "$T/ocr" -O "$ROOT/scripts/ios-ocr.swift"
 udid=$(xcrun simctl create mkfa-smoke "$SIM_DEVICE" "$SIM_RUNTIME")
 xcrun simctl bootstatus "$udid" -b >/dev/null
 say "simulator ready"

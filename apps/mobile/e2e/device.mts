@@ -44,9 +44,12 @@ export async function booted(): Promise<void> {
     async () => (await shell('getprop sys.boot_completed')) === '1',
     300,
   );
-  await adb('root');
-  await adb('wait-for-device');
-  await until('root', async () => (await shell('id -u')) === '0');
+  // The device drops connections for a while after it has booted.
+  await until('root', async () => {
+    await adb('root');
+    await adb('wait-for-device');
+    return (await shell('id -u')) === '0';
+  });
   // A slow machine makes the system itself miss its deadlines; the dialog would cover the app.
   await shell('settings put global hide_error_dialogs 1');
   await shell('wm dismiss-keyguard');
