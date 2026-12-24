@@ -48,11 +48,6 @@ cp apps/mobile/ios/Podfile.lock "$logs/"
 find apps/mobile/ios/mkfa.xcworkspace -name Package.resolved -exec cp {} "$logs/" \;
 step "xcodebuild" compile
 
-# temporary measurement: the same build with only the compilation cache left
-du -sh "$derived"/*
-rm -rf "$derived/Build" "$derived/ModuleCache.noindex"
-step "xcodebuild with a warm cache" compile
-
 app=$derived/Build/Products/Release-iphonesimulator/mkfa.app
 [ -s "$app/main.jsbundle" ] || { echo "ios-build: $app has no JavaScript" >&2; exit 1; }
 rm -f "$out/mkfa-simulator.zip"
