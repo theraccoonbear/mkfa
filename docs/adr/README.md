@@ -11,6 +11,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [0004](0004-containers-for-development-and-deployment.md) | Accepted | Containers for development and deployment |
 | [1002](1002-moving-time-and-elevation-noise.md) | Accepted | Moving time from a 15 s window, elevation gain between turning points |
 | [1003](1003-gpx-with-a-reader-of-our-own.md) | Accepted | GPX is read with a small strict XML reader of our own |
+| [1004](1004-openfreemap-and-a-generated-android-project.md) | Accepted | OpenFreeMap for tiles, and an Android project generated in a pinned image |
 | [1007](1007-backend-runtime-and-migrations.md) | Accepted | Backend runs TypeScript directly, plain SQL through postgres.js, own migration runner |
 | [1008](1008-land-sources.md) | Accepted | PAD-US is on by default, Wisconsin parcels are built but off |
 | [1014](1014-sign-in-with-providers.md) | Accepted | The backend signs users in and hands the app a session of its own |

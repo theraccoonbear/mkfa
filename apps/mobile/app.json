@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "mkfa",
+    "slug": "mkfa",
+    "scheme": "mkfa",
+    "version": "0.0.0",
+    "platforms": ["android", "ios"],
+    "orientation": "default",
+    "android": {
+      "package": "io.github.theraccoonbear.mkfa"
+    },
+    "ios": {
+      "bundleIdentifier": "io.github.theraccoonbear.mkfa"
+    },
+    "plugins": ["@maplibre/maplibre-react-native"]
+  }
+}
