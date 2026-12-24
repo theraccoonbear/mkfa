@@ -10,4 +10,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [0003](0003-merge-gate-in-the-script.md) | Accepted | The merge gate lives in the merge script, not in repository settings |
 | [0004](0004-containers-for-development-and-deployment.md) | Accepted | Containers for development and deployment |
 | [1002](1002-moving-time-and-elevation-noise.md) | Accepted | Moving time from a 15 s window, elevation gain between turning points |
+| [1007](1007-backend-runtime-and-migrations.md) | Accepted | Backend runs TypeScript directly, plain SQL through postgres.js, own migration runner |
 <!-- adr-index:end -->
