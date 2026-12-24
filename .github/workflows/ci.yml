@@ -43,6 +43,29 @@ jobs:
           path: build/apk/mkfa-release.apk
           if-no-files-found: error
           retention-days: 14
+  # Runners have KVM, so the recorder is tested on an emulator (ADR-1005).
+  recorder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/gradle/caches/modules-2
+            build/gradle/caches/build-cache-1
+          key: recorder-gradle-${{ hashFiles('docker/android/**', 'package-lock.json') }}
+          restore-keys: recorder-gradle-
+      - run: make recorder-test
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recorder-test
+          path: |
+            build/emulator/*.log
+            build/emulator/*.png
+          if-no-files-found: ignore
+          retention-days: 7
   server-image:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -51,9 +74,9 @@ jobs:
       - run: make stack-test
   gate:
     if: always()
-    needs: [build-test, android, server-image]
+    needs: [build-test, android, recorder, server-image]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: scripts/ci-gate.sh build-test=${{ needs.build-test.result }} android=${{ needs.android.result }} server-image=${{ needs.server-image.result }}
+      - run: scripts/ci-gate.sh build-test=${{ needs.build-test.result }} android=${{ needs.android.result }} recorder=${{ needs.recorder.result }} server-image=${{ needs.server-image.result }}

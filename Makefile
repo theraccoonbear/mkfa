@@ -2,7 +2,7 @@
 DEV := scripts/dev.sh
 DEPS := node_modules/.package-lock.json
 
-.PHONY: check test script-test stack-test format apk
+.PHONY: check test script-test stack-test format apk recorder-test
 check: $(DEPS)
 	$(DEV) npm run check
 
@@ -27,6 +27,12 @@ format: $(DEPS)
 VARIANT ?= release
 apk: $(DEPS)
 	scripts/android.sh apps/mobile/build-apk.sh $(VARIANT)
+
+# Feeds the app a track on an emulator, which needs KVM. Gradle and the emulator
+# run one after the other.
+recorder-test: $(DEPS)
+	scripts/android.sh apps/mobile/build-apk.sh test
+	scripts/android.sh --emulator apps/mobile/e2e/run.sh
 
 $(DEPS): package-lock.json
 	MKFA_DEV_NET=1 $(DEV) npm ci --no-audit --no-fund

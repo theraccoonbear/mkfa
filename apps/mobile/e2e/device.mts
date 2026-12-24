@@ -1,0 +1,128 @@
+import { execFile } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+export const APP = 'io.github.theraccoonbear.mkfa';
+const TESTS = `${APP}.recorder.test`;
+const DATABASE = `/data/data/${APP}/no_backup/recordings.db`;
+
+export async function adb(...args: string[]): Promise<string> {
+  const { stdout } = await run('adb', args, { maxBuffer: 1 << 28, timeout: 600_000 });
+  return stdout;
+}
+
+export async function shell(command: string): Promise<string> {
+  return (await adb('shell', command)).trim();
+}
+
+/** Repeats a check until it gives something. */
+export async function until<T>(
+  what: string,
+  check: () => Promise<T | undefined | false>,
+  seconds = 60,
+): Promise<T> {
+  const end = Date.now() + seconds * 1000;
+  for (;;) {
+    const result = await check().catch(() => undefined);
+    if (result !== undefined && result !== false) return result;
+    if (Date.now() > end) throw new Error(`gave up waiting: ${what}`);
+    await sleep(500);
+  }
+}
+
+export async function booted(): Promise<void> {
+  await adb('wait-for-device');
+  await until(
+    'the device to boot',
+    async () => (await shell('getprop sys.boot_completed')) === '1',
+    300,
+  );
+  await adb('root');
+  await adb('wait-for-device');
+  await until('root', async () => (await shell('id -u')) === '0');
+  // A slow machine makes the system itself miss its deadlines; the dialog would cover the app.
+  await shell('settings put global hide_error_dialogs 1');
+  await shell('wm dismiss-keyguard');
+}
+
+/** Runs one of the classes of the recorder's instrumented tests. */
+export async function instrument(name: string, args: Record<string, string> = {}): Promise<void> {
+  const extras = Object.entries(args).map(([key, value]) => `-e ${key} '${value}'`);
+  const output = await shell(
+    `am instrument -w ${extras.join(' ')} -e class ${APP}.recorder.${name} ${TESTS}/androidx.test.runner.AndroidJUnitRunner`,
+  );
+  if (!/^OK \(/m.test(output)) throw new Error(`${name} failed:\n${output}`);
+}
+
+/** `text` is a regular expression for the whole text. */
+export const see = (text: string) => instrument('Screen', { text });
+export const tap = (text: string) => instrument('Screen', { text, tap: '1' });
+
+export const open = () => shell(`am start -W -n ${APP}/.MainActivity`);
+
+/** The share of white pixels in a rectangle of the screen. */
+export async function whiteness(left: number, top: number, right: number, bottom: number) {
+  const { stdout } = await run('adb', ['exec-out', 'screencap'], {
+    encoding: 'buffer',
+    maxBuffer: 1 << 28,
+  });
+  // Width, height, format and colour space, then four bytes a pixel.
+  const width = stdout.readUInt32LE(0);
+  let white = 0;
+  for (let y = top; y < bottom; y++) {
+    for (let x = left; x < right; x++) {
+      if (stdout.readUIntLE(16 + 4 * (y * width + x), 3) === 0xffffff) white++;
+    }
+  }
+  return white / ((right - left) * (bottom - top));
+}
+
+export const notifications = () => shell('dumpsys notification --noredact');
+
+export const appPid = () => shell(`pidof ${APP} || true`);
+
+export interface Row {
+  readonly segment: number;
+  readonly time: number;
+  readonly lat: number;
+  readonly lon: number;
+  readonly accuracy: number | null;
+  readonly altitude: number | null;
+  readonly altitude_accuracy: number | null;
+  readonly speed: number | null;
+  readonly speed_accuracy: number | null;
+}
+
+/** Reads a copy of the app's database, with its write-ahead log. */
+export async function query<T>(sql: string): Promise<T[]> {
+  const directory = await mkdtemp(join(tmpdir(), 'recordings-'));
+  try {
+    for (const suffix of ['', '-wal']) {
+      await adb('pull', DATABASE + suffix, join(directory, `copy.db${suffix}`)).catch((error) => {
+        // Without a log everything is in the database file.
+        if (suffix === '') throw error;
+      });
+    }
+    const database = new DatabaseSync(join(directory, 'copy.db'));
+    try {
+      return database.prepare(sql).all() as T[];
+    } finally {
+      database.close();
+    }
+  } finally {
+    await rm(directory, { recursive: true });
+  }
+}
+
+/** The fixes of the newest recording, with its segments numbered from 0. */
+export const storedFixes = () =>
+  query<Row>(`SELECT (SELECT count(*) FROM segment s
+      WHERE s.recording_id = segment.recording_id AND s.id < segment.id) AS segment,
+    time, lat, lon, accuracy, altitude, altitude_accuracy, speed, speed_accuracy
+    FROM fix JOIN segment ON segment.id = segment_id
+    WHERE recording_id = (SELECT max(id) FROM recording) ORDER BY fix.id`);
