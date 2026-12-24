@@ -11,7 +11,8 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `server` | Fastify backend, its image and SQL migrations (ADR-1007) |
 | `compose.yaml` | The backend with PostGIS, for development and as the reference deployment |
 | `docker/android` | Android toolchain image |
-| `scripts` | Image pulls, dev and Android containers, compose, stack test, merge, CI gate, web test, Pages site and comments, ADR index, worktree cleanup |
+| `tools/ios` | Versions of the iOS toolchain (ADR-1006) |
+| `scripts` | Image pulls, dev and Android containers, iOS build and simulator check, compose, stack test, merge, CI gate, web test, Pages site and comments, ADR index, worktree cleanup |
 | `docs/adr` | Decisions |
 
 ## Vocabulary
