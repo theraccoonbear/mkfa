@@ -211,6 +211,16 @@ check "live without the database" '200 {"status":"ok"}' "$(get /livez)"
 docker start "$db" >/dev/null
 eventually "ready again with the database" '200 {"status":"ok"}' /readyz
 
+post() { # BODY: status and body of a land lookup, from inside the server container
+    docker exec "$server" node -e '
+        fetch("http://127.0.0.1:3000/land/lookup", { method: "POST", body: process.argv[1],
+            headers: { "content-type": "application/json" } })
+            .then(async (r) => console.log(r.status, await r.text()))' "$1"
+}
+# No source covers this point, so none is asked.
+check "a land lookup answers" '200 {"sources":[]}' "$(post '{"lat":43.0747,"lon":8.3125}')"
+check "a land lookup needs a point" '400 {"error":"Bad Request"}' "$(post '{"lat":43.0747}')"
+
 check "unknown path" '404 {"error":"Not Found"}' "$(get '/nowhere?lat=43.0747&lon=-89.3841')"
 docker stop "$server" >/dev/null
 check "SIGTERM exits cleanly" 0 "$(docker inspect "$server" --format '{{.State.ExitCode}}')"
