@@ -7,11 +7,11 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | Path | What |
 |---|---|
 | `packages/core` | Route logic shared by app and backend; no I/O |
-| `apps/mobile` | The app: Expo, React Native, MapLibre (ADR-1004) |
+| `apps/mobile` | The app: Expo, React Native, MapLibre (ADR-1004), and its browser build (ADR-1010) |
 | `server` | Fastify backend, its image and SQL migrations (ADR-1007) |
 | `compose.yaml` | The backend with PostGIS, for development and as the reference deployment |
 | `docker/android` | Android toolchain image |
-| `scripts` | Image pulls, dev and Android containers, compose, stack test, merge, CI gate, ADR index, worktree cleanup |
+| `scripts` | Image pulls, dev and Android containers, compose, stack test, merge, CI gate, web test, Pages site and comments, ADR index, worktree cleanup |
 | `docs/adr` | Decisions |
 
 ## Vocabulary
@@ -19,6 +19,8 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Point**: one GPS fix: position, time, and accuracy or altitude when known.
 - **Route**: the ordered points of one recording. Private by default.
 - **Recorder**: the native module that writes points to on-device storage (ADR-0001).
+- **Account**: what routes will belong to. Has one or more identities, and nothing else about the person (ADR-1014).
+- **Identity**: a sign-in provider and its id for the user. Belongs to one account.
 - **Source**: an outside GIS service, reached only through its backend adapter in `server/src/land` (ADR-0002, ADR-1008).
 
 ## Milestones

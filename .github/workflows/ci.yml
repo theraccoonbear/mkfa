@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -49,6 +50,21 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: make stack-test
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SITE_PATH: ${{ github.event.number && format('pr-{0}', github.event.number) || 'main' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: if [ "$SITE_PATH" = main ]; then make web-test; else make web-test MKFA_WEB_BASE="/mkfa/$SITE_PATH"; fi
+      # pages.yml publishes this artifact by its name (ADR-1010).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-${{ env.SITE_PATH }}
+          path: build/web
+          if-no-files-found: error
+          retention-days: 90
   ios:
     # A standard runner, free for public repositories; larger ones are not (ADR-1006).
     runs-on: macos-26
@@ -65,14 +81,14 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/ios-derived/CompilationCache.noindex
-          key: ios-compile-${{ hashFiles('tools/ios/**', 'apps/mobile/app.json', 'package-lock.json') }}
+          key: ios-compile-${{ hashFiles('tools/ios/**', 'apps/mobile/app.*', 'package-lock.json') }}
       - if: steps.app.outputs.cache-hit != 'true'
         run: scripts/ios.sh scripts/ios-build.sh
       - if: steps.app.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/ios-derived/CompilationCache.noindex
-          key: ios-compile-${{ hashFiles('tools/ios/**', 'apps/mobile/app.json', 'package-lock.json') }}
+          key: ios-compile-${{ hashFiles('tools/ios/**', 'apps/mobile/app.*', 'package-lock.json') }}
       # Tests do not call live map services: the app finds no tile server here.
       - if: steps.app.outputs.cache-hit != 'true'
         run: |
@@ -98,9 +114,9 @@ jobs:
           retention-days: 14
   gate:
     if: always()
-    needs: [build-test, android, server-image, ios]
+    needs: [build-test, android, server-image, web, ios]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: scripts/ci-gate.sh build-test=${{ needs.build-test.result }} android=${{ needs.android.result }} server-image=${{ needs.server-image.result }} ios=${{ needs.ios.result }}
+      - run: scripts/ci-gate.sh build-test=${{ needs.build-test.result }} android=${{ needs.android.result }} server-image=${{ needs.server-image.result }} web=${{ needs.web.result }} ios=${{ needs.ios.result }}

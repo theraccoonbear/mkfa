@@ -1,0 +1,66 @@
+# Publishes the live page and the previews (ADR-1010). It runs on main's commit,
+# with main's version of this file and of the scripts, whatever started it, and
+# only copies files that CI built.
+name: Pages
+on:
+  workflow_run:
+    workflows: [CI, Pull request closed]
+    types: [completed]
+  workflow_dispatch:
+permissions: {}
+# A waiting run is replaced by a newer one, which publishes the same and more.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      previews: ${{ steps.site.outputs.previews }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - id: site
+        run: scripts/pages-site.sh build/pages >>"$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/pages/site
+  deploy:
+    needs: site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+  comment:
+    needs: [site, deploy]
+    if: ${{ !cancelled() && needs.site.outputs.previews != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: scripts/pages-comment.sh "$RESULT" "$RUN_URL" $PREVIEWS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.deploy.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PREVIEWS: ${{ needs.site.outputs.previews }}

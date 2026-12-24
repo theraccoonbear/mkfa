@@ -124,7 +124,7 @@ check "every migration is recorded once" "$(find server/migrations -name '*.sql'
     "$(sql 'select count(*) from schema_migrations')"
 has "PostGIS answers" "$(sql 'select postgis_version()')" '^3\.'
 eventually "ready after migrations" '200 {"status":"ok"}' /readyz
-sql 'delete from schema_migrations' >/dev/null
+sql "delete from schema_migrations where name = '0001-postgis.sql'" >/dev/null # can be applied twice
 eventually "not ready with a migration missing" '503 {"status":"migrations"}' /readyz
 has "a missing migration applies" "$(compose run --rm migrate 2>&1)" '"applied":[1-9]'
 eventually "ready again after migrations" '200 {"status":"ok"}' /readyz
@@ -250,8 +250,61 @@ lacks "no server password in any log" "$logs" "${SERVE_PASSWORD%%/*}|${first_ser
 lacks "no password in the image" "$(docker image inspect "$MKFA_IMAGE"; docker history --no-trunc "$MKFA_IMAGE")" \
     "PASSWORD|${SERVE_PASSWORD%%/*}|${first_serve_password%%/*}"
 
+# Signing in (ADR-1014). A stand-in answers at the real host names of the
+# providers, with a certificate that only this server trusts.
+check "no provider is offered without keys" '200 {"providers":[]}' "$(get /auth/providers)"
+hosts='accounts.google.com oauth2.googleapis.com www.googleapis.com www.facebook.com graph.facebook.com github.com api.github.com'
+mkdir "$scratch/tls"
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD/$scratch/tls:/tls" --entrypoint openssl \
+    "$(docker inspect "$db" --format '{{.Config.Image}}')" \
+    req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=stand-in \
+    -addext "subjectAltName=$(printf 'DNS:%s\n' $hosts | paste -sd,)" \
+    -keyout /tls/key.pem -out /tls/cert.pem 2>"$scratch/openssl.log" || { cat "$scratch/openssl.log"; exit 1; }
+chmod 644 "$scratch/tls/cert.pem"
+cat >"$scratch/stand-in.yaml" <<YAML
+services:
+  stand-in:
+    image: $(scripts/pull-image.sh "$(cat node.ref)")
+    command: node /test/stand-in-server.ts
+    environment: { NODE_EXTRA_CA_CERTS: /tls/cert.pem }
+    volumes: ['$PWD/server/test/auth:/test:ro', '$PWD/$scratch/tls:/tls:ro']
+    networks: { default: { aliases: [${hosts// /, }] } }
+  server:
+    environment: { NODE_EXTRA_CA_CERTS: /tls/cert.pem }
+    volumes: ['$PWD/$scratch/tls/cert.pem:/tls/cert.pem:ro']
+YAML
+export AUTH_BASE_URL=https://api.mkfa.example AUTH_REDIRECTS=example.mkfa:/signed-in
+export GOOGLE_CLIENT_ID=google-client GOOGLE_CLIENT_SECRET=GOOGLE-SECRET
+export FACEBOOK_CLIENT_ID=facebook-client FACEBOOK_CLIENT_SECRET=FACEBOOK-SECRET
+export GITHUB_CLIENT_ID=github-client GITHUB_CLIENT_SECRET=GITHUB-SECRET
+compose -f compose.yaml -f "$scratch/stand-in.yaml" up --detach
+server=$(compose ps -q server)
+stand_in=$(docker ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
+    --filter label=com.docker.compose.service=stand-in)
+eventually "ready with sign-in" '200 {"status":"ok"}' /readyz
+check "providers with keys are offered" '200 {"providers":["google","facebook","github"]}' "$(get /auth/providers)"
+expected='one code, collected five times at once: 201 400 400 400 400
+linking: 204
+account: {"providers":["github","google"]}
+both providers, unlinked at once: 204 409
+a new person, five times at once: 201 201 201 201 201'
+check "signing in through the stand-in" "$expected" "$(docker exec "$stand_in" node /test/stack-sign-in.ts leave)"
+check "two accounts, of which one has five sessions" '2 2 6 0' "$(sql "select (select count(*) from accounts),
+    (select count(*) from identities), (select count(*) from sessions),
+    (select count(*) from sign_in_flows)" | tr '|' ' ')"
+sql 'delete from accounts' >/dev/null
+check "signing in again and deleting the accounts" "$expected
+deleting both accounts: 204 204" "$(docker exec "$stand_in" node /test/stack-sign-in.ts)"
+check "nothing of the accounts is left" '0 0 0' "$(sql "select (select count(*) from accounts),
+    (select count(*) from identities), (select count(*) from sessions)" | tr '|' ' ')"
+logs=$(docker logs "$server" 2>&1)
+has "sign-in requests are logged by route" "$logs" '"route":"/auth/callback/:provider"'
+lacks "no code, token, name or secret in the logs" "$logs" 'CODE-|ACCESS-|NAME|EMAIL|SECRET|-client|code=|state='
+unset AUTH_BASE_URL AUTH_REDIRECTS GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET FACEBOOK_CLIENT_ID \
+    FACEBOOK_CLIENT_SECRET GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET
+
 # A volume from before ADR-1017: the superuser mkfa owns everything and is the only role.
-compose down --volumes --timeout 10
+compose down --volumes --remove-orphans --timeout 10
 compose up --detach --wait db
 db=$(compose ps -q db)
 sql "create table schema_migrations (

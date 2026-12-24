@@ -2,7 +2,7 @@
 DEV := scripts/dev.sh
 DEPS := node_modules/.package-lock.json
 
-.PHONY: check test script-test stack-test format apk
+.PHONY: check test script-test stack-test format apk web web-test
 check: $(DEPS)
 	$(DEV) npm run check
 
@@ -15,6 +15,7 @@ script-test:
 	scripts/pull-image-test.sh
 	scripts/gradle-retry-test.sh
 	scripts/ios-test.sh
+	scripts/pages-test.sh
 	scripts/adr-index.sh --check
 
 stack-test:
@@ -28,6 +29,15 @@ format: $(DEPS)
 VARIANT ?= release
 apk: $(DEPS)
 	scripts/android.sh apps/mobile/build-apk.sh $(VARIANT)
+
+# The browser build in build/web, for a site that serves it under this path.
+MKFA_WEB_BASE ?= /mkfa
+web: $(DEPS)
+	rm -rf build/web
+	$(DEV) env MKFA_WEB_BASE=$(MKFA_WEB_BASE) npm run web:build -w @mkfa/mobile
+
+web-test: web
+	scripts/web-test.sh $(MKFA_WEB_BASE)
 
 $(DEPS): package-lock.json
 	MKFA_DEV_NET=1 $(DEV) npm ci --no-audit --no-fund
