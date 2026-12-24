@@ -1,8 +1,10 @@
 # The backend image. Build from the repository root; settings are in compose.yaml.
 # The digest is the one in node.ref: server/test/image.test.ts keeps them equal.
+# BASE can name the same image from another registry (scripts/pull-image.sh).
+ARG BASE=base
 FROM public.ecr.aws/docker/library/node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS base
 
-FROM base AS build
+FROM ${BASE} AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/core/package.json packages/core/
@@ -12,7 +14,7 @@ COPY packages/core/src packages/core/src
 COPY server/migrations server/migrations
 COPY server/src server/src
 
-FROM base
+FROM ${BASE}
 ENV NODE_ENV=production
 WORKDIR /app
 # Owned by root, so the service cannot change its own code.
