@@ -4,7 +4,7 @@
     "slug": "mkfa",
     "scheme": "mkfa",
     "version": "0.0.0",
-    "platforms": ["android", "ios"],
+    "platforms": ["android", "ios", "web"],
     "orientation": "default",
     "android": {
       "package": "io.github.theraccoonbear.mkfa"

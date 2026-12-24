@@ -20,6 +20,22 @@ docker run --rm -it --init --network=host --user "$(id -u):$(id -g)" -v "$PWD:$P
     -e HOME="$PWD/build/home" "$(cat node.ref)" npx expo start --dev-client
 ```
 
+## Browser build
+
+The app without recording, showing a made-up route. `main` is live at <https://theraccoonbear.github.io/mkfa/>; each pull request from a branch of this repository gets a preview, linked in a comment ([ADR-1010](docs/adr/1010-web-previews-on-github-pages.md)).
+
+```sh
+make web        # build/web, to be served under /mkfa/; MKFA_WEB_BASE=/other changes the path
+make web-test   # builds it and checks it in a headless browser; screenshot in build/web-test.png
+```
+
+To run it locally with live reload, on <http://localhost:8081>:
+
+```sh
+docker run --rm -it --init -p 127.0.0.1:8081:8081 --user "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" \
+    -e HOME="$PWD/build/home" "$(cat node.ref)" npm run web -w @mkfa/mobile
+```
+
 ## Backend
 
 ```sh
