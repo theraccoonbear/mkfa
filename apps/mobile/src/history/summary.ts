@@ -29,9 +29,9 @@ const PROBE: Recording = {
   startedAt: 0,
   endedAt: 200_000,
   segments: [
-    { id: 1, startedAt: 0, endedAt: 40_000 },
-    { id: 2, startedAt: 44_000 },
-    { id: 3, startedAt: 100_000 },
+    { id: 1, cause: 'START', startedAt: 0, endedAt: 40_000 },
+    { id: 2, cause: 'RESUME', startedAt: 44_000 },
+    { id: 3, cause: 'RESUME', startedAt: 100_000 },
   ],
 };
 const PROBE_POINTS = [

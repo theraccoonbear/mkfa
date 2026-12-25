@@ -1,4 +1,4 @@
-import type { ImportedRecording, SEGMENT_CAUSES } from '@mkfa/core';
+import type { ImportedRecording } from '@mkfa/core';
 import type { Fix, FinishedRecording, RecordedSegment, Recording, Summary } from '../types';
 
 /** Changes the schema from version N to N + 1. Append only, as in RecordingStore.kt. */
@@ -14,14 +14,12 @@ const MIGRATIONS: readonly ((db: IDBDatabase) => void)[] = [
 
 const FIXES_PER_READ = 2000;
 
-type Cause = (typeof SEGMENT_CAUSES)[number];
-
 interface StoredRecording {
   readonly id: number;
   readonly startedAt: number;
   readonly endedAt?: number;
   readonly unfinished?: 1;
-  readonly segments: readonly (RecordedSegment & { readonly cause: Cause })[];
+  readonly segments: readonly RecordedSegment[];
   readonly summary?: Summary;
 }
 

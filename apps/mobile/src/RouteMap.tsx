@@ -7,6 +7,7 @@ import {
   NetworkManager,
 } from '@maplibre/maplibre-react-native';
 import type { LatLon } from '@mkfa/core';
+import type { Outline } from '@mkfa/core/land';
 import { memo, useEffect, useState, type ReactNode } from 'react';
 import { AppState, Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -70,6 +71,8 @@ export function TrackMap({
   id: number | undefined;
   padding?: Padding;
   noticeTop?: number;
+  /** Drawn only in the browser (ADR-1083). */
+  parcels?: readonly Outline[] | undefined;
 }) {
   const [moved, setMoved] = useState(false);
   const last = stretches.at(-1)?.at(-1);

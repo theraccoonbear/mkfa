@@ -26,6 +26,16 @@ const MADE_UP = { lat: 43.2, lon: -89.6 };
 const isMadeUp = ({ x, y }: { x: number; y: number }) =>
   Math.hypot(x - MADE_UP.lon, y - MADE_UP.lat) < 0.001;
 
+/** Moved with the owner, so that the outline is around the made-up place. */
+const moved = (_: string, lon: string, lat: string) =>
+  `[${Number(lon) + MADE_UP.lon - LANDMARKS.capitol.lon},${Number(lat) + MADE_UP.lat - LANDMARKS.capitol.lat}]`;
+
+/** What is asked for apart from the point: the attributes alone, or outlines too. */
+const kindOf = (form: string) => {
+  const asked = new URLSearchParams(form);
+  return `${asked.get('f')} ${asked.get('returnGeometry')}`;
+};
+
 const pointOf = (form: string) => {
   const geometry = new URLSearchParams(form).get('geometry');
   return geometry === null ? undefined : (JSON.parse(geometry) as { x: number; y: number });
@@ -37,13 +47,17 @@ export function answerLand(url: string, form: string): unknown {
   const madeUp = asked !== undefined && isMadeUp(asked);
   const point = madeUp ? { x: LANDMARKS.capitol.lon, y: LANDMARKS.capitol.lat } : asked;
   const response = recordings.find((recorded) => {
-    if (recorded.url !== url) return false;
+    if (recorded.url !== url || kindOf(recorded.form) !== kindOf(form)) return false;
     const at = pointOf(recorded.form);
     if (!point || !at) return !point && !at && recorded.form === form;
     return Math.hypot(point.x - at.x, point.y - at.y) < 0.001;
   })?.response;
   if (!madeUp) return response;
-  return JSON.parse(JSON.stringify(response).replace('STATE OF WISCONSIN', 'EXAMPLE OWNER'));
+  return JSON.parse(
+    JSON.stringify(response)
+      .replace('STATE OF WISCONSIN', 'EXAMPLE OWNER')
+      .replace(/\[(-[\d.]+),([\d.]+)\]/g, moved),
+  );
 }
 
 interface Tools {
@@ -51,11 +65,15 @@ interface Tools {
   readonly press: (label: string) => Promise<unknown>;
   readonly becomes: (expression: string, expected: unknown, what: string) => Promise<void>;
   /** Takes a screenshot and counts the pixels per colour. */
-  readonly look: (name: string) => Promise<{
+  readonly look: (
+    name: string,
+    mapOnly?: boolean,
+  ) => Promise<{
     readonly land: number;
     readonly plain: number;
     readonly route: number;
     readonly position: number;
+    readonly parcel: number;
   }>;
   readonly labels: string;
   /** The form of every request to the land service. */
@@ -76,11 +94,22 @@ export async function checkLand(tools: Tools): Promise<void> {
       deviceScaleFactor: 1,
       mobile: false,
     });
-  const until = async (colour: 'land' | 'plain' | 'position', pixels: number, name: string) => {
+  const until = async (
+    colour: 'land' | 'plain' | 'position' | 'parcel',
+    pixels: number,
+    name: string,
+  ) => {
     for (let tries = 0; ; tries++) {
       const seen = await look(name);
       if (seen[colour] > pixels) return seen;
       assert.ok(tries < 60, `${name} shows ${colour}: ${JSON.stringify(seen)}`);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  };
+  /** Until the outline of a parcel is on the map; the texts beside it have its colour too. */
+  const outlined = async () => {
+    for (let tries = 0; (await look('web-test-map', true)).parcel < 100; tries++) {
+      assert.ok(tries < 60, 'the outline of the parcel is on the map');
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
   };
@@ -121,6 +150,7 @@ export async function checkLand(tools: Tools): Promise<void> {
   await open('nothing');
   const first = await until('land', 100_000, 'web-test-first-phone');
   assert.equal(first.route, 0, 'no made-up route on the first screen');
+  assert.equal((await look('web-test-map', true)).parcel, 0, 'no parcel yet');
   await becomes(labels, ['Where am I', 'Recordings'], 'the buttons of the first screen');
   assert.equal(await page.evaluate('window.positionsAsked'), 0, 'no position is asked for on load');
   assert.deepEqual(asked, [], 'nothing is looked up on load');
@@ -158,6 +188,7 @@ export async function checkLand(tools: Tools): Promise<void> {
     await shows(part);
   }
   await until('position', 100, 'web-test-position-phone');
+  await outlined();
   assert.equal(asked.length, 4, 'one lookup asks each source for the layer and for the place');
   assert.deepEqual(pointOf(asked.find((form) => pointOf(form)) ?? ''), { x: lon, y: lat });
   const kept = String(await page.evaluate("localStorage.getItem('mkfa.last-place')"));
@@ -175,6 +206,8 @@ export async function checkLand(tools: Tools): Promise<void> {
   await tapMiddle();
   await shows('Public land, according to the county parcel data.');
   await shows('Owner: STATE OF WISCONSIN');
+  await outlined();
+  await look('web-test-outline');
   await openAt(LANDMARKS.minnesotaCapitol, 'nothing');
   await until('land', 300_000, 'web-test-minnesota');
   await tapMiddle();
@@ -234,6 +267,7 @@ export async function checkLand(tools: Tools): Promise<void> {
   await press('Try again');
   await shows('Public land, according to PAD-US and the county parcel data.');
   await until('land', 100_000, 'web-test-land-back');
+  await outlined();
 
   await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: stored });
   await size(800, 600);

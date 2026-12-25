@@ -4,10 +4,23 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
 import { Platform } from 'react-native';
 import { readForeignText } from '../../modules/recorder';
-import { exportName, MAX_FILE_BYTES, type GpxExport, type GpxFile } from './limits';
+import {
+  exportName,
+  MAX_FILE_BYTES,
+  MIME_TYPES,
+  type FileExport,
+  type Format,
+  type GpxFile,
+} from './limits';
 
-export const SHARE_LABEL = 'Share as GPX';
+export const SHARE_LABELS: Record<Format, string> = {
+  gpx: 'Share as GPX',
+  json: 'Share raw data',
+};
 export const SHARE_NOW_LABEL = 'Share file';
+/** What the app runs on, as a file of raw data names it, and what the panel calls that. */
+export const system = () => `${Platform.OS} ${Platform.Version}`;
+export const VERSIONS = 'the versions of the app and the system';
 
 /** The app that receives a file may read it only after the share sheet has closed. */
 const KEEP_SHARED_MS = 10 * 60_000;
@@ -26,11 +39,11 @@ function removeQuietly(entry: File | Directory): void {
 /** Files that were shared before the app was closed. */
 export const removeOldExports = () => removeQuietly(exportsDirectory());
 
-export function createExport(startedAt: number): GpxExport {
+export function createExport(startedAt: number, format: Format): FileExport {
   // The grant is for a path: an app that was given a file cannot reach the next one with it.
   const directory = new Directory(exportsDirectory(), uuid.v4());
   directory.create({ intermediates: true });
-  const file = new File(directory, exportName(startedAt));
+  const file = new File(directory, exportName(startedAt, format));
   let shared = false;
   return {
     append: async (text) => {
@@ -42,8 +55,8 @@ export function createExport(startedAt: number): GpxExport {
         await shareAsync(
           file.uri,
           Platform.OS === 'ios'
-            ? { UTI: 'com.topografix.gpx' }
-            : { mimeType: 'application/gpx+xml', dialogTitle: 'Share GPX file' },
+            ? { UTI: format === 'gpx' ? 'com.topografix.gpx' : 'public.json' }
+            : { mimeType: MIME_TYPES[format], dialogTitle: SHARE_LABELS[format] },
         );
       } finally {
         setTimeout(() => removeQuietly(directory), KEEP_SHARED_MS);

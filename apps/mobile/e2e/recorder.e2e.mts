@@ -22,6 +22,7 @@ import {
   positionsInLog,
   query,
   reachTiles,
+  screenshot,
   see,
   standIn,
   shell,
@@ -304,6 +305,50 @@ test('location switched off and access taken away while recording are shown', as
   await open();
   await see('The recording was interrupted at .*');
   await tap('Stop');
+  await see('Start');
+});
+
+test('raw data are every stored fix and segment', async () => {
+  await tap('Recordings');
+  // The newest is the first in the list.
+  await tap('.*, (.* kilometres, .*|distance not calculated yet)');
+  await tap('Share raw data');
+  await see('The file will contain:');
+  await screenshot('share-raw');
+  const file = JSON.parse(await shell(`cat /data/data/${APP}/cache/gpx-export/*/mkfa-*.json`));
+  const [recording] = await query<{ id: number; startedAt: number; endedAt: number }>(
+    'SELECT id, started_at AS startedAt, ended_at AS endedAt FROM recording ORDER BY id DESC LIMIT 1',
+  );
+  assert(recording);
+  assert.deepEqual([file.startedAt, file.endedAt], [recording.startedAt, recording.endedAt]);
+  const segments = await query<object>(
+    `SELECT id, cause, started_at AS startedAt, ended_at AS endedAt FROM segment
+      WHERE recording_id = ${recording.id} ORDER BY id`,
+  );
+  assert.deepEqual(
+    file.segments,
+    segments.map((segment) => ({ ...segment })),
+  );
+  const fixes = await query<object>(
+    `SELECT fix.id, segment_id AS segment, time, lat, lon, accuracy, altitude,
+      altitude_accuracy AS altitudeAccuracy, speed, speed_accuracy AS speedAccuracy
+      FROM fix JOIN segment ON segment.id = segment_id
+      WHERE recording_id = ${recording.id} ORDER BY fix.id`,
+  );
+  assert.equal(fixes.length, 10);
+  // What the receiver did not give is left out.
+  assert.deepEqual(
+    file.fixes,
+    fixes.map((fix) =>
+      Object.fromEntries(Object.entries(fix).filter(([, value]) => value !== null)),
+    ),
+  );
+  assert.match(file.system, /^android \d+$/);
+  assert.match(file.app.commit, /^[0-9a-f]{40}(-dirty)?$/);
+  await tap('Cancel');
+  await back();
+  await see('Open GPX file');
+  await back();
   await see('Start');
 });
 

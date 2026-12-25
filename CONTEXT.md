@@ -10,9 +10,9 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `packages/core/src/land` | Adapters of the land sources and the lookup, for backend and browser, with `fetch` passed in (ADR-1058) |
 | `apps/mobile` | The app: Expo, React Native, MapLibre (ADR-1004), and its browser build (ADR-1010) |
 | `apps/mobile/modules/recorder` | The recorder: Kotlin module (ADR-1005), the one for the browser (ADR-1059), their TypeScript interface and the stand-in for platforms without one |
-| `apps/mobile/src/land` | First screen of the browser build: the map, and whether a place is public land and who owns it (ADR-1058) |
+| `apps/mobile/src/land` | First screen of the browser build: the map, and whether a place is public land and who owns it (ADR-1058); the parcel around the position while recording (ADR-1083) |
 | `apps/mobile/src/history` | List of recordings, their summaries, the statistics of one (ADR-1041), and made-up examples (ADR-1040, ADR-1059) |
-| `apps/mobile/src/gpx` | Sharing a recording as a GPX file and opening one (ADR-1042) |
+| `apps/mobile/src/gpx` | Sharing a recording as a GPX file or as raw data (ADR-1076), and opening a GPX file (ADR-1042) |
 | `apps/mobile/e2e` | Tests of the recorder, the history, GPX files and the map on an emulator, and the stand-in for the tile server that the tests of all platforms use |
 | `server` | Fastify backend, its image and SQL migrations (ADR-1007) |
 | `compose.yaml` | The backend with PostGIS, for development and as the reference deployment |
@@ -26,6 +26,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 
 - **Point**: one GPS fix: position, time, and accuracy or altitude when known.
 - **Altitude**: metres above the WGS84 ellipsoid, as recorded and stored. **Elevation**: metres above sea level, as shown and as in GPX files (ADR-1036).
+- **Judgement**: whether a fix is kept, moved to an estimated position or left out, and why. Calculated from the stored fixes, which never change (ADR-1074).
 - **Route**: the ordered points of one recording. Private by default.
 - **Recorder**: the native module that writes points to on-device storage (ADR-0001, ADR-1005), or what does it in the browser while the page is open (ADR-1059).
 - **Segment**: a part of a recording between start, pause, resume and interruptions. A recording is **interrupted** when it is unfinished but nothing is being recorded. An imported recording has the track segments of its file (ADR-1042).
@@ -34,6 +35,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Piece**: up to 1000 consecutive fixes of a recording, the unit of upload and download (ADR-1043).
 - **Account**: what recordings belong to. Has one or more identities, and nothing else about the person (ADR-1014).
 - **Identity**: a sign-in provider and its id for the user. Belongs to one account.
+- **Outline**: where a parcel ends, as parts with holes, generalised by the source to about a metre (ADR-1078).
 - **Source**: an outside GIS service, reached only through its adapter in `packages/core/src/land`: PAD-US and the parcels of Wisconsin and of three Minnesota counties (ADR-0002, ADR-1008, ADR-1019). Only the browser build asks them directly (ADR-1058).
 
 ## Milestones

@@ -1,9 +1,12 @@
 /** Records a computed walk in the built page, with positions from the browser's own emulation. */
 import assert from 'node:assert/strict';
 import geodesic from 'geographiclib-geodesic';
+import { LANDMARKS } from '../../../server/test/land/landmarks.ts';
 import { openPage, type Page } from './browser.ts';
 
 const { WGS84 } = geodesic.Geodesic;
+/** In a parcel of the state, by GeographicLib 26.5 m from its southern boundary. */
+const BLUFF = LANDMARKS.devilsLakeBluff;
 /** Height of the geoid at the start of the walk, by GeoidEval of GeographicLib with egm2008-1. */
 const GEOID_HEIGHT = -35.3829;
 
@@ -21,13 +24,16 @@ export async function checkRecorder({
   labels,
   becomes,
   look,
+  asked,
 }: {
   page: Page;
   url: string;
   press: (label: string) => Promise<unknown>;
   labels: string;
   becomes: (expression: string, expected: unknown, what: string) => Promise<void>;
-  look: (name: string) => Promise<{ route: number }>;
+  look: (name: string, mapOnly?: boolean) => Promise<{ route: number; parcel: number }>;
+  /** The form of every request to the land services. */
+  asked: readonly string[];
 }) {
   const says = (text: string) => `!!document.body?.innerText.includes(${JSON.stringify(text)})`;
   const size = (width: number, height: number) =>
@@ -49,15 +55,17 @@ export async function checkRecorder({
     await loaded;
     await page.send('Page.navigate', { url: `${url}${path}` });
   };
-  const fixes = `new Promise((resolve, reject) => {
+  const all = (store: 'fix' | 'recording') => `new Promise((resolve, reject) => {
     const open = indexedDB.open(${JSON.stringify(`mkfa${new URL(url).pathname}`)});
     open.onerror = reject;
     open.onsuccess = () => {
-      const all = open.result.transaction('fix').objectStore('fix').getAll();
+      const all = open.result.transaction('${store}').objectStore('${store}').getAll();
       all.onsuccess = () => { open.result.close(); resolve(all.result); };
     };
   })`;
+  const fixes = all('fix');
 
+  const askedBefore = asked.length;
   let expected = 0;
   const place = (metres: number, more = {}) =>
     page.send('Emulation.setGeolocationOverride', { ...at(metres), accuracy: 5, ...more });
@@ -86,6 +94,51 @@ export async function checkRecorder({
   let since = 0;
   const running = () => (since = Date.now());
   const rests = () => (recorded += Date.now() - since);
+
+  /** The file of raw data against what the browser has stored. */
+  const checkRaw = async () => {
+    // Instead of a file in the folder for downloads.
+    await page.evaluate(`(() => {
+      const create = URL.createObjectURL;
+      URL.createObjectURL = (blob) => {
+        if (blob.type === 'application/json') blob.text().then((text) => (window.raw = text));
+        return create(blob);
+      };
+      HTMLAnchorElement.prototype.click = function () { window.rawName = this.download; };
+    })()`);
+    await size(390, 844);
+    await press('Download raw data');
+    await becomes(says('accuracy, altitude and measured speed'), true, 'the content is shown');
+    assert.equal(await page.evaluate('window.rawName'), undefined, 'nothing is downloaded yet');
+    await look('web-test-raw');
+    await press('Download file');
+    await becomes('typeof window.raw', 'string', 'the raw data are downloaded');
+    assert.match(String(await page.evaluate('window.rawName')), /^mkfa-[\d-]{15}\.json$/);
+    const file = JSON.parse(String(await page.evaluate('window.raw')));
+    const stored = (await page.evaluate(fixes)) as { speed?: number }[];
+    assert.ok(stored.some(({ speed }) => speed === 1.4142135623730951));
+    assert.deepEqual(file.fixes, stored, 'every stored fix with every field');
+    const [recording] = (await page.evaluate(all('recording'))) as {
+      startedAt: number;
+      endedAt: number;
+      segments: object[];
+    }[];
+    assert.ok(recording);
+    assert.deepEqual(
+      [file.startedAt, file.endedAt, file.segments],
+      [
+        recording.startedAt,
+        recording.endedAt,
+        recording.segments.map((segment) => ({ endedAt: null, ...segment })),
+      ],
+    );
+    assert.deepEqual(
+      file.segments.map(({ cause }: { cause: string }) => cause),
+      ['START', 'RESUME', 'RESUME'],
+    );
+    assert.equal(file.system, await page.evaluate('navigator.userAgent'));
+    assert.match(file.app.commit, /^[0-9a-f]{40}(-dirty)?$/, 'the build knows its commit');
+  };
 
   await size(390, 844);
   await allow('denied');
@@ -177,7 +230,7 @@ export async function checkRecorder({
   await press('Resume');
   await arrives(2000);
   running();
-  await walk(2000, 2300);
+  await walk(2000, 2300, { accuracy: 7.123456789012345, speed: 1.4142135623730951 });
 
   // Loaded again in the middle, as if the page had crashed: the time counts, the way does not.
   await load();
@@ -208,7 +261,11 @@ export async function checkRecorder({
     `the list has the duration: ${shown} s, by the clock of the test ${recorded / 1000} s`,
   );
   await press('kilometres');
-  await becomes(labels, ['Back', 'Download as GPX', 'Delete recording'], 'the recording');
+  await becomes(
+    labels,
+    ['Back', 'Download as GPX', 'Download raw data', 'Delete recording'],
+    'the recording',
+  );
   await becomes(says('This recording has no elevation data.'), true, 'its statistics');
   await choose('Miles');
   await becomes(says(`${(expected / 1609.344).toFixed(2)} mi`), true, 'its distance in miles');
@@ -217,6 +274,7 @@ export async function checkRecorder({
   await size(1280, 800);
   await new Promise((resolve) => setTimeout(resolve, 2000));
   await look('web-test-recorder-recording');
+  await checkRaw();
   await press('Delete recording');
   await press('Delete');
   await becomes(`${fixes}.then((all) => all.length)`, 0, 'its fixes are gone too');
@@ -239,7 +297,11 @@ export async function checkRecorder({
   await becomes(says('2 points, from'), true, 'the file is read');
   assert.equal(await page.evaluate(says('gone after a reload')), false);
   await press('Add to recordings');
-  await becomes(labels, ['Back', 'Download as GPX', 'Delete recording'], 'it is added');
+  await becomes(
+    labels,
+    ['Back', 'Download as GPX', 'Download raw data', 'Delete recording'],
+    'it is added',
+  );
   await load('#/recordings');
   await becomes(
     `!!document.body?.innerText.includes('1.00 km')`,
@@ -282,4 +344,46 @@ export async function checkRecorder({
     await becomes(says(`${label}\n300 m`), true, `${label} is the height of the browser`);
   }
   await look('web-test-recorder-statistics');
+
+  // Whose land it is, only once that has been switched on.
+  assert.equal(asked.length, askedBefore, 'recording sends no position');
+  await press('Back');
+  await press('Back');
+  await size(390, 844);
+  const bluff = (north: number, accuracy: number) => {
+    const { lat2, lon2 } = WGS84.Direct(BLUFF.lat, BLUFF.lon, 0, north);
+    return page.send('Emulation.setGeolocationOverride', {
+      latitude: lat2,
+      longitude: lon2,
+      accuracy,
+    });
+  };
+  const flip = () => page.evaluate(`document.querySelector('[role=switch]').click()`);
+  await bluff(0, 5);
+  await load();
+  await becomes(labels, ['Start', 'Recordings', 'Map'], 'the recorder once more');
+  await flip();
+  await becomes(says('your position is sent now and then'), true, 'it says what is sent');
+  await look('web-test-parcel-explained');
+  await press('Show owners');
+  await load();
+  await becomes(says('Shows whose land you are on.'), true, 'the choice is remembered');
+  assert.equal(asked.length, askedBefore, 'nothing is sent before Start');
+  await press('Start');
+  await becomes(says('WIS DEPT NATL RESOURCES, boundary in 20 m'), true, 'the owner');
+  const once = asked.length;
+  for (let tries = 0; (await look('web-test-parcel-here', true)).parcel < 100; tries++) {
+    assert.ok(tries < 40, 'the parcel is on the map');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  await look('web-test-parcel-here');
+  await bluff(50, 5);
+  await becomes(says('WIS DEPT NATL RESOURCES, boundary in 70 m'), true, 'further from it');
+  await bluff(51, 80);
+  await becomes(says('at or near the boundary: the position is known to 80 m'), true, 'too rough');
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+  assert.equal(asked.length, once, 'one parcel is asked about once');
+  await flip();
+  await becomes(says('WIS DEPT NATL RESOURCES'), false, 'switched off');
+  await press('Stop');
 }
