@@ -28,6 +28,7 @@ export function useStatistics(track: Track | undefined): Statistics | undefined 
       try {
         // The model of sea level is large: it is not loaded for nothing.
         const geoid = hasAltitude(track) ? await loadGeoid() : undefined;
+        await nextTask();
         if (left) return;
         setStatistics({ stats, elevation: (geoid && trackElevation(track, geoid)) ?? null });
       } catch {
