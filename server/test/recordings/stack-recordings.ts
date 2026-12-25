@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { authorize, collect, SERVER, statuses, tokenOf } from '../auth/stack-app.ts';
 import { TRACES, walk } from './track.ts';
@@ -45,7 +46,7 @@ async function begin() {
     } catch {
       return;
     }
-    if (sent > 20) await new Promise((resolve) => setTimeout(resolve, 50));
+    if (sent > 20) await sleep(50);
   }
 }
 
@@ -90,13 +91,19 @@ async function races() {
   let heard = 0;
   let cursor = '0';
   const poll = async () => {
-    const page = await json<Changes>(call('GET', `?after=${cursor}`));
+    const response = await call('GET', `?after=${cursor}`);
+    if (response.status !== 200) throw new Error(`the changes answer ${response.status}`);
+    const page = (await response.json()) as Changes;
     for (const { id, deleted } of page.changes) seen.set(id, deleted);
     heard += page.changes.length;
     cursor = page.cursor;
   };
   const follow = async () => {
-    while (writing) await poll();
+    while (writing) {
+      await poll();
+      // The server refuses more than 600 requests a minute.
+      await sleep(50);
+    }
     await poll();
   };
   const write = async (id: string, n: number) => {
