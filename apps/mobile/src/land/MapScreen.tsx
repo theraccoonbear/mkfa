@@ -81,38 +81,50 @@ export function MapScreen({
           <Attribution />
         </View>
       </View>
-      <ScrollView
-        style={beside ? styles.side : styles.below}
-        contentContainerStyle={[
-          styles.panel,
-          { paddingRight: insets.right + 12, paddingBottom: insets.bottom + 12 },
-        ]}
-      >
-        <Text role="heading" aria-level={1} style={styles.title}>
-          Who owns this land?
-        </Text>
-        <View style={styles.buttons}>
-          <Button label="Where am I" onPress={locate} />
-          {openRecord && <Button label="Record" onPress={openRecord} plain />}
-          <Button label="Recordings" onPress={openRecordings} plain />
+      <View style={beside ? styles.side : styles.below}>
+        <View
+          style={[
+            styles.buttons,
+            { paddingRight: insets.right + 12 },
+            !beside && { paddingBottom: insets.bottom + 12 },
+          ]}
+        >
+          <Button label="Where am I" onPress={locate} narrow />
+          {openRecord && <Button label="Record" onPress={openRecord} plain narrow />}
+          <Button label="Recordings" onPress={openRecordings} plain narrow />
         </View>
-        <Text role="status" style={message === undefined ? undefined : styles.text}>
-          {message}
-        </Text>
-        {place && (
-          <Text style={styles.text}>
-            Place asked about: {place.lat.toFixed(5)}, {place.lon.toFixed(5)}
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={[
+            styles.panel,
+            { paddingRight: insets.right + 12 },
+            beside && { paddingBottom: insets.bottom + 12 },
+          ]}
+        >
+          {!place && (
+            <Text role="heading" aria-level={1} style={styles.title}>
+              Who owns this land?
+            </Text>
+          )}
+          <View role="status" accessibilityLiveRegion="polite">
+            {message !== undefined && <Text style={styles.text}>{message}</Text>}
+          </View>
+          <LandPanel land={land} retry={() => place && choose(place)} />
+          {place && (
+            <Text style={styles.text}>
+              Place asked about: {place.lat.toFixed(5)}, {place.lon.toFixed(5)}
+            </Text>
+          )}
+          <Text style={styles.small}>
+            Privacy: when you tap the map or press “Where am I”, that place is sent from {sentFrom}{' '}
+            to the map service of PAD-US and, in Wisconsin and around Minneapolis and Saint Paul, to
+            the service with the county parcels: that of the State of Wisconsin or of the
+            Metropolitan Council in Minnesota. Esri hosts the first two. The map itself comes from
+            OpenFreeMap, which can see the area shown. {kept} only the area last looked at, to about
+            a kilometre.
           </Text>
-        )}
-        <LandPanel land={land} retry={() => place && choose(place)} />
-        <Text style={styles.small}>
-          Privacy: when you tap the map or press “Where am I”, that place is sent from {sentFrom} to
-          the map service of PAD-US and, in Wisconsin and around Minneapolis and Saint Paul, to the
-          service with the county parcels: that of the State of Wisconsin or of the Metropolitan
-          Council in Minnesota. Esri hosts the first two. The map itself comes from OpenFreeMap,
-          which can see the area shown. {kept} only the area last looked at, to about a kilometre.
-        </Text>
-      </ScrollView>
+        </ScrollView>
+      </View>
     </View>
   );
 }
@@ -122,12 +134,14 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   map: { flex: 1 },
   attribution: { position: 'absolute', right: 0, bottom: 0 },
-  side: { flexGrow: 0, width: '42%', maxWidth: 400 },
-  // Of a fixed height, so that the map does not move under a finger when an answer comes.
-  below: { flexGrow: 0, flexShrink: 0, height: '48%' },
-  panel: { gap: 12, paddingTop: 12, paddingLeft: 12 },
+  side: { width: '42%', maxWidth: 400 },
+  // Of a fixed height, so that the map does not move under a finger when an answer comes, and
+  // with the buttons at the bottom, where a thumb reaches them and they do not hide the answer.
+  below: { height: '48%', flexDirection: 'column-reverse' },
+  scroll: { flex: 1 },
+  panel: { gap: 12, paddingVertical: 12, paddingLeft: 12 },
   title: { color: 'black', fontSize: 20, fontWeight: '600' },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 12, paddingLeft: 12 },
   text: { color: 'black', fontSize: 15 },
   small: { color: '#495057', fontSize: 13 },
 });

@@ -17,6 +17,7 @@ import {
   open,
   outlined,
   positionsInLog,
+  read,
   reachTiles,
   screenshot,
   see,
@@ -70,7 +71,7 @@ test('with a connection the owner and the outline of the parcel are shown', asyn
   await airplane(false);
   await reachTiles();
   await tap('Try again');
-  await see(PUBLIC);
+  await read(PUBLIC);
   await see('Owner: WIS DEPT NATL RESOURCES');
   await outlined('land-parcel', PANEL);
 });
@@ -93,7 +94,7 @@ test('while recording, the parcel follows the position once that is switched on'
   await tap('Start');
   await stand(LANDMARKS.devilsLakeBluff, 3);
   await tap('Show whose land I am on');
-  await see('While you record, your position is sent .*');
+  await read('While you record, your position is sent .*');
   await screenshot('land-explained');
   await tap('Show owners');
   await stand(LANDMARKS.devilsLakeBluff, 3);

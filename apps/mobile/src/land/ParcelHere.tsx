@@ -88,7 +88,7 @@ export function ParcelLine({
   }
   return (
     <>
-      <Text style={styles.text}>{SENT}</Text>
+      <Text style={styles.sent}>{SENT}</Text>
       <View style={styles.buttons}>
         <Button label="Show owners" onPress={() => choose(true)} />
         <Button label="Leave off" onPress={() => setExplained(false)} plain />
@@ -113,9 +113,11 @@ function Switch({ on, label, onPress }: { on: boolean; label: string; onPress: (
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  line: { flex: 1, color: 'black', fontSize: 16, fontWeight: '600' },
+  line: { flex: 1, color: 'black', fontSize: 18, fontWeight: '600' },
   text: { flex: 1, color: 'black', fontSize: 15 },
+  // Without `flex`: in a column that leaves it no height on Android.
+  sent: { color: 'black', fontSize: 15 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  switch: { minHeight: 44, justifyContent: 'center' },
+  switch: { minHeight: 48, justifyContent: 'center' },
   switchText: { color: '#a61e4d', fontSize: 15, fontWeight: '600' },
 });

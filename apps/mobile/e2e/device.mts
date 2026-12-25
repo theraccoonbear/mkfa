@@ -68,6 +68,8 @@ export async function instrument(name: string, args: Record<string, string> = {}
 
 /** `text` is a regular expression for the whole text. */
 export const see = (text: string) => instrument('Screen', { text });
+/** As `see`, but the text also has to have a size and be in view. */
+export const read = (text: string) => instrument('Screen', { text, readable: '1' });
 export const tap = (text: string) => instrument('Screen', { text, tap: '1' });
 
 export const back = () => shell('input keyevent BACK');
@@ -188,6 +190,9 @@ export async function standIn(directory: string): Promise<() => Promise<() => vo
   const hosts = join(directory, 'hosts');
   await writeFile(hosts, `127.0.0.1 localhost ${HOST} services.arcgis.com services3.arcgis.com\n`);
   const work = '/data/local/tmp/tiles';
+  // What an earlier call has put there would point to files that are gone.
+  await shell(`umount /system/etc/hosts; for pid in $(pidof zygote64 zygote); do nsenter \
+    --mount=/proc/$pid/ns/mnt -- umount /apex/com.android.conscrypt/cacerts; done; true`);
   await shell(`rm -rf ${work}; mkdir -p ${work}`);
   await shell(`cp -r /apex/com.android.conscrypt/cacerts ${work}/cacerts`);
   await adb('push', hosts, `${work}/hosts`);
