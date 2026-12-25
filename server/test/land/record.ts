@@ -3,7 +3,7 @@
  *   MKFA_DEV_NET=1 scripts/dev.sh node server/test/land/record.ts [SOURCE_ID...]
  */
 import { writeFile } from 'node:fs/promises';
-import { LAND_SOURCES } from '../../src/land/sources.ts';
+import { LAND_SOURCES, landFetch } from '../../src/land/sources.ts';
 import { LANDMARKS, PLACES } from './landmarks.ts';
 import type { Recording } from './replay.ts';
 
@@ -19,7 +19,7 @@ for (const [id, places] of Object.entries(PLACES)) {
   if (wanted.length > 0 && !wanted.includes(id)) continue;
   const recordings: Recording[] = [];
   const recorder: typeof fetch = async (input, init) => {
-    const response = await fetch(input, init);
+    const response = await landFetch(input, init);
     const answer = (await response.clone().json()) as Record<string, unknown>;
     recordings.push({ url: String(input), form: String(init?.body), response: shorten(answer) });
     return response;

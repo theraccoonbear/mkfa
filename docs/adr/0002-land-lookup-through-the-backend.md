@@ -1,6 +1,6 @@
 # ADR-0002: Land and owner lookups go through the backend, and no match is "unknown"
 
-- **Status:** Accepted
+- **Status:** Accepted, with an exception for the browser build in ADR-1058
 - **Date:** 2026-12-24
 
 ## Context

@@ -1,6 +1,5 @@
+import { padUs, type LandSource } from '@mkfa/core/land';
 import { expect, test } from 'vitest';
-import { padUs } from '../../src/land/pad-us.ts';
-import type { LandSource } from '../../src/land/source.ts';
 import { LAND_SOURCES } from '../../src/land/sources.ts';
 import { wisconsinParcels } from '../../src/land/wisconsin-parcels.ts';
 import { LANDMARKS, PLACES } from './landmarks.ts';
@@ -69,6 +68,33 @@ test('the position goes in the body, not in the URL', async () => {
   await at(wisconsinParcels(await replay(asked)), 'capitol');
   expect(asked).toHaveLength(2);
   expect(asked.join()).not.toMatch(/43\.07|89\.38/);
+});
+
+test('a web page can ask: the requests need no permission that the service does not give', async () => {
+  const good = await replay();
+  const sent: Request[] = [];
+  const fetcher: typeof fetch = (input, init) => {
+    sent.push(new Request(input, init));
+    return good(input, init);
+  };
+  await at(padUs(fetcher), 'arches');
+  expect(sent).toHaveLength(2);
+  for (const { method, headers } of sent) {
+    expect(method).toBe('POST');
+    expect([...headers]).toEqual([
+      ['content-type', 'application/x-www-form-urlencoded;charset=UTF-8'],
+    ]);
+  }
+});
+
+test('an answer is read where responses have no stream', async () => {
+  const good = await replay();
+  const answers = async (...args: Parameters<typeof fetch>) => {
+    const response = await good(...args);
+    const { ok, status } = response;
+    return { ok, status, body: undefined, text: () => response.text() } as unknown as Response;
+  };
+  expect((await at(padUs(answers), 'arches')).records).toHaveLength(1);
 });
 
 /** The layer's description, then `answer` to the query. */
