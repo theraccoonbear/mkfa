@@ -23,7 +23,7 @@ export function askPosition(): Promise<Position | string> {
       ({ coords: { latitude: lat, longitude: lon, accuracy } }) => resolve({ lat, lon, accuracy }),
       ({ code }) =>
         resolve(FAILURES[code] ?? 'The position is not available. Tap the map instead.'),
-      { enableHighAccuracy: true, timeout: TIMEOUT_MS, maximumAge: 10_000 },
+      { enableHighAccuracy: true, timeout: TIMEOUT_MS, maximumAge: 0 },
     ),
   );
 }

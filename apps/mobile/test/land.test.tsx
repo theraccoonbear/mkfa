@@ -88,7 +88,8 @@ test('the panel shows each area, the source with its date, and that boundaries a
     /^Category: Easement: .*private/,
     'Area without a name',
     /^Category: Proclamation or planning boundary: .*private/,
-    /Boundaries are approximate.*\n.*PAD-US, data of 2025-06-04\. USGS/,
+    /^Boundaries are approximate/,
+    'Source: PAD-US, data of 2025-06-04. USGS',
   ]) {
     expect(screen.getAllByText(part).length).toBeGreaterThan(0);
   }

@@ -23,11 +23,15 @@ export function LandPanel({ land, retry }: { land: Land; retry: () => void }) {
       {result?.status === 'match' &&
         result.records.map((record, i) => <Area key={i} record={record} />)}
       {(result?.status === 'match' || result?.status === 'unknown') && (
-        <Text style={styles.small}>
-          Boundaries are approximate and are not legal boundaries. Signs and rules at the place come
-          first.{'\n'}
-          Source: {result.name}, data of {result.date}. {result.attribution}
-        </Text>
+        <>
+          <Text style={styles.small}>
+            Boundaries are approximate and are not legal boundaries. Signs and rules at the place
+            come first.
+          </Text>
+          <Text style={styles.small}>
+            Source: {result.name}, data of {result.date}. {result.attribution}
+          </Text>
+        </>
       )}
     </View>
   );
