@@ -14,6 +14,7 @@ import { SharePanel } from '../gpx/SharePanel';
 import { TrackMap } from '../RouteMap';
 import { UnitsSwitch } from '../UnitsSwitch';
 import { ExamplesNotice } from './ExamplesNotice';
+import { ReceivedSwitch } from './ReceivedSwitch';
 import { StatisticsPanel } from './StatisticsPanel';
 import { useStatistics } from './useStatistics';
 
@@ -35,6 +36,7 @@ export function RecordingScreen({
   const [message, setMessage] = useState<string | undefined>('Reading the recording…');
   const [asking, setAsking] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [asReceived, setAsReceived] = useState(false);
   const statistics = useStatistics(shown);
   const duration = shown ? elapsedMs(shown.recording, shown.recording.endedAt ?? 0) : 0;
 
@@ -44,7 +46,7 @@ export function RecordingScreen({
       // An error is dropped: nothing about a recording belongs in a log.
       try {
         const recording = await source.find(id);
-        const all = recording && (await read(source, recording, undefined));
+        const all = recording && (await read(source, recording, undefined, () => left));
         if (left) return;
         setShown(all ?? undefined);
         setMessage(all ? undefined : 'This recording does not exist.');
@@ -79,7 +81,8 @@ export function RecordingScreen({
               <TrackMap
                 // Fits the route again when the screen is turned.
                 key={String(beside)}
-                stretches={shown.track.stretches}
+                stretches={(asReceived ? shown.received : shown.track).stretches}
+                corrected={asReceived ? shown : undefined}
                 live={false}
                 id={id}
                 // Room for the notice above the route and for the credit below it.
@@ -111,6 +114,9 @@ export function RecordingScreen({
           {/* They make room for the question, so that its buttons are seen with large text too. */}
           {shown && !((asking || sharing) && beside) && (
             <Numbers distance={shown.track.distance} duration={duration} />
+          )}
+          {shown && shown.leftOut.length + shown.moved.length > 0 && !asking && !sharing && (
+            <ReceivedSwitch shown={shown} on={asReceived} change={setAsReceived} />
           )}
           {shown && statistics && !asking && !sharing && (
             <>

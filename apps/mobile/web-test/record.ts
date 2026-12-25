@@ -14,6 +14,10 @@ const at = (metres: number) => {
   return { latitude: lat2, longitude: lon2 };
 };
 
+/** Metres and milliseconds between two positions: 3.4 m/s, the pace of a runner. */
+const STEP = 50;
+const STEP_MS = 14_500;
+
 export async function checkRecorder({
   page,
   url,
@@ -58,9 +62,24 @@ export async function checkRecorder({
     };
   })`;
 
+  // The test does not run for as long as the walk: the positions come with the time of the walk.
+  const began = Date.now();
+  await page.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(() => {
+      const { watchPosition } = Geolocation.prototype;
+      Geolocation.prototype.watchPosition = function (found, ...more) {
+        return watchPosition.call(this, ({ coords }) =>
+          found({ coords, timestamp: Number(sessionStorage.walkTime) }), ...more);
+      };
+    })()`,
+  });
+
   let expected = 0;
-  const place = (metres: number, more = {}) =>
-    page.send('Emulation.setGeolocationOverride', { ...at(metres), accuracy: 5, ...more });
+  const place = async (metres: number, more = {}) => {
+    const time = began + (metres / STEP) * STEP_MS;
+    await page.evaluate(`sessionStorage.walkTime = ${time}`);
+    await page.send('Emulation.setGeolocationOverride', { ...at(metres), accuracy: 5, ...more });
+  };
   /** Until the last fix that is stored is this place. */
   const arrives = (metres: number) =>
     becomes(
@@ -70,10 +89,10 @@ export async function checkRecorder({
     );
   /** Walks on from where a segment has begun, one position after the other. */
   const walk = async (from: number, to: number, more = {}) => {
-    for (let metres = from + 100; metres <= to; metres += 100) {
+    for (let metres = from + STEP; metres <= to; metres += STEP) {
       await place(metres, more);
       await arrives(metres);
-      const a = at(metres - 100);
+      const a = at(metres - STEP);
       const b = at(metres);
       expected += WGS84.Inverse(a.latitude, a.longitude, b.latitude, b.longitude).s12 ?? NaN;
     }
@@ -151,9 +170,7 @@ export async function checkRecorder({
   // It goes on under the map, and the list leads back to it.
   await press('Map');
   await becomes(labels, ['Where am I', 'Record', 'Recordings'], 'back at the map');
-  await place(600);
-  await arrives(600);
-  expected += 100;
+  await walk(500, 600);
   await press('Recordings');
   await becomes(says('One recording is not finished'), true, 'the list mentions it');
   await press('Show it');
@@ -263,7 +280,7 @@ export async function checkRecorder({
   await press('Start');
   await arrives(0);
   await page.evaluate('new Promise((resolve) => setTimeout(resolve, 1000))');
-  for (const metres of [100, 200]) {
+  for (const metres of [50, 100, 150, 200]) {
     await place(metres, { altitude: 300, altitudeAccuracy: 4 });
     await arrives(metres);
   }

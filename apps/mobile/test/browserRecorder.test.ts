@@ -113,9 +113,9 @@ function openTab({ vendor = 'Google Inc.', name = 'mkfa/', wakeLock = true } = {
 }
 type Tab = ReturnType<typeof openTab>;
 
-/** Walks at 10 m/s from one second to another. */
+/** Walks at 2 m/s from one second to another. */
 async function go(tab: Tab, from: number, to: number) {
-  for (const { lat, lon, time } of walk(from, to)) {
+  for (const { lat, lon, time } of walk(from, to, 1, 1, 2)) {
     now = time;
     await tab.give({ latitude: lat, longitude: lon });
   }
@@ -174,7 +174,7 @@ test('a page that is closed leaves an interrupted recording, which can go on', a
     { id: 1, cause: 'START', startedAt: T0 },
     { id: 2, cause: 'RESUME', startedAt: T0 + 60_000, endedAt: T0 + 62_000 },
   ]);
-  expect((await summarize(recorder, 1))?.distance).toBeCloseTo(30 + 20, 2);
+  expect((await summarize(recorder, 1))?.distance).toBeCloseTo(6 + 4, 2);
 });
 
 test('an interrupted recording that is stopped ends with its last fix', async () => {
@@ -241,7 +241,7 @@ test('adds recordings from a file, all or none, beside one that is running', asy
   const { recorder } = tab;
   await recorder.start();
   await go(tab, 0, 2);
-  const fixes = walk(0, 3).map(({ time, lat, lon }, i) => ({
+  const fixes = walk(0, 3, 1, 1, 2).map(({ time, lat, lon }, i) => ({
     time: time - 86_400_000,
     lat,
     lon,

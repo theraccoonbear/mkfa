@@ -44,12 +44,18 @@ export function trackElevation(
     const heights: number[] = [];
     let line: ProfilePoint[] | undefined;
     let known = stretch[0]?.time ?? 0;
+    let without = false;
     for (const [i, point] of stretch.entries()) {
       const before = stretch[i - 1];
       if (before) metres += distance(before, point);
       const elevation = geoid.elevation(point);
-      if (elevation === undefined) continue;
-      const missing = point.time - known > maxGap;
+      if (elevation === undefined) {
+        without = true;
+        continue;
+      }
+      // Points next to each other are connected, however long that takes (ADR-1074).
+      const missing = without && point.time - known > maxGap;
+      without = false;
       partial ||= missing;
       if (!line || missing) lines.push((line = []));
       line.push({ distance: metres, elevation });

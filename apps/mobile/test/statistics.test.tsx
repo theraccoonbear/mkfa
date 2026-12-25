@@ -5,7 +5,7 @@ import { SHARE_LABEL } from '../src/gpx/files';
 import { createExamples } from '../src/history/examples';
 import { RecordingScreen } from '../src/history/RecordingScreen';
 import { setUnits } from '../src/units';
-import { T0, walk } from './walk';
+import { STEP, T0, walk } from './walk';
 
 const mockLoad = jest.fn();
 jest.mock('@mkfa/core', () => {
@@ -88,29 +88,31 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-// 3.2 km at 10 m/s, 100 s without a position, 160 m up from 335 m
+// 3.2 km at 2 m/s, 100 s without a position, 160 m up from 335 m
 // above sea level.
 const climb = walk(0, 321).map((fix, i) => ({ ...fix, altitude: 299.62 + i / 2 }));
 
 test('the numbers of a recording', async () => {
-  await open(climb, 420);
-  said('Moving time 5 minutes');
-  // 3,200 m in 420 s are 7.619 m/s: 27.4 km/h, 131 s per kilometre.
-  said('Average 27.4 kilometres per hour, 2 minutes 11 seconds per kilometre');
-  said('Moving 36.0 kilometres per hour, 1 minute 40 seconds per kilometre');
-  read('36.0 km/h\n1:40 /km');
+  await open(climb, 1700);
+  said('Moving time 26 minutes');
+  // 3,200 m in 1,700 s are 1.882 m/s: 6.8 km/h, 531 s per kilometre.
+  said('Average 6.8 kilometres per hour, 8 minutes 51 seconds per kilometre');
+  said('Moving 7.2 kilometres per hour, 8 minutes 20 seconds per kilometre');
+  read('7.2 km/h\n8:20 /km');
   said('Climb 160 metres');
   said('Descent 0 metres');
   said('Lowest 335 metres');
   read(/^Without a position for 1 minute:/);
   read('Splits per kilometre');
-  said('Kilometre 3, moving time 1 minute 40 seconds, moving speed 36.0 kilometres per hour');
-  said('Last 0.20 kilometres, moving time 20 seconds, moving speed 36.0 kilometres per hour');
+  said('Kilometre 3, moving time 8 minutes 20 seconds, moving speed 7.2 kilometres per hour');
+  said(
+    'Last 0.20 kilometres, moving time 1 minute 40 seconds, moving speed 7.2 kilometres per hour',
+  );
   expect(screen.queryByLabelText(/^Kilometre 4/)).toBeNull();
 });
 
 test('the profile has labels with units, and a sentence for a screen reader', async () => {
-  await open(climb, 320);
+  await open(climb, 1600);
   const profile = screen.getByRole('image', {
     name: /^Elevation profile over 3\.20 kilometres\. Starts at 335 metres, lowest 335 metres at 0\.00 kilometres, highest 495 metres at 3\.20 kilometres, ends at 495 metres\.$/,
   });
@@ -120,14 +122,14 @@ test('the profile has labels with units, and a sentence for a screen reader', as
 });
 
 test('miles and feet, everywhere on the screen and after a restart', async () => {
-  await open(climb, 320);
+  await open(climb, 1600);
   await fireEvent.press(screen.getByRole('radio', { name: 'Miles' }));
   // 3,200 / 1,609.344 and 160 / 0.3048
   said('Distance 1.99 miles');
-  said('Moving 22.4 miles per hour, 2 minutes 41 seconds per mile');
+  said('Moving 4.5 miles per hour, 13 minutes 25 seconds per mile');
   said('Climb 525 feet');
   read('Splits per mile');
-  said('Mile 1, moving time 2 minutes 41 seconds, moving speed 22.4 miles per hour');
+  said('Mile 1, moving time 13 minutes 25 seconds, moving speed 4.5 miles per hour');
   expect(everything()).not.toMatch(/ km|\/km|kilometre| metres/);
   let units: string | undefined;
   jest.isolateModules(() => {
@@ -137,9 +139,9 @@ test('miles and feet, everywhere on the screen and after a restart', async () =>
 });
 
 test('without any altitude the screen says so and does not load the model', async () => {
-  await open(walk(0, 200), 199);
+  await open(walk(0, 200), 995);
   read('This recording has no elevation data.');
-  said('Moving 36.0 kilometres per hour, 1 minute 40 seconds per kilometre');
+  said('Moving 7.2 kilometres per hour, 8 minutes 20 seconds per kilometre');
   expect(screen.queryByLabelText(/^(Climb|Lowest|Elevation profile)/)).toBeNull();
   expect(mockLoad).not.toHaveBeenCalled();
 });
@@ -147,7 +149,7 @@ test('without any altitude the screen says so and does not load the model', asyn
 test('altitudes that are missing for a while are mentioned', async () => {
   await open(
     climb.map(({ altitude, ...fix }, i) => (i > 100 && i < 200 ? fix : { ...fix, altitude })),
-    320,
+    1600,
   );
   read('The elevation is missing for a part of the recording.');
 });
@@ -155,9 +157,9 @@ test('altitudes that are missing for a while are mentioned', async () => {
 test('a model that cannot be loaded leaves the other numbers', async () => {
   const log = jest.spyOn(console, 'error');
   mockLoad.mockReset().mockRejectedValue(new Error('at 43.418, -89.745'));
-  await open(climb, 320);
+  await open(climb, 1600);
   read('The elevation could not be calculated.');
-  said('Moving time 5 minutes');
+  said('Moving time 26 minutes');
   expect(everything()).not.toMatch(/43\.4/);
   expect(log).not.toHaveBeenCalled();
 });
@@ -169,22 +171,22 @@ test.each([
   await open(climb.slice(0, count), 30);
   said('Lowest 335 metres');
   said(count === 1 ? 'Average speed not known' : /^Average 1\.2 kilometres per hour, 50 minutes/);
-  said(count === 1 ? 'Moving speed not known' : /^Moving 36\.0 /);
+  said(count === 1 ? 'Moving speed not known' : /^Moving 7\.2 /);
   read('The recording is too short for a profile.');
   expect(screen.queryByText(/^Splits/)).toBeNull();
 });
 
 test('many splits are shown on request', async () => {
-  await open(walk(0, 6100), 6099);
+  await open(walk(0, 6100), 6099 * STEP);
   expect(screen.getAllByLabelText(/^Kilometre \d/)).toHaveLength(50);
   await fireEvent.press(screen.getByRole('button', { name: 'Show all 61 splits' }));
   expect(screen.getAllByLabelText(/^Kilometre \d/)).toHaveLength(60);
 });
 
-test('a file with a fix every 40 seconds has a whole profile', async () => {
+test('a file with a fix every 200 seconds has a whole profile', async () => {
   await open(
     climb.filter((_, i) => i % 40 === 0),
-    320,
+    1600,
     { imported: true },
   );
   said(/^Elevation profile over 3\.20 kilometres/);
@@ -194,7 +196,7 @@ test('a file with a fix every 40 seconds has a whole profile', async () => {
 });
 
 test('the statistics and the units make room for sharing', async () => {
-  await open(climb, 420);
+  await open(climb, 1700);
   await fireEvent.press(screen.getByRole('button', { name: SHARE_LABEL }));
   expect(screen.queryByText('Splits per kilometre')).toBeNull();
   expect(screen.queryByText('Miles')).toBeNull();
@@ -204,7 +206,7 @@ test('the statistics and the units make room for sharing', async () => {
 });
 
 test('the statistics make room for the question before deleting', async () => {
-  await open(climb, 320);
+  await open(climb, 1600);
   await fireEvent.press(screen.getByRole('button', { name: 'Delete recording' }));
   expect(screen.queryByText('Splits per kilometre')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Keep' }));

@@ -3,13 +3,15 @@ import type { GeoJSONSource, Map } from 'maplibre-gl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { createMap, setStyle, uncached, type Overlay } from './browserMap';
-import { bounds, toLineString } from './geo';
+import { bounds, toLineString, toMultiPoint } from './geo';
 import { MapNotice } from './MapNotice';
 import {
+  correctedDots,
   EXAMPLE_NOTICE_BOTTOM,
   examplePadding,
   routeLine,
   routePadding,
+  type Corrected,
   type Padding,
 } from './mapStyle';
 import { useMapStyle } from './useMapStyle';
@@ -30,12 +32,14 @@ export function TrackMap({
   id,
   padding = routePadding,
   noticeTop,
+  corrected,
 }: {
   stretches: readonly (readonly LatLon[])[];
   live: boolean;
   id: number | undefined;
   padding?: Padding;
   noticeTop?: number;
+  corrected?: Corrected | undefined;
 }) {
   // A new map also has to ask for its style anew.
   return (
@@ -47,6 +51,7 @@ export function TrackMap({
       live={live}
       id={id}
       markLast
+      corrected={corrected}
     />
   );
 }
@@ -54,22 +59,32 @@ export function TrackMap({
 /** Close enough to see the path that is walked, as on Android. */
 const LIVE_ZOOM = 15;
 
-/** The line, and its last point if that is marked. */
-const shapes = (lines: readonly (readonly LatLon[])[], markLast: boolean): GeoJSON.GeoJSON => {
+/** The line, its last point if that is marked, and the dots, each with its kind. */
+const shapes = (
+  lines: readonly (readonly LatLon[])[],
+  markLast: boolean,
+  corrected?: Corrected,
+): GeoJSON.GeoJSON => {
   const last = markLast ? lines.at(-1)?.at(-1) : undefined;
-  const geometries: GeoJSON.Geometry[] = [
-    {
+  const geometries: Record<string, GeoJSON.Geometry> = {
+    line: {
       type: 'MultiLineString',
       // A single point makes no line.
       coordinates: lines
         .filter((line) => line.length > 1)
         .map((line) => toLineString(line).coordinates),
     },
-    ...(last ? [{ type: 'Point' as const, coordinates: [last.lon, last.lat] }] : []),
-  ];
+    leftOut: toMultiPoint(corrected?.leftOut ?? []),
+    moved: toMultiPoint(corrected?.moved ?? []),
+    last: toMultiPoint(last ? [last] : []),
+  };
   return {
     type: 'FeatureCollection',
-    features: geometries.map((geometry) => ({ type: 'Feature', properties: {}, geometry })),
+    features: Object.entries(geometries).map(([kind, geometry]) => ({
+      type: 'Feature',
+      properties: { kind },
+      geometry,
+    })),
   };
 };
 
@@ -81,6 +96,7 @@ function LineMap({
   live = false,
   id,
   markLast = false,
+  corrected,
 }: {
   lines: readonly (readonly LatLon[])[];
   padding: Padding;
@@ -89,10 +105,11 @@ function LineMap({
   live?: boolean;
   id?: number | undefined;
   markLast?: boolean;
+  corrected?: Corrected | undefined;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<Map>(null);
-  const data = useRef(shapes(lines, markLast));
+  const data = useRef(shapes(lines, markLast, corrected));
   const { style, state, reports } = useMapStyle(uncached);
   const [moved, setMoved] = useState(false);
   const last = lines.at(-1)?.at(-1);
@@ -116,9 +133,9 @@ function LineMap({
   }, [style]);
 
   useEffect(() => {
-    data.current = shapes(lines, markLast);
+    data.current = shapes(lines, markLast, corrected);
     map.current?.getSource<GeoJSONSource>('route')?.setData(data.current);
-  }, [lines, markLast]);
+  }, [lines, markLast, corrected]);
 
   // Where the map begins, for each recording and again when it is finished.
   const newest = useRef(lines);
@@ -159,11 +176,18 @@ const drawing = (data: GeoJSON.GeoJSON): Overlay => ({
   sources: { route: { type: 'geojson', data } },
   layers: [
     { id: 'route-line', type: 'line', source: 'route', ...routeLine },
+    ...(['leftOut', 'moved'] as const).map((kind): Overlay['layers'][number] => ({
+      id: `${kind}-dots`,
+      type: 'circle',
+      source: 'route',
+      filter: ['==', ['get', 'kind'], kind],
+      paint: correctedDots[kind],
+    })),
     {
       id: 'last-point',
       type: 'circle',
       source: 'route',
-      filter: ['==', ['geometry-type'], 'Point'],
+      filter: ['==', ['get', 'kind'], 'last'],
       paint: {
         'circle-radius': 7,
         'circle-color': routeLine.paint['line-color'],

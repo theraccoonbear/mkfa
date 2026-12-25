@@ -1,16 +1,17 @@
+import type { SegmentedFix } from '@mkfa/core';
 import type { Fix, Recording, Recordings } from '../modules/recorder';
 import { createExamples } from '../src/history/examples';
-import { SUMMARY_VERSION, summarize } from '../src/history/summary';
+import { currentVersion, summarize } from '../src/history/summary';
 import { spokenDuration } from '../src/format';
 import { T0, walk } from './walk';
 
 const recording: Recording = {
   id: 1,
   startedAt: T0,
-  endedAt: T0 + 300_000,
+  endedAt: T0 + 1_500_000,
   segments: [
-    { id: 1, startedAt: T0, endedAt: T0 + 100_000 },
-    { id: 2, startedAt: T0 + 200_000, endedAt: T0 + 300_000 },
+    { id: 1, startedAt: T0, endedAt: T0 + 500_000 },
+    { id: 2, startedAt: T0 + 1_000_000, endedAt: T0 + 1_500_000 },
   ],
 };
 const source = (fixes: readonly Fix[], page: number, found: Recording | null = recording) => ({
@@ -22,13 +23,13 @@ const source = (fixes: readonly Fix[], page: number, found: Recording | null = r
 });
 
 test.each([1, 7, 1000])('distance and duration, read %s fixes at a time', async (page) => {
-  // Two segments, and in the second one a gap of 40 s: 1,000 + 200 + 390 m.
+  // Two segments, and in the second one a gap of 200 s: 1,000 + 200 + 390 m.
   const fixes = [...walk(0, 101), ...walk(200, 221, 2), ...walk(261, 301, 2)];
   const summary = await summarize(source(fixes, page), 1);
-  expect(summary?.version).toBe(SUMMARY_VERSION);
+  expect(summary?.version).toBe(currentVersion());
   // walk() places the fixes with GeographicLib; distance() is held to 1 mm a step.
   expect(Math.abs((summary?.distance ?? NaN) - 1590)).toBeLessThan(0.159);
-  expect(summary?.duration).toBe(200_000);
+  expect(summary?.duration).toBe(1_000_000);
 });
 
 test('a recording that is gone has no summary', async () => {
@@ -50,14 +51,14 @@ describe('the version', () => {
         const core = jest.requireActual('@mkfa/core');
         return { ...core, ...change(core) };
       });
-      version = jest.requireActual('../src/history/summary').SUMMARY_VERSION;
+      version = jest.requireActual('../src/history/summary').currentVersion();
     });
     jest.dontMock('@mkfa/core');
     return version;
   };
 
   test('stays while the calculation does', () => {
-    expect(versionWith(() => ({}))).toBe(SUMMARY_VERSION);
+    expect(versionWith(() => ({}))).toBe(currentVersion());
   });
 
   test.each<[string, (core: typeof import('@mkfa/core')) => object]>([
@@ -85,20 +86,28 @@ describe('the version', () => {
     ],
     [
       'gaps',
-      ({ extendTrack }) => ({
-        // Times half as far apart: gaps of up to 30 s are bridged.
-        extendTrack: (
-          track: Parameters<typeof extendTrack>[0],
-          points: Parameters<typeof extendTrack>[1],
-        ) =>
-          extendTrack(
-            track,
-            [...points].map((point) => ({ ...point, time: point.time / 2 })),
-          ),
+      ({ JudgedRoute }) => ({
+        JudgedRoute: class extends JudgedRoute {
+          constructor() {
+            super(30_000);
+          }
+        },
       }),
     ],
+    [
+      'fixes that were left out',
+      ({ JudgedRoute }) => ({
+        JudgedRoute: class extends JudgedRoute {
+          override add(fixes: Iterable<SegmentedFix>) {
+            const part = super.add(fixes);
+            return { ...part, points: [...part.points, ...part.leftOut] };
+          }
+        },
+      }),
+    ],
+    ['the settings of the judgement', () => ({ JUDGEMENT_SETTINGS: [1, 2] })],
   ])('changes with the treatment of %s', (_, change) => {
-    expect(versionWith(change)).not.toBe(SUMMARY_VERSION);
+    expect(versionWith(change)).not.toBe(currentVersion());
   });
 });
 
