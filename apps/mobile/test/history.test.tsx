@@ -186,7 +186,11 @@ test('a switch shows the points as received', async () => {
   expect(mockLines.get('track-1-0-0')).not.toEqual(received);
 
   const toggle = async (on: boolean) => {
-    await fireEvent(screen.getByRole('switch', { name: 'Points as received' }), 'valueChange', on);
+    await fireEvent(
+      screen.getByRole('switch', { name: 'Show the points as received' }),
+      'valueChange',
+      on,
+    );
     await tick();
   };
   await toggle(true);

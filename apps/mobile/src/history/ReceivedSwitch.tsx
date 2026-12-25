@@ -1,9 +1,7 @@
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
 import { count, formatDistance } from '../format';
 import type { Shown } from '../record/read';
 import { useUnits } from '../units';
-
-const LABEL = 'Points as received';
 
 /** Lets the map show the points as they were received, and says how many are corrected (ADR-1074). */
 export function ReceivedSwitch({
@@ -19,7 +17,7 @@ export function ReceivedSwitch({
   return (
     <View style={styles.row}>
       <View style={styles.texts}>
-        <Text style={styles.label}>{LABEL}</Text>
+        <Text style={styles.label}>Points as received</Text>
         <Text style={styles.note}>
           {on
             ? `${formatDistance(received.distance, units)}: ○ ${leftOut.length} left out, ● ${moved.length} moved`
@@ -27,10 +25,12 @@ export function ReceivedSwitch({
         </Text>
       </View>
       <Switch
-        accessibilityLabel={LABEL}
+        accessibilityLabel="Show the points as received"
         value={on}
         onValueChange={change}
-        trackColor={{ true: '#a61e4d' }}
+        trackColor={{ false: '#adb5bd', true: '#a61e4d' }}
+        thumbColor="white"
+        {...(Platform.OS === 'web' && { activeThumbColor: 'white' })}
       />
     </View>
   );
