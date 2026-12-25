@@ -26,8 +26,8 @@ const numbers = (recording: Recording, track: Track): Omit<Summary, 'version'> =
 /**
  * Names the calculation by its result for the probe and the settings of the
  * judgement, so that summaries made before a change, here or in packages/core,
- * are found and replaced without anybody having to raise a number. Raise the prefix for a change that the
- * probe does not show.
+ * are found and replaced without anybody having to raise a number. Raise the
+ * prefix for a change that shows in neither.
  */
 function summaryVersion(): string {
   const route = new JudgedRoute();
