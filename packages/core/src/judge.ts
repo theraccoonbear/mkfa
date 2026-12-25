@@ -21,6 +21,8 @@ const DOUBT = 60;
 const UNKNOWN_PACE = 2.2;
 /** Least number of fixes on each side that tell it, however far apart they are. */
 const PACE_FIXES = 5;
+/** Milliseconds of known speeds that are enough for a pace. */
+const PACE_KNOWN = 20_000;
 /** Seconds of the window that tells the pace of the moment. */
 export const PACE_WINDOW = 120;
 /** Price of each metre beyond what the pace of the moment allows. */
@@ -348,7 +350,7 @@ class Pace implements Stage {
       sum += this.#spent[pace] as number;
       if (sum * 2 >= total) break;
     }
-    const known = total >= 20_000 && this.#around.length >= 5;
+    const known = total >= PACE_KNOWN && this.#around.length >= PACE_FIXES;
     if (known) this.#pace = pace / 10;
     return { ...draft, pace: this.#pace };
   }

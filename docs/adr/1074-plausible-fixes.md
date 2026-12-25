@@ -63,15 +63,15 @@ Synthetic routes from a public landmark, with the errors of #74 from a seeded ge
 
 **The window.** At 30 and 60 s a slide takes over the pace: of "slide that gathers speed" 51% are caught with a fix a second, against 75% at 120 s. 240 and 480 s are no better, so the shortest that works is used.
 
-**Real phones.** The [TU Wien dataset](https://researchdata.tuwien.ac.at/records/y6gxm-6mg51) (CC BY 4.0) has two phones carried along a reference trajectory of centimetre accuracy. `tools/judge-rtk.ts` downloads it (650 MB, pinned) and compares 40 walks, 7083 fixes and 9 km. The receivers were good: the largest error is 9.5 m, and there is nothing to catch. No fix is left out, 208 are moved as rests, the error is 2.41 m instead of 2.37 m, and the distance is 1.1% too long instead of 1.3%. This shows that good tracks survive, not that errors are found. No free dataset on foot with both a reference and gross errors was found.
+**Real phones.** The [TU Wien dataset](https://researchdata.tuwien.ac.at/records/y6gxm-6mg51) (CC BY 4.0) has two phones carried along a reference trajectory of centimetre accuracy. `tools/judge-rtk.ts` downloads it (650 MB, pinned) and compares 40 walks, 7083 fixes and 9 km. The receivers were good, so there is nothing to catch. No fix is left out, 208 are moved as rests, the error is 2.41 m instead of 2.37 m, the largest 11.3 m instead of 9.5 m, and the distance is 1.1% too long instead of 1.3%. This shows that good tracks survive, not that errors are found. No free dataset on foot with both a reference and gross errors was found.
 
 **Time.** 100,000 fixes take 1.2 s in Node on the development host (Core i5-7260U), and 7 s with V8's interpreter alone (`--jitless`), which is closer to Hermes. If nothing in them makes sense it is 14 s and 72 s. It has not been measured on a phone.
 
 ## What it cannot do
 
 - **A slide at a walking or running speed** and back, without a leap, looks like a detour. With a fix a second none of them is found.
-- **Few fixes:** at one every 30 s nearly any place is within reach, and a wrong group of more than a few cannot be told from the route. Good fixes suffer there too.
-- **Slides are caught except for their beginning,** as long as it is no faster than the pace allows.
+- **Few fixes:** at one every 30 s nearly any place is within reach, and a wrong group of more than a few cannot be told from the route. Good fixes suffer there: of those around groups of 11 to 30, 27% are touched, against 9% by hindsight, although the distance is closer (21% off, against 41%).
+- **The beginning of a slide** stays while it is no faster than the pace allows. For a slide that catches up, with a fix a second, the distance is closer than by hindsight but the mean error of position is not (10.3 m, against 9.7 m).
 - **A wrong position for longer** than about 60 fixes is believed, with a jump before and after it.
 - **A slow walk within 12 m** for 90 s is taken for a rest.
 - Between two fixes 1 s apart up to about 20 mph can remain, since a few metres are ordinary error.
@@ -79,14 +79,17 @@ Synthetic routes from a public landmark, with the errors of #74 from a seeded ge
 
 ## Connecting it to the app, in the next change
 
-- The recorder and the store stay as they are. The track is built from `applyJudgements` instead of the stored fixes, live from `Judge`, whose provisional part is replaced at each poll.
-- Line, distance, pace, splits, climb and export take the judged route. The version of the summaries (ADR-1040) goes up, so that old recordings are calculated again.
-- The 15 s of ADR-1005 are to be measured between received fixes, not between kept ones: while fixes are left out the receiver was running, and the way across them is estimated, not lost.
-- The map marks estimated parts, shows the number of corrected fixes, and has a switch for the raw ones.
-- Rests moved to one place make the rule of ADR-1002 for moving time see less movement. It stays, for what is not moved.
+Nothing in the app uses this yet. The next change does it for the browser build first; Android shares the code, since both recorders implement the same `Recorder` (ADR-1059) and stay as they are.
+
+- **Gaps.** The 15 s of ADR-1005 are to be measured between received fixes. While fixes are left out the receiver was running, and `extendTrack` would cut the track there. So a new segment is begun where two received fixes are further apart than `maxGapOf(recording)`, before the judged points are numbered, and `extendTrack`, `trackElevation` and `recordingWriter` get `Infinity` for them.
+- **Screens.** `record/read.ts` keeps a `Judge` beside the track in `Shown`. New fixes go to `add`; what is final extends the track once, and the provisional rest is put on top at each poll. The id of the last fix read has to be kept apart, because the last point of the track may be another one. Map, distance and `useStatistics` (pace, splits, climb) take that track without a change of their own.
+- **List.** `summarize` in `history/summary.ts` holds only the last point, so it needs the `Judge` too, page by page. `SUMMARY_VERSION` comes from a probe whose speeds are absurd, so it will change by itself this once. Later changes of a constant may not show in it: the prefix has to be raised for them, or the probe extended.
+- **Import and export.** `summed` in `gpx/convert.ts` judges the preview, and `writeRecording` writes the judged route, as #74 asks.
+- **On the map:** estimated parts are marked, the number of corrected fixes is shown, and a switch shows the raw ones. `applyJudgements` does not say which points are estimated, so it has to be extended for that.
+- **Moving time.** A rest held at one place has no movement at all, which agrees with the rule of ADR-1002.
 
 ## Consequences
 
 - A judgement becomes final after about 340 fixes of a clean track with a fix a second, and after 1808 in the worst case measured. Until then it can change.
 - Old recordings can be judged again when the method changes, since nothing is stored.
-- `scripts/judge-gpx.sh FILE` judges a local GPX file in a container without network and prints numbers only.
+- `scripts/judge-gpx.sh FILE` judges a local GPX file in a container without network and prints numbers only. With `-w` it also writes the corrected route beside the file.
