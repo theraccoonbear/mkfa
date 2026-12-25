@@ -13,7 +13,7 @@ All statements about Cloudflare are from its documentation, read on 2026-12-24.
 
 ## Recommendation
 
-**Yes, with conditions.** On a current server processor every request that was measured stays under 10 ms of CPU time in the recommended form, most of them under 5 ms, once a recording has at most 1,000 segments. 5 GB hold about 25,000 hours of recording if the app compresses the pieces. On a busy laptop of 2017 the typical values still fit, but some single ones do not, so there is no large reserve.
+**Yes, with conditions.** On a current server processor every request that was measured stays under 10 ms of CPU time in the recommended form, most of them under 5 ms, once a request carries at most 1,000 segments. 5 GB hold about 25,000 hours of recording if the app compresses the pieces. On a busy laptop of 2017 the typical values still fit, but some single ones do not, so there is no large reserve.
 
 - Each account gets its own [Durable Object](https://developers.cloudflare.com/durable-objects/) with SQLite: a small server with a database of its own, of which Cloudflare runs exactly one. One more object, the directory, knows which identity belongs to which account. D1 is not used.
 - A trial deployment comes first (issue 1 below). If the real CPU times do not fit, only that issue is lost.
@@ -71,7 +71,7 @@ EPYC: AMD EPYC 9V45, a GitHub runner with nothing else to do, whole measurement 
 - **Compressing on the server** costs most and gains nothing over this.
 - **Packed doubles, regrouped and deflated by the app** take half of that space again, but cost more CPU time and are a format of our own, which ADR-1043 rejected. It stays possible if space runs out.
 - **Smaller pieces** help less than expected, because much of the first request is code that runs for the first time. They would double the requests and rows.
-- **5,000 segments** in one request reach the limit. 1,000 take half as long, and are still one every 43 s for 12 hours.
+- **5,000 segments** in one request reach the limit. 1,000 take half as long. That is still one every 43 s for 12 hours, but an imported file (ADR-1042) with gaps can have more, and `MAX_SEGMENTS` is also the limit for imports. So either that limit is lowered, or longer lists are sent in parts, which keeps what works today and is preferred.
 
 ### Storage
 
@@ -187,7 +187,7 @@ So no domain is needed to begin. Changing the address later means changing all t
 | 1008 | Cache, limits and trusted proxies as above. Sources and answers stay |
 | 1014 | Cascade, locks and the place of sessions. The protocol and all checks stay |
 | 1017 | Replaced completely |
-| 1043 | Lock, arrays, statement timeouts, body format, and the limits for segments and accounts. Ids, pieces, cursor and conflicts stay |
+| 1043 | Lock, arrays, statement timeouts, body format, how long lists of segments are sent, and the limit for accounts. Ids, pieces, cursor and conflicts stay |
 
 ## Deployment under the project's rules
 
@@ -229,7 +229,7 @@ It is the better choice if the backend is needed soon, for a few people, or if p
 | 2 | Routes, validation, errors and CORS on `Request` and `Response` instead of Fastify, tested with today's route tests | 5 |
 | 3 | Account object: schema, migrations, recordings, order of changes | 5 |
 | 4 | Directory object: identities, sign-in attempts, sessions, deletion across two objects | 5 |
-| 5 | Pieces as gzip in `packages/core` and the API, new limits; before #44 if possible | 2 |
+| 5 | Pieces as gzip and long lists of segments in parts, in `packages/core` and the API, new limit for accounts; before #44 if possible | 2 |
 | 6 | Rate limits and the cache of land answers | 3 |
 | 7 | Development and tests in the container, compose stack with `workerd`, log check | 5 |
 | 8 | Deployment job, configuration without logs, runbook | 3 |
