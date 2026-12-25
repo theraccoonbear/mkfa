@@ -104,6 +104,19 @@ export const notifications = () => shell('dumpsys notification --noredact');
 
 export const appPid = () => shell(`pidof ${APP} || true`);
 
+/**
+ * Ends the app's process as a crash would, and waits until Android has removed
+ * its screen: an app that is opened before that goes to the screen that is
+ * about to be removed, and then is gone.
+ */
+export async function kill(): Promise<void> {
+  await shell(`kill -9 ${await appPid()}`);
+  await until(
+    'Android to notice that the app has died',
+    async () => !(await shell('dumpsys activity activities')).includes(`${APP}/.MainActivity`),
+  );
+}
+
 export interface Row {
   readonly segment: number;
   readonly time: number;

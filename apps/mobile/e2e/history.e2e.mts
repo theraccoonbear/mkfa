@@ -10,8 +10,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import {
   APP,
-  appPid,
   back,
+  kill,
   open,
   positionsInLog,
   query,
@@ -104,7 +104,7 @@ test('the numbers are complete after the app was killed in between', async () =>
     const done = await summaries();
     return done.length > 0 && done;
   });
-  await shell(`kill -9 ${await appPid()}`);
+  await kill();
   console.log(`killed after ${some.length} or a few more of 1000 summaries`);
   await open();
   await tap('Recordings');
