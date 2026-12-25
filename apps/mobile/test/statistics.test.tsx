@@ -1,6 +1,7 @@
 import type { Geoid } from '@mkfa/core';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { Fix, Recording } from '../modules/recorder';
+import { SHARE_LABEL } from '../src/gpx/files';
 import { createExamples } from '../src/history/examples';
 import { RecordingScreen } from '../src/history/RecordingScreen';
 import { setUnits } from '../src/units';
@@ -57,12 +58,13 @@ const geoid: Geoid = {
 };
 
 /** Opens a recording of so many seconds with these fixes, and waits for everything. */
-async function open(fixes: readonly Fix[], seconds: number) {
+async function open(fixes: readonly Fix[], seconds: number, from: Partial<Recording> = {}) {
   const recording: Recording = {
     id: 1,
     startedAt: T0,
     endedAt: T0 + seconds * 1000,
     segments: [{ id: 1, startedAt: T0, endedAt: T0 + seconds * 1000 }],
+    ...from,
   };
   const source = {
     ...createExamples(),
@@ -177,6 +179,28 @@ test('many splits are shown on request', async () => {
   expect(screen.getAllByLabelText(/^Kilometre \d/)).toHaveLength(50);
   await fireEvent.press(screen.getByRole('button', { name: 'Show all 61 splits' }));
   expect(screen.getAllByLabelText(/^Kilometre \d/)).toHaveLength(60);
+});
+
+test('a file with a fix every 40 seconds has a whole profile', async () => {
+  await open(
+    climb.filter((_, i) => i % 40 === 0),
+    320,
+    { imported: true },
+  );
+  said(/^Elevation profile over 3\.20 kilometres/);
+  said('Climb 160 metres');
+  expect(screen.queryByText(/^The elevation is missing/)).toBeNull();
+  expect(screen.queryByText(/^Without a position/)).toBeNull();
+});
+
+test('the statistics and the units make room for sharing', async () => {
+  await open(climb, 420);
+  await fireEvent.press(screen.getByRole('button', { name: SHARE_LABEL }));
+  expect(screen.queryByText('Splits per kilometre')).toBeNull();
+  expect(screen.queryByText('Miles')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: /^(Cancel|Close)$/ }));
+  read('Splits per kilometre');
+  read('Miles');
 });
 
 test('the statistics make room for the question before deleting', async () => {

@@ -1,6 +1,7 @@
 import { loadGeoid, trackElevation, trackStats } from '@mkfa/core';
 import type { RouteStats, Track, TrackElevation } from '@mkfa/core';
 import { useEffect, useState } from 'react';
+import { maxGapOf, type Shown } from '../record/read';
 
 export interface Statistics {
   readonly stats: RouteStats;
@@ -13,11 +14,12 @@ export interface Statistics {
  * The statistics of a recording. They come after the map, each part in a task
  * of its own, so that a long recording holds nothing up for long (ADR-1041).
  */
-export function useStatistics(track: Track | undefined): Statistics | undefined {
+export function useStatistics(shown: Shown | undefined): Statistics | undefined {
   const [statistics, setStatistics] = useState<Statistics>();
 
   useEffect(() => {
-    if (!track) return;
+    if (!shown) return;
+    const { recording, track } = shown;
     let left = false;
     const calculate = async () => {
       await nextTask();
@@ -30,7 +32,8 @@ export function useStatistics(track: Track | undefined): Statistics | undefined 
         const geoid = hasAltitude(track) ? await loadGeoid() : undefined;
         await nextTask();
         if (left) return;
-        setStatistics({ stats, elevation: (geoid && trackElevation(track, geoid)) ?? null });
+        const elevation = geoid && trackElevation(track, geoid, maxGapOf(recording));
+        setStatistics({ stats, elevation: elevation ?? null });
       } catch {
         // The error is dropped: nothing about a recording belongs in a log.
         if (!left) setStatistics({ stats, failed: true });
@@ -40,7 +43,7 @@ export function useStatistics(track: Track | undefined): Statistics | undefined 
     return () => {
       left = true;
     };
-  }, [track]);
+  }, [shown]);
 
   return statistics;
 }

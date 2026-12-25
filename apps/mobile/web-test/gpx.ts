@@ -1,0 +1,110 @@
+/** The part of page.ts that shares and opens GPX files. Begins and ends on the list. */
+import assert from 'node:assert/strict';
+import geodesic from 'geographiclib-geodesic';
+import { readGpx } from '@mkfa/core';
+import type { Page } from './browser.ts';
+
+interface Tools {
+  readonly page: Page;
+  readonly press: (label: string) => Promise<unknown>;
+  readonly becomes: (expression: string, expected: unknown, what: string) => Promise<void>;
+  /** Takes a screenshot and counts the pixels of the route in it. */
+  readonly look: (name: string) => Promise<{ readonly route: number }>;
+}
+
+const START = Date.UTC(2026, 4, 1, 12);
+const STEP = 1.5;
+
+/** A straight walk of 1.5 m/s in Devil's Lake State Park, one point a second: computed, not recorded. */
+function walk(points: number): string {
+  const lines = Array.from({ length: points }, (_, i) => {
+    const { lat2, lon2 } = geodesic.Geodesic.WGS84.Direct(43.418, -89.745, 60, i * STEP);
+    const time = new Date(START + i * 1000).toISOString();
+    return `<trkpt lat="${lat2}" lon="${lon2}"><ele>${(290 + (i % 60) / 4).toFixed(2)}</ele><time>${time}</time></trkpt>`;
+  });
+  return `<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="test"><trk><name>Secret place</name><trkseg>${lines.join('\n')}</trkseg></trk></gpx>`;
+}
+
+export async function checkGpx({ page, press, becomes, look }: Tools): Promise<void> {
+  const text = (part: string) => `document.body.innerText.includes(${JSON.stringify(part)})`;
+  const size = (width: number, height: number) =>
+    page.send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+  /** Until the map, which comes after the numbers, has drawn the route. */
+  const drawn = async (name: string) => {
+    for (let tries = 0; (await look(name)).route < 300; tries++) {
+      assert.ok(tries < 40, `the route is on the map: ${name}`);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  };
+  const both = async (name: string) => {
+    await size(390, 844);
+    await drawn(`web-test-${name}-portrait`);
+    await size(844, 390);
+    await drawn(`web-test-${name}-landscape`);
+    await size(800, 600);
+  };
+  /** Gives the page a file as the dialog of the browser would. */
+  const choose = async (content: string) => {
+    await press('Open GPX file');
+    await page.evaluate(`(() => {
+      const input = document.querySelector('input[type=file]');
+      const files = new DataTransfer();
+      files.items.add(new File([${JSON.stringify(content)}], 'x.gpx'));
+      input.files = files.files;
+      input.dispatchEvent(new Event('change'));
+    })()`);
+  };
+
+  // Instead of a file in the folder for downloads.
+  await page.evaluate(`(() => {
+    const create = URL.createObjectURL;
+    URL.createObjectURL = (blob) => {
+      if (blob.type === 'application/gpx+xml') blob.text().then((text) => (window.downloaded = text));
+      return create(blob);
+    };
+    HTMLAnchorElement.prototype.click = function () { window.downloadName = this.download; };
+  })()`);
+  await press('1 hour 24 minutes');
+  await press('Download as GPX');
+  await becomes(text('The file will contain:'), true, 'the content is shown before the download');
+  assert.equal(await page.evaluate('window.downloadName'), undefined, 'nothing is downloaded yet');
+  await both('share');
+  await press('Download file');
+  await becomes('typeof window.downloaded', 'string', 'the file is downloaded');
+  assert.match(String(await page.evaluate('window.downloadName')), /^mkfa-2026-09-12-0805\.gpx$/);
+  const file = String(await page.evaluate('window.downloaded'));
+  const points = readGpx(file).tracks.flatMap(({ segments }) => segments.flat());
+  assert.ok(points.length > 1000, 'the file has the points of the example');
+  await press('Back');
+
+  const kilometres = `(document.body.innerText.match(/[\\d.]+ km/) ?? [''])[0]`;
+  await choose(file);
+  await becomes(text(`${points.length} points, from`), true, 'the downloaded file can be opened');
+  assert.equal(await page.evaluate(text('stays in this browser and is not sent')), true);
+  const distance = await page.evaluate(kilometres);
+  await press('Add to recordings');
+  await becomes(kilometres, distance, 'the added recording is shown');
+  await press('Delete recording');
+  await press('Delete');
+
+  for (const count of [14_400, 100_000]) {
+    const large = walk(count);
+    const before = Date.now();
+    await choose(large);
+    await becomes(kilometres, `${(((count - 1) * STEP) / 1000).toFixed(2)} km`, 'a long walk');
+    console.log(`${count} points, ${large.length} bytes: ${Date.now() - before} ms in the browser`);
+    assert.equal(await page.evaluate(text('Secret')), false, 'the name in the file is not shown');
+    if (count === 14_400) await both('import');
+    await press('Cancel');
+  }
+
+  await choose('<gpx xmlns="http://www.topografix.com/GPX/1/1"><rte/></gpx>');
+  await becomes(text('no recorded track'), true, 'a file without a track is explained');
+  await look('web-test-refused');
+  await press('Close');
+}

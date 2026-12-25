@@ -9,6 +9,8 @@ import { Header } from '../Header';
 import { Numbers } from '../Numbers';
 import { elapsedMs } from '../record/elapsed';
 import { read, type Shown } from '../record/read';
+import { SHARE_LABEL } from '../gpx/files';
+import { SharePanel } from '../gpx/SharePanel';
 import { TrackMap } from '../RouteMap';
 import { UnitsSwitch } from '../UnitsSwitch';
 import { ExamplesNotice } from './ExamplesNotice';
@@ -32,7 +34,8 @@ export function RecordingScreen({
   const [shown, setShown] = useState<Shown>();
   const [message, setMessage] = useState<string | undefined>('Reading the recording…');
   const [asking, setAsking] = useState(false);
-  const statistics = useStatistics(shown?.track);
+  const [sharing, setSharing] = useState(false);
+  const statistics = useStatistics(shown);
   const duration = shown ? elapsedMs(shown.recording, shown.recording.endedAt ?? 0) : 0;
 
   useEffect(() => {
@@ -106,10 +109,10 @@ export function RecordingScreen({
           ]}
         >
           {/* They make room for the question, so that its buttons are seen with large text too. */}
-          {shown && !(asking && beside) && (
+          {shown && !((asking || sharing) && beside) && (
             <Numbers distance={shown.track.distance} duration={duration} />
           )}
-          {shown && statistics && !asking && (
+          {shown && statistics && !asking && !sharing && (
             <>
               <StatisticsPanel track={shown.track} duration={duration} statistics={statistics} />
               <UnitsSwitch />
@@ -121,7 +124,14 @@ export function RecordingScreen({
               Delete this recording for good?
             </Text>
           )}
-          {shown && (
+          {shown && sharing && (
+            <SharePanel
+              source={source}
+              recording={shown.recording}
+              close={() => setSharing(false)}
+            />
+          )}
+          {shown && !sharing && (
             <View style={styles.buttons}>
               {asking ? (
                 <>
@@ -129,7 +139,10 @@ export function RecordingScreen({
                   <Button label="Keep" onPress={() => setAsking(false)} plain />
                 </>
               ) : (
-                <Button label="Delete recording" onPress={() => setAsking(true)} plain />
+                <>
+                  <Button label={SHARE_LABEL} onPress={() => setSharing(true)} plain />
+                  <Button label="Delete recording" onPress={() => setAsking(true)} plain />
+                </>
               )}
             </View>
           )}

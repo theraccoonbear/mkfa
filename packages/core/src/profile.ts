@@ -28,10 +28,11 @@ export interface TrackElevation {
   readonly partial: boolean;
 }
 
-/** Undefined when no fix has an altitude. */
+/** Undefined when no fix has an altitude. `maxGap` is the one the track was made with. */
 export function trackElevation(
   { stretches }: Track,
   geoid: Geoid,
+  maxGap = MAX_GAP_MS,
   threshold = ELEVATION_THRESHOLD,
 ): TrackElevation | undefined {
   const lines: ProfilePoint[][] = [];
@@ -48,14 +49,14 @@ export function trackElevation(
       if (before) metres += distance(before, point);
       const elevation = geoid.elevation(point);
       if (elevation === undefined) continue;
-      const missing = point.time - known > MAX_GAP_MS;
+      const missing = point.time - known > maxGap;
       partial ||= missing;
       if (!line || missing) lines.push((line = []));
       line.push({ distance: metres, elevation });
       heights.push(elevation);
       known = point.time;
     }
-    partial ||= (stretch.at(-1)?.time ?? 0) - known > MAX_GAP_MS;
+    partial ||= (stretch.at(-1)?.time ?? 0) - known > maxGap;
     const change = heightChange(heights, threshold);
     gain += change?.gain ?? 0;
     loss += change?.loss ?? 0;

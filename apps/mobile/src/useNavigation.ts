@@ -14,5 +14,5 @@ export function useNavigation(): Navigation {
     const subscription = BackHandler.addEventListener('hardwareBackPress', back);
     return () => subscription.remove();
   }, [back]);
-  return { screen, open, back };
+  return { screen, open, replace: open, back };
 }

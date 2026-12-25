@@ -1,5 +1,5 @@
 import { isValidLatLon, type LatLon } from './latlon.ts';
-import { readXml, XmlError } from './xml.ts';
+import { readXmlInSteps, XmlError } from './xml.ts';
 
 export interface GpxPoint extends LatLon {
   /** Milliseconds since the Unix epoch. */
@@ -23,9 +23,35 @@ export interface Gpx {
   readonly tracks: readonly GpxTrack[];
 }
 
-/** The file is not one we read, or the data cannot be written as GPX. */
+/**
+ * Why a file is not read. `foreign`: not GPX at all; `version`: GPX, but not
+ * 1.1; `damaged`: malformed or invalid; `large`: over a limit.
+ */
+export type GpxFault = 'foreign' | 'version' | 'damaged' | 'large';
+
+/**
+ * The file is not one we read, or the data cannot be written as GPX. The message
+ * can quote the file, positions included: only the other fields are for the user.
+ */
 export class GpxError extends Error {
   override name = 'GpxError';
+  readonly #fault: GpxFault | undefined;
+  readonly #line: number | undefined;
+
+  constructor(message: string, fault?: GpxFault, line?: number) {
+    super(message);
+    this.#fault = fault;
+    this.#line = line;
+  }
+
+  get fault(): GpxFault | undefined {
+    return this.#fault;
+  }
+
+  /** Where the file is damaged, from 1. */
+  get line(): number | undefined {
+    return this.#line;
+  }
 }
 
 /** Longest file read, in UTF-16 code units. */
@@ -46,20 +72,35 @@ const VALUES = new Set(['gpx/metadata/name', 'gpx/trk/name', `${POINT}/ele`, `${
  * Throws GpxError for anything malformed, invalid or over the limits.
  */
 export function readGpx(text: string): Gpx {
-  if (text.length > MAX_GPX_LENGTH) {
-    throw new GpxError(`the file is longer than ${MAX_GPX_LENGTH} characters`);
+  const steps = readGpxInSteps(text);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
   }
+}
+
+/**
+ * readGpx for a caller that has something else to do in between, such as an app
+ * that must answer to touch. Yields the share of the file that has been read.
+ */
+export function* readGpxInSteps(text: string): Generator<number, Gpx> {
+  if (text.length > MAX_GPX_LENGTH) {
+    throw new GpxError(`the file is longer than ${MAX_GPX_LENGTH} characters`, 'large');
+  }
+  const progress: { fault: GpxFault } = { fault: 'foreign' };
   try {
-    return read(text);
+    return yield* read(text, progress);
   } catch (error) {
     if (!(error instanceof XmlError)) throw error;
-    throw new GpxError(`line ${lineAt(text, error.at)}: ${error.message}`);
+    const line = lineAt(text, error.at);
+    throw new GpxError(`line ${line}: ${error.message}`, progress.fault, line);
   }
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
-function read(text: string): Gpx {
+/** `progress.fault` is what an error at this moment means. */
+function* read(text: string, progress: { fault: GpxFault }): Generator<number, Gpx> {
   const tracks: { name?: string; segments: GpxPoint[][] }[] = [];
   const gpx: Mutable<Gpx> = { tracks };
   /** Path of each open element, or undefined when it is one we ignore. */
@@ -70,6 +111,7 @@ function read(text: string): Gpx {
 
   function countItem(at: number): void {
     if (++items > MAX_GPX_ITEMS) {
+      progress.fault = 'large';
       throw new XmlError(`more than ${MAX_GPX_ITEMS} tracks, segments and points`, at);
     }
   }
@@ -79,14 +121,16 @@ function read(text: string): Gpx {
     target[key] = content;
   }
 
-  readXml(text, {
+  const steps = readXmlInSteps(text, {
     open(localName, namespace, attributes, at) {
       const parent = paths.at(-1);
       if (paths.length === 0) {
         if (localName !== 'gpx') throw new XmlError('not a GPX file', at);
         if (namespace !== NAMESPACE) {
+          progress.fault = 'version';
           throw new XmlError(`not GPX 1.1: its namespace is ${quote(namespace ?? '')}`, at);
         }
+        progress.fault = 'damaged';
       }
       if (parent !== undefined && VALUES.has(parent)) {
         throw new XmlError(`unexpected element in ${lastName(parent)}`, at);
@@ -136,6 +180,7 @@ function read(text: string): Gpx {
       }
     },
   });
+  for (const offset of steps) yield offset / text.length;
   return gpx;
 }
 
@@ -217,12 +262,15 @@ function parseTime(text: string): number {
   return date.getTime() + ((hour * 60 + minute - offset) * 60 + second) * 1000 + milliseconds;
 }
 
+/** The lines of a file before the name or the first track. */
+export const GPX_HEAD = [
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  `<gpx xmlns="${NAMESPACE}" version="1.1" creator="mkfa">`,
+] as const;
+
 /** Writes a GPX 1.1 file. Throws GpxError for a point GPX cannot represent. */
 export function writeGpx(gpx: Gpx): string {
-  const lines = [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    `<gpx xmlns="${NAMESPACE}" version="1.1" creator="mkfa">`,
-  ];
+  const lines: string[] = [...GPX_HEAD];
   if (gpx.name !== undefined) {
     lines.push(`<metadata><name>${escapeText(gpx.name)}</name></metadata>`);
   }
@@ -231,7 +279,7 @@ export function writeGpx(gpx: Gpx): string {
     if (track.name !== undefined) lines.push(`<name>${escapeText(track.name)}</name>`);
     for (const segment of track.segments) {
       lines.push('<trkseg>');
-      for (const point of segment) lines.push(formatPoint(point));
+      for (const point of segment) lines.push(formatGpxPoint(point));
       lines.push('</trkseg>');
     }
     lines.push('</trk>');
@@ -240,7 +288,8 @@ export function writeGpx(gpx: Gpx): string {
   return lines.join('\n');
 }
 
-function formatPoint(point: GpxPoint): string {
+/** The line of a track point. Throws GpxError for one that GPX cannot represent. */
+export function formatGpxPoint(point: GpxPoint): string {
   const { lat, lon, elevation, time } = point;
   if (!isValidLatLon(point)) throw new GpxError(`invalid position ${lat}, ${lon}`);
   // the schema excludes 180, which is the same meridian as -180

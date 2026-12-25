@@ -1,9 +1,11 @@
-import type { LatLon } from '@mkfa/core';
+import type { ImportedRecording, LatLon } from '@mkfa/core';
 import type { Fix, Recording, Recordings, Summary } from '../../modules/recorder';
 import { syntheticRoute } from '../syntheticRoute';
 
 const MINUTE = 60_000;
 const FIX_INTERVAL = 5_000;
+/** As many as the recorder gives at once. */
+const FIXES_PER_READ = 2000;
 
 /** A part of the made-up route, as fractions of it, walked between two minutes. */
 interface Walk {
@@ -68,13 +70,33 @@ function example(id: number, startedAt: number, walks: readonly Walk[]) {
   return { recording, fixes };
 }
 
+function fromFile(id: number, { startedAt, endedAt, segments, fixes }: ImportedRecording) {
+  const recording: Recording = {
+    id,
+    startedAt,
+    endedAt,
+    imported: true,
+    segments: segments.map((segment, i) => ({
+      id: i + 1,
+      startedAt: segment.startedAt,
+      endedAt: segment.endedAt ?? endedAt,
+    })),
+  };
+  const numbers = segments.flatMap((segment, i) => Array<number>(segment.fixes).fill(i + 1));
+  return {
+    recording,
+    fixes: fixes.map((fix, i): Fix => ({ ...fix, id: i + 1, segment: numbers[i] ?? 0 })),
+  };
+}
+
 /** In the local time of whoever looks. */
 const at = (month: number, day: number, hour: number, minute: number) =>
   new Date(2026, month - 1, day, hour, minute).getTime();
 
 /**
  * Made-up recordings for where nothing can be recorded, so that the screens can
- * be seen there. They live in memory: a deleted one is back after a reload.
+ * be seen there. They live in memory, like those added from files: after a reload
+ * a deleted example is back and an added recording is gone.
  */
 export function createExamples(): Recordings {
   let all = [
@@ -93,6 +115,7 @@ export function createExamples(): Recordings {
       { from: 0.5, to: 0.2, start: 34, end: 59, sameSegment: true },
     ]),
   ];
+  let lastId = all.length;
   const summaries = new Map<number, Summary>();
   const get = (id: number) => all.find(({ recording }) => recording.id === id);
   return {
@@ -102,9 +125,14 @@ export function createExamples(): Recordings {
         return { id, startedAt, endedAt, ...(summary && { summary }) };
       }),
     find: async (id) => get(id)?.recording ?? null,
-    fixes: async (id, after) => get(id)?.fixes.slice(after) ?? [],
+    fixes: async (id, after) => get(id)?.fixes.slice(after, after + FIXES_PER_READ) ?? [],
     saveSummary: async (id, summary) => {
       summaries.set(id, summary);
+    },
+    add: async (recordings) => {
+      const added = recordings.map((recording) => fromFile(++lastId, recording));
+      all = [...all, ...added].sort((a, b) => b.recording.startedAt - a.recording.startedAt);
+      return added.map(({ recording }) => recording.id);
     },
     remove: async (id) => {
       all = all.filter(({ recording }) => recording.id !== id);

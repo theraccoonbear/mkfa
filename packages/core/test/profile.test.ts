@@ -106,6 +106,16 @@ describe('the elevation of a recording', () => {
     expect(track?.partial).toBe(true);
   });
 
+  test('a sparse file is one line, with the gap that its track was made with', () => {
+    // A fix a minute, 6 m higher each.
+    const sparse = walk(0, 600, (s) => s / 10).filter((_, i) => i % 60 === 0);
+    const elevation = trackElevation(extendTrack(EMPTY_TRACK, sparse, Infinity), flat, Infinity);
+    expect(elevation?.lines.map((line) => line.length)).toEqual([11]);
+    near(elevation?.last.distance, 900, 10);
+    expect(elevation?.gain).toBeCloseTo(60, 9);
+    expect(elevation?.partial).toBe(false);
+  });
+
   test('a single fix has an elevation and no climb', () => {
     const point = { distance: 0, elevation: 45 };
     expect(elevationOf(walk(0, 0, () => 10))).toEqual({

@@ -28,7 +28,7 @@ What a piece holds follows from its number, so both requests can be repeated and
 
 A cursor beyond the last change, as after restoring an old backup, is refused, and the device begins without one.
 
-**Validation** is in `packages/core`, for both sides: exact fields, whole milliseconds from 1970 to 9999, finite numbers, positions on the globe, no negative accuracy or speed, START as the first cause and nowhere else, counts that add up. An unknown field is refused, because dropping it would lose it silently.
+**Validation** is in `packages/core`, for both sides: exact fields, whole milliseconds from 1970 to 9999, finite numbers, positions on the globe, no negative accuracy or speed, START as the first cause and nowhere else, or IMPORT for all segments (ADR-1042), counts that add up. An unknown field is refused, because dropping it would lose it silently.
 
 **The order of times is not checked.** Starts and ends come from the phone's clock, fixes from the satellites'. With a phone that is ahead, a recording that was cut off ends before it starts. ADR-1005 stores what the receiver gave, and a refusal would keep such a recording off the backend for good. The order that counts is that of the lists.
 

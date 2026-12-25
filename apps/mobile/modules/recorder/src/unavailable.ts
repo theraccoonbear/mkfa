@@ -17,5 +17,6 @@ export const unavailable: Recorder = {
   find: fail,
   fixes: fail,
   saveSummary: fail,
+  add: fail,
   remove: fail,
 };

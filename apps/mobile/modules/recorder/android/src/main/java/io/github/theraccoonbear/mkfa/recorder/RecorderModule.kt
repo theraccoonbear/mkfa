@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
@@ -12,10 +13,27 @@ import androidx.core.content.ContextCompat
 import expo.modules.interfaces.permissions.Permissions
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.records.Field
+import expo.modules.kotlin.records.Record
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val FIXES_PER_READ = 2000
+
+class ImportedSegment : Record {
+  @Field val startedAt: Long = 0
+  @Field val endedAt: Long = 0
+  @Field val fixes: Int = 0
+}
+
+class ImportedRecording : Record {
+  @Field val startedAt: Long = 0
+  @Field val endedAt: Long = 0
+  @Field val segments: List<ImportedSegment> = emptyList()
+}
 
 /** The interface is described in modules/recorder/src/types.ts. */
 class RecorderModule : Module() {
@@ -97,6 +115,44 @@ class RecorderModule : Module() {
 
     AsyncFunction("remove") { recording: Long -> store.remove(recording) }
 
+    // On a thread of its own: the module's own one goes on answering in the meantime.
+    // The lists hold the fixes of all recordings; an altitude that is not known is NaN.
+    AsyncFunction("add") Coroutine {
+        recordings: List<ImportedRecording>,
+        time: DoubleArray,
+        lat: DoubleArray,
+        lon: DoubleArray,
+        altitude: DoubleArray,
+      ->
+      withContext(Dispatchers.IO) {
+        var next = 0
+        store.import(
+          recordings.map { recording ->
+            NewRecording(
+              recording.startedAt,
+              recording.endedAt,
+              recording.segments.map { segment ->
+                val from = next
+                next += segment.fixes
+                NewSegment(
+                  segment.startedAt,
+                  segment.endedAt,
+                  (from until next).asSequence().map {
+                    Fix(time[it].toLong(), lat[it], lon[it], altitude = altitude[it].takeUnless(Double::isNaN))
+                  },
+                )
+              },
+            )
+          },
+        )
+      }
+    }
+
+    // Also on a thread of its own: the other app may take its time.
+    AsyncFunction("readForeignText") Coroutine { uri: String, limit: Int ->
+      withContext(Dispatchers.IO) { readForeignText(context, Uri.parse(uri), limit) }
+    }
+
     AsyncFunction("fixes") { recording: Long, after: Long ->
       store.fixes(recording, after, FIXES_PER_READ).map { (id, segment, fix) ->
         present(
@@ -147,6 +203,7 @@ private fun Recording.toMap() = present(
   "id" to id,
   "startedAt" to startedAt,
   "endedAt" to endedAt,
+  "imported" to segments.any { it.cause == Cause.IMPORT }.takeIf { it },
   "segments" to segments.map {
     present("id" to it.id, "startedAt" to it.startedAt, "endedAt" to it.endedAt)
   },

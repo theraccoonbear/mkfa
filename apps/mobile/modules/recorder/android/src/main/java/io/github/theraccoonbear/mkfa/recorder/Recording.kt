@@ -15,8 +15,8 @@ data class Fix(
 
 data class StoredFix(val id: Long, val segment: Long, val fix: Fix)
 
-/** Why a segment began. */
-enum class Cause { START, RESUME, RESTART }
+/** Why a segment began. IMPORT: it comes from a file, like all others of its recording. */
+enum class Cause { START, RESUME, RESTART, IMPORT }
 
 /** Without an end, a segment was cut off: the process died before it could write one. */
 data class Segment(val id: Long, val cause: Cause, val startedAt: Long, val endedAt: Long?)
@@ -27,6 +27,11 @@ data class Recording(
   val endedAt: Long?,
   val segments: List<Segment>,
 )
+
+/** A finished recording that is not in the store yet, with its fixes in their order. */
+class NewRecording(val startedAt: Long, val endedAt: Long, val segments: List<NewSegment>)
+
+class NewSegment(val startedAt: Long, val endedAt: Long, val fixes: Sequence<Fix>)
 
 /** Numbers that TypeScript has calculated; [version] tells which calculation it was. */
 data class Summary(val version: String, val distance: Double, val duration: Long)

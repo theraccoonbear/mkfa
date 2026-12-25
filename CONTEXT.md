@@ -10,7 +10,8 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `apps/mobile` | The app: Expo, React Native, MapLibre (ADR-1004), and its browser build (ADR-1010) |
 | `apps/mobile/modules/recorder` | The recorder: Kotlin module, its TypeScript interface and the stand-in for platforms without one (ADR-1005) |
 | `apps/mobile/src/history` | List of recordings, their summaries, the statistics of one (ADR-1041), and the made-up ones where nothing can be recorded (ADR-1040) |
-| `apps/mobile/e2e` | Tests of the recorder, the history and the map on an emulator, and the stand-in for the tile server that the tests of all platforms use |
+| `apps/mobile/src/gpx` | Sharing a recording as a GPX file and opening one (ADR-1042) |
+| `apps/mobile/e2e` | Tests of the recorder, the history, GPX files and the map on an emulator, and the stand-in for the tile server that the tests of all platforms use |
 | `server` | Fastify backend, its image and SQL migrations (ADR-1007) |
 | `compose.yaml` | The backend with PostGIS, for development and as the reference deployment |
 | `docker/android` | Android toolchain image |
@@ -25,8 +26,8 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Altitude**: metres above the WGS84 ellipsoid, as recorded and stored. **Elevation**: metres above sea level, as shown and as in GPX files (ADR-1036).
 - **Route**: the ordered points of one recording. Private by default.
 - **Recorder**: the native module that writes points to on-device storage (ADR-0001, ADR-1005).
-- **Segment**: a part of a recording between start, pause, resume and interruptions. A recording is **interrupted** when it is unfinished but nothing is being recorded.
-- **Stretch**: fixes of one segment without a gap of more than 15 s; only these are drawn and measured.
+- **Segment**: a part of a recording between start, pause, resume and interruptions. A recording is **interrupted** when it is unfinished but nothing is being recorded. An imported recording has the track segments of its file (ADR-1042).
+- **Stretch**: fixes of one segment without a gap of more than 15 s, or of any length when imported; only these are drawn and measured.
 - **Summary**: distance and duration of a finished recording, calculated in TypeScript and stored beside it with the version of the calculation (ADR-1040).
 - **Piece**: up to 1000 consecutive fixes of a recording, the unit of upload and download (ADR-1043).
 - **Account**: what recordings belong to. Has one or more identities, and nothing else about the person (ADR-1014).

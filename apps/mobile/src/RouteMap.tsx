@@ -23,6 +23,8 @@ import { useMapStyle } from './useMapStyle';
 
 /** Points per source: only the source that grows is sent to the map again. */
 const CHUNK = 500;
+/** Most sources: a file from a stranger can have thousands of stretches. */
+const MAX_SOURCES = 300;
 
 /** URLSession would answer from its cache without a network. */
 const uncached = { headers: { 'Cache-Control': 'no-cache' } };
@@ -72,6 +74,7 @@ export function TrackMap({
   const [moved, setMoved] = useState(false);
   const last = stretches.at(-1)?.at(-1);
   const center: [number, number] | undefined = last && [last.lon, last.lat];
+  const pieces = chunks(stretches);
   return (
     <>
       <BaseMap onMove={() => setMoved(true)} noticeTop={noticeTop}>
@@ -88,9 +91,21 @@ export function TrackMap({
               initialViewState={{ bounds: bounds(stretches.flat()), padding }}
             />
           ))}
-        {chunks(stretches).map(({ key, points }) => (
-          <Line key={`${id}-${key}`} id={`track-${id}-${key}`} points={points} />
-        ))}
+        {pieces.length > MAX_SOURCES ? (
+          <GeoJSONSource
+            id={`track-${id}`}
+            data={{
+              type: 'MultiLineString',
+              coordinates: pieces.map(({ points }) => toLineString(points).coordinates),
+            }}
+          >
+            <Layer id={`track-${id}-line`} type="line" {...routeLine} />
+          </GeoJSONSource>
+        ) : (
+          pieces.map(({ key, points }) => (
+            <Line key={`${id}-${key}`} id={`track-${id}-${key}`} points={points} />
+          ))
+        )}
         {center && (
           <GeoJSONSource id="last" data={{ type: 'Point', coordinates: center }}>
             <Layer

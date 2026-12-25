@@ -16,11 +16,14 @@ export function RecordingsScreen({
   source,
   covered,
   open,
+  openFile,
   back,
 }: {
   source: Recordings;
   covered: boolean;
   open: (id: number) => void;
+  /** Lets the user choose a GPX file. */
+  openFile: () => void;
   back: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -38,8 +41,9 @@ export function RecordingsScreen({
           ItemSeparatorComponent={Separator}
           ListHeaderComponent={
             <>
-              <View style={styles.units}>
+              <View style={styles.actions}>
                 <UnitsSwitch />
+                <Button label="Open GPX file" onPress={openFile} plain />
               </View>
               {unfinished && (
                 <View style={styles.unfinished}>
@@ -108,7 +112,13 @@ const Separator = () => <View style={styles.separator} />;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   message: { padding: 16, color: 'black', fontSize: 16 },
-  units: { paddingHorizontal: 16, paddingVertical: 8 },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
   unfinished: { gap: 12, padding: 16, backgroundColor: '#f1f3f5' },
   row: {
     minHeight: 64,
