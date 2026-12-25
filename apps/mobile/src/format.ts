@@ -1,6 +1,71 @@
-export const kilometres = (metres: number) => `${(metres / 1000).toFixed(2)} km`;
+import { KILOMETRE, MILE, REST_SPEED } from '@mkfa/core';
+import type { Units } from './units';
 
-export const spokenKilometres = (metres: number) => `${(metres / 1000).toFixed(2)} kilometres`;
+const UNITS = {
+  km: { metres: KILOMETRE, short: 'km', long: 'kilometre', perHour: 'km/h', small: 1 },
+  mi: { metres: MILE, short: 'mi', long: 'mile', perHour: 'mph', small: 0.3048 },
+} as const;
+const HEIGHTS = {
+  km: { short: 'm', long: 'metres' },
+  mi: { short: 'ft', long: 'feet' },
+} as const;
+
+/** Metres in the unit that distances are shown in. */
+export const unitLength = (units: Units) => UNITS[units].metres;
+/** Metres in the unit that heights are shown in. */
+export const heightUnit = (units: Units) => UNITS[units].small;
+export const unitName = (units: Units) => UNITS[units].long;
+
+export const formatDistance = (metres: number, units: Units, digits = 2) =>
+  `${(metres / UNITS[units].metres).toFixed(digits)} ${UNITS[units].short}`;
+
+export const spokenDistance = (metres: number, units: Units) =>
+  `${(metres / UNITS[units].metres).toFixed(2)} ${UNITS[units].long}s`;
+
+export const formatHeight = (metres: number, units: Units) =>
+  `${Math.round(metres / UNITS[units].small)} ${HEIGHTS[units].short}`;
+
+/** How far off a position may be. */
+export const formatRadius = (metres: number, units: Units) =>
+  metres < unitLength(units) ? formatHeight(metres, units) : formatDistance(metres, units, 1);
+
+export const spokenHeight = (metres: number, units: Units) =>
+  `${Math.round(metres / UNITS[units].small)} ${HEIGHTS[units].long}`;
+
+/** From metres per second. */
+export const formatSpeed = (speed: number, units: Units) =>
+  `${((speed * 3600) / UNITS[units].metres).toFixed(1)} ${UNITS[units].perHour}`;
+
+export const spokenSpeed = (speed: number, units: Units) =>
+  `${((speed * 3600) / UNITS[units].metres).toFixed(1)} ${UNITS[units].long}s per hour`;
+
+/** Whole seconds per kilometre or mile; none at a speed that counts as rest. */
+function paceSeconds(speed: number, units: Units): number | undefined {
+  return speed > REST_SPEED ? Math.round(UNITS[units].metres / speed) : undefined;
+}
+
+export function formatPace(speed: number, units: Units): string | undefined {
+  const seconds = paceSeconds(speed, units);
+  if (seconds === undefined) return undefined;
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} /${UNITS[units].short}`;
+}
+
+export function spokenPace(speed: number, units: Units): string | undefined {
+  const seconds = paceSeconds(speed, units);
+  if (seconds === undefined) return undefined;
+  return `${spokenMinutes(seconds)} per ${UNITS[units].long}`;
+}
+
+/** With seconds, for times in which they matter. */
+export function spokenMinutes(seconds: number): string {
+  const whole = Math.floor(seconds);
+  const minutes = Math.floor(whole / 60);
+  return (
+    [minutes > 0 && count(minutes, 'minute'), whole % 60 > 0 && count(whole % 60, 'second')]
+      .filter((part) => part !== false)
+      .join(' ') || '0 seconds'
+  );
+}
 
 /** Without seconds from a minute on: for a screen reader. */
 export function spokenDuration(ms: number): string {

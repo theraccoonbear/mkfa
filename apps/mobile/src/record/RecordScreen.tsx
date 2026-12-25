@@ -4,9 +4,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { recorder, type Access } from '../../modules/recorder';
 import { Attribution } from '../Attribution';
 import { Button } from '../Button';
+import { formatRadius } from '../format';
 import { summarize } from '../history/summary';
 import { Numbers } from '../Numbers';
 import { TrackMap } from '../RouteMap';
+import { useUnits } from '../units';
 import { blockerOf, type Blocker } from './access';
 import { elapsedMs } from './elapsed';
 import { RecordingUnavailable } from './RecordingUnavailable';
@@ -29,6 +31,7 @@ export function RecordScreen({ openRecordings, openMap }: Ways) {
 
 function Recorder({ openRecordings, openMap }: Ways) {
   const insets = useSafeAreaInsets();
+  const units = useUnits();
   const { state, shown, now, failed, act, show } = useRecording();
   const [blocked, setBlocked] = useState<{ by: Blocker; canAskAgain: boolean }>();
   const [notice, setNotice] = useState<string>();
@@ -95,7 +98,7 @@ function Recorder({ openRecordings, openMap }: Ways) {
     running && state.screenMayTurnOff && 'Keep the screen on: this browser does not do it for you.',
     running &&
       accuracy > ROUGH_M &&
-      `The position is only accurate to about ${roughly(accuracy)}, so the route and its distance ` +
+      `The position is only accurate to about ${formatRadius(accuracy, units)}, so the route and its distance ` +
         'are not reliable. A phone outdoors does better than a computer.',
     running &&
       !problem &&
@@ -166,9 +169,6 @@ function Recorder({ openRecordings, openMap }: Ways) {
 
 /** Metres from which on an accuracy is worth a warning. */
 const ROUGH_M = 100;
-
-const roughly = (metres: number) =>
-  metres < 1000 ? `${Math.round(metres)} m` : `${(metres / 1000).toFixed(1)} km`;
 
 function interruption(lastFix: number | undefined): string {
   const until = lastFix === undefined ? '' : ` at ${new Date(lastFix).toLocaleTimeString()}`;

@@ -47,7 +47,7 @@ async function createDatabase(file: string) {
   const recording = database.prepare('INSERT INTO recording VALUES (?, ?, ?)');
   const segment = database.prepare("INSERT INTO segment VALUES (?, ?, 'START', ?, ?)");
   const fix = database.prepare(
-    'INSERT INTO fix (segment_id, time, lat, lon, accuracy) VALUES (?, ?, ?, ?, 4)',
+    'INSERT INTO fix (segment_id, time, lat, lon, accuracy, altitude) VALUES (?, ?, ?, ?, 4, ?)',
   );
   database.exec('BEGIN');
   for (let id = 1; id <= LONG + 1; id++) {
@@ -58,7 +58,8 @@ async function createDatabase(file: string) {
     for (let i = 0; i <= secondsOf(id); i++) {
       const [lat, lon] = walk[i] ?? [];
       assert(lat !== undefined && lon !== undefined);
-      fix.run(id, start + i * 1000, lat, lon);
+      // The long one climbs 1 cm a second, 144 m in all; the others have no altitude.
+      fix.run(id, start + i * 1000, lat, lon, id === LONG ? 300 + i / 100 : null);
     }
   }
   database.exec('COMMIT');
@@ -132,6 +133,12 @@ test('a recording opens on the map, and the back button leads to the list and th
   await see('Delete recording');
   // Without the tile server, but some of its tiles are in the cache.
   await drawn('recording', 'any');
+  await see('Moving time 4 hours');
+  await see('Average 5\\.4 kilometres per hour, 11 minutes 7 seconds per kilometre');
+  // Sea level itself changes a little along the way.
+  await see('Climb 14\\d metres');
+  await see('Elevation profile over 21\\.60 kilometres.*');
+  await see('Kilometre 21, moving time 11 minutes 7 seconds, .*');
   await back();
   await see('.*, 21\\.60 kilometres, 4 hours');
   await back();
@@ -143,6 +150,23 @@ test('a recording opens on the map, and the back button leads to the list and th
       !(await shell('dumpsys activity activities | grep topResumedActivity')).includes(APP),
   );
   await open();
+});
+
+test('miles are chosen for every screen, and kept when the app ends', async () => {
+  await tap('Recordings');
+  await tap('Miles');
+  await see('.*, 13\\.42 miles, 4 hours');
+  await kill();
+  await open();
+  await tap('Recordings');
+  await tap('.*, 13\\.42 miles, 4 hours');
+  await see('Splits per mile');
+  await tap('Kilometres');
+  await see('Splits per kilometre');
+  await back();
+  await see('.*, 21\\.60 kilometres, 4 hours');
+  await back();
+  await see('Resume');
 });
 
 test('deleting asks first and takes the fixes of that recording only', async () => {

@@ -20,10 +20,20 @@ export function elevationChange(
   points: Iterable<Point>,
   threshold = ELEVATION_THRESHOLD,
 ): ElevationChange | undefined {
-  const altitudes = orderedPoints(points)
-    .map((p) => p.altitude)
-    .filter((a): a is number => Number.isFinite(a));
-  const [start] = altitudes;
+  return heightChange(
+    orderedPoints(points)
+      .map((p) => p.altitude)
+      .filter((a): a is number => Number.isFinite(a)),
+    threshold,
+  );
+}
+
+/** The same for heights in the order they were passed. */
+export function heightChange(
+  heights: readonly number[],
+  threshold = ELEVATION_THRESHOLD,
+): ElevationChange | undefined {
+  const [start] = heights;
   if (start === undefined) return undefined;
 
   let gain = 0;
@@ -31,7 +41,7 @@ export function elevationChange(
   let low = start;
   let high = start;
   let direction: 'up' | 'down' | undefined;
-  for (const altitude of altitudes) {
+  for (const altitude of heights) {
     if (direction !== 'up' && altitude - low > threshold) {
       if (direction === 'down') loss += high - low;
       direction = 'up';

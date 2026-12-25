@@ -78,6 +78,10 @@ export async function checkRecorder({
       expected += WGS84.Inverse(a.latitude, a.longitude, b.latitude, b.longitude).s12 ?? NaN;
     }
   };
+  const choose = (units: 'Kilometres' | 'Miles') =>
+    page.evaluate(`[...document.querySelectorAll('[role=radio]')].findLast((radio) =>
+      radio.textContent === '${units}').click()`);
+  const profile = `!!document.querySelector('[role=img][aria-label^="Elevation profile over"]')`;
   let recorded = 0;
   let since = 0;
   const running = () => (since = Date.now());
@@ -101,6 +105,10 @@ export async function checkRecorder({
   await press('Show made-up examples');
   await becomes(`${labels}.length`, 4, 'the examples');
   assert.equal(await page.evaluate(says('Examples: these recordings are made up')), true);
+  await press('1 hour 24 minutes');
+  await becomes(profile, true, 'an example has its statistics and profile');
+  await press('Back');
+  await becomes(`${labels}.length`, 4, 'the examples again');
   await press('Back');
   await press('Back');
   await press('Record');
@@ -201,6 +209,11 @@ export async function checkRecorder({
   );
   await press('kilometres');
   await becomes(labels, ['Back', 'Download as GPX', 'Delete recording'], 'the recording');
+  await becomes(says('This recording has no elevation data.'), true, 'its statistics');
+  await choose('Miles');
+  await becomes(says(`${(expected / 1609.344).toFixed(2)} mi`), true, 'its distance in miles');
+  await choose('Kilometres');
+  await becomes(says(distance), true, 'and in kilometres again');
   await size(1280, 800);
   await new Promise((resolve) => setTimeout(resolve, 2000));
   await look('web-test-recorder-recording');
@@ -250,11 +263,23 @@ export async function checkRecorder({
   await press('Start');
   await arrives(0);
   await page.evaluate('new Promise((resolve) => setTimeout(resolve, 1000))');
-  await place(100, { altitude: 300, altitudeAccuracy: 4 });
-  await arrives(100);
+  for (const metres of [100, 200]) {
+    await place(metres, { altitude: 300, altitudeAccuracy: 4 });
+    await arrives(metres);
+  }
   const altitude = Number(await page.evaluate(`${fixes}.then((all) => all.at(-1).altitude)`));
   // The grid that ships with the app is off by up to a metre nearly everywhere (ADR-1036).
   assert.ok(Math.abs(altitude - (300 + GEOID_HEIGHT)) < 1, `above the ellipsoid: ${altitude}`);
   await press('Stop');
   await becomes(labels, ['Start', 'Recordings', 'Map'], 'stopped');
+
+  // The statistics give back the height above sea level that the browser gave.
+  await press('Recordings');
+  await becomes(`${labels}.length`, 3, 'the recording is in the list');
+  await press('kilometres');
+  await becomes(profile, true, 'a recording made here has a profile');
+  for (const label of ['Lowest', 'Highest']) {
+    await becomes(says(`${label}\n300 m`), true, `${label} is the height of the browser`);
+  }
+  await look('web-test-recorder-statistics');
 }

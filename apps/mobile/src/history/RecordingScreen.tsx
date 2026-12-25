@@ -12,9 +12,12 @@ import { read, type Shown } from '../record/read';
 import { SHARE_LABEL } from '../gpx/files';
 import { SharePanel } from '../gpx/SharePanel';
 import { TrackMap } from '../RouteMap';
+import { UnitsSwitch } from '../UnitsSwitch';
 import { ExamplesNotice } from './ExamplesNotice';
+import { StatisticsPanel } from './StatisticsPanel';
+import { useStatistics } from './useStatistics';
 
-/** One finished recording on the map. */
+/** One finished recording on the map, with its statistics. */
 export function RecordingScreen({
   source,
   id,
@@ -32,6 +35,8 @@ export function RecordingScreen({
   const [message, setMessage] = useState<string | undefined>('Reading the recording…');
   const [asking, setAsking] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const statistics = useStatistics(shown);
+  const duration = shown ? elapsedMs(shown.recording, shown.recording.endedAt ?? 0) : 0;
 
   useEffect(() => {
     let left = false;
@@ -77,7 +82,14 @@ export function RecordingScreen({
                 stretches={shown.track.stretches}
                 live={false}
                 id={id}
-                padding={{ top: 24, right: 24, bottom: 24 + 24 * fontScale, left: 24 }}
+                // Room for the notice above the route and for the credit below it.
+                padding={{
+                  top: 24 + 24 * fontScale,
+                  right: 24,
+                  bottom: 24 + 24 * fontScale,
+                  left: 24,
+                }}
+                noticeTop={8}
               />
               <View style={[styles.attribution, { bottom: beside ? insets.bottom : 0 }]}>
                 <Attribution />
@@ -98,10 +110,13 @@ export function RecordingScreen({
         >
           {/* They make room for the question, so that its buttons are seen with large text too. */}
           {shown && !((asking || sharing) && beside) && (
-            <Numbers
-              distance={shown.track.distance}
-              duration={elapsedMs(shown.recording, shown.recording.endedAt ?? 0)}
-            />
+            <Numbers distance={shown.track.distance} duration={duration} />
+          )}
+          {shown && statistics && !asking && !sharing && (
+            <>
+              <StatisticsPanel track={shown.track} duration={duration} statistics={statistics} />
+              <UnitsSwitch />
+            </>
           )}
           {message !== undefined && <Text style={styles.message}>{message}</Text>}
           {asking && (
@@ -144,7 +159,8 @@ const styles = StyleSheet.create({
   map: { flex: 1 },
   attribution: { position: 'absolute', right: 0 },
   side: { flexGrow: 0, width: '42%', maxWidth: 400 },
-  below: { flexGrow: 0, maxHeight: '60%' },
+  // A fixed share: the route is fitted into the map once, before the statistics are there.
+  below: { flexGrow: 0, height: '58%' },
   panel: { gap: 12, paddingTop: 12 },
   message: { color: 'black', fontSize: 15 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },

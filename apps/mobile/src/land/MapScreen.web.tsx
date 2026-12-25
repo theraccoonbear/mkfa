@@ -4,6 +4,8 @@ import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Attribution } from '../Attribution';
 import { Button } from '../Button';
+import { formatRadius } from '../format';
+import { useUnits, type Units } from '../units';
 import { askPosition, type Position } from './browserPosition';
 import { LandPanel } from './LandPanel';
 import { PlaceMap } from './PlaceMap.web';
@@ -12,9 +14,8 @@ import { useLandLookup } from './useLandLookup';
 /** Above this the middle of the circle says little about where one is. */
 const ROUGH_METRES = 100;
 
-const found = ({ accuracy }: Position) => {
-  const radius =
-    accuracy < 1000 ? `${Math.ceil(accuracy)} m` : `${(accuracy / 1000).toFixed(1)} km`;
+const found = ({ accuracy }: Position, units: Units) => {
+  const radius = formatRadius(accuracy, units);
   return accuracy > ROUGH_METRES
     ? `Position known only to about ${radius}: the answer is for the middle of the circle, which may not be where you are.`
     : `Position found, accurate to about ${radius}.`;
@@ -32,6 +33,7 @@ export function MapScreen({
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const beside = width > height;
+  const units = useUnits();
   const { land, ask } = useLandLookup();
   const [place, setPlace] = useState<LatLon>();
   const [position, setPosition] = useState<Position>();
@@ -56,7 +58,7 @@ export function MapScreen({
     const answer = await askPosition();
     if (left.current) return;
     if (typeof answer === 'string') return setMessage(answer);
-    setMessage(found(answer));
+    setMessage(found(answer, units));
     setPosition(answer);
     choose(answer);
   };

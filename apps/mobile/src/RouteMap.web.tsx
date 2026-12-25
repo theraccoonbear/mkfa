@@ -29,11 +29,13 @@ export function TrackMap({
   live,
   id,
   padding = routePadding,
+  noticeTop,
 }: {
   stretches: readonly (readonly LatLon[])[];
   live: boolean;
   id: number | undefined;
   padding?: Padding;
+  noticeTop?: number;
 }) {
   // A new map also has to ask for its style anew.
   return (
@@ -41,6 +43,7 @@ export function TrackMap({
       key={Object.values(padding).join()}
       lines={stretches}
       padding={padding}
+      noticeTop={noticeTop}
       live={live}
       id={id}
       markLast
@@ -74,6 +77,7 @@ function LineMap({
   lines,
   padding: { top, right, bottom, left },
   noticeBottom,
+  noticeTop,
   live = false,
   id,
   markLast = false,
@@ -81,6 +85,7 @@ function LineMap({
   lines: readonly (readonly LatLon[])[];
   padding: Padding;
   noticeBottom?: number;
+  noticeTop?: number | undefined;
   live?: boolean;
   id?: number | undefined;
   markLast?: boolean;
@@ -140,7 +145,7 @@ function LineMap({
   return (
     <>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
-      <MapNotice state={state} bottom={noticeBottom} />
+      <MapNotice state={state} bottom={noticeBottom} top={noticeTop} />
       {live && moved && (
         <Pressable accessibilityRole="button" style={styles.follow} onPress={() => setMoved(false)}>
           <Text style={styles.followText}>Follow</Text>
