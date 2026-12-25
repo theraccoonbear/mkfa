@@ -54,24 +54,27 @@ export function RouteMap({ route }: { route: readonly LatLon[] }) {
  * A recording, with nothing drawn between its stretches. While `live` the map
  * follows the last point until it is moved by hand; otherwise it shows the
  * whole recording, with `padding` around it. `id` tells recordings apart.
+ * With `noticeTop` the notice about the map is that far below its upper edge.
  */
 export function TrackMap({
   stretches,
   live,
   id,
   padding = routePadding,
+  noticeTop,
 }: {
   stretches: readonly (readonly LatLon[])[];
   live: boolean;
   id: number | undefined;
   padding?: Padding;
+  noticeTop?: number;
 }) {
   const [moved, setMoved] = useState(false);
   const last = stretches.at(-1)?.at(-1);
   const center: [number, number] | undefined = last && [last.lon, last.lat];
   return (
     <>
-      <BaseMap onMove={() => setMoved(true)}>
+      <BaseMap onMove={() => setMoved(true)} noticeTop={noticeTop}>
         {center &&
           (live ? (
             <Camera
@@ -129,10 +132,12 @@ function BaseMap({
   children,
   onMove,
   noticeBottom,
+  noticeTop,
 }: {
   children: ReactNode;
   onMove?: () => void;
   noticeBottom?: number;
+  noticeTop?: number | undefined;
 }) {
   const { style, state, givenUp, reports } = useMapStyle(uncached);
   useConnection();
@@ -162,7 +167,7 @@ function BaseMap({
       >
         {children}
       </Map>
-      <MapNotice state={state} bottom={noticeBottom} />
+      <MapNotice state={state} bottom={noticeBottom} top={noticeTop} />
     </>
   );
 }

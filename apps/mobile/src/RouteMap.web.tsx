@@ -29,24 +29,35 @@ export function RouteMap({ route }: { route: readonly LatLon[] }) {
 export function TrackMap({
   stretches,
   padding = routePadding,
+  noticeTop,
 }: {
   stretches: readonly (readonly LatLon[])[];
   live: boolean;
   id: number | undefined;
   padding?: Padding;
+  noticeTop?: number;
 }) {
   // A new map also has to ask for its style anew.
-  return <LineMap key={Object.values(padding).join()} lines={stretches} padding={padding} />;
+  return (
+    <LineMap
+      key={Object.values(padding).join()}
+      lines={stretches}
+      padding={padding}
+      noticeTop={noticeTop}
+    />
+  );
 }
 
 function LineMap({
   lines,
   padding: { top, right, bottom, left },
   noticeBottom,
+  noticeTop,
 }: {
   lines: readonly (readonly LatLon[])[];
   padding: Padding;
   noticeBottom?: number;
+  noticeTop?: number | undefined;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<Map>(null);
@@ -84,7 +95,7 @@ function LineMap({
   return (
     <>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
-      <MapNotice state={state} bottom={noticeBottom} />
+      <MapNotice state={state} bottom={noticeBottom} top={noticeTop} />
     </>
   );
 }

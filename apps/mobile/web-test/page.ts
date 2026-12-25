@@ -168,6 +168,8 @@ const notice = () =>
     const a = line.getBoundingClientRect();
     const covered = [...document.querySelectorAll('#root *')].filter((element) => {
       if (element === line || element.childElementCount || !element.textContent.trim()) return false;
+      // A covered screen.
+      if (getComputedStyle(element).visibility !== 'visible') return false;
       const b = element.getBoundingClientRect();
       return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     });
@@ -307,12 +309,14 @@ try {
   await press('Recordings');
   await becomes(rows, 3, 'the list needs no network');
   await press('1 hour 24 minutes');
-  // On this small map the notice may lie on the lower end of the route.
-  assert.deepEqual(
-    { ...where(await wait('plain', small)), bottom: 0 },
-    { ...where(recording), bottom: 0 },
-  );
+  const drawnAlone = await wait('plain', small);
+  assert.deepEqual(where(drawnAlone), where(recording));
   assert.deepEqual(await notice(), missing);
+  const noticeEnd = `document.querySelector('#root [aria-live=polite]').getBoundingClientRect().bottom`;
+  assert.ok(
+    Number(await page.evaluate(noticeEnd)) < drawnAlone.top,
+    'the notice is above the route',
+  );
   assert.deepEqual(await readable(credit), []);
   down = 'nothing';
   const mapped = await wait('land', { ...small, routeStays: true });

@@ -79,7 +79,14 @@ export function RecordingScreen({
                 stretches={shown.track.stretches}
                 live={false}
                 id={id}
-                padding={{ top: 24, right: 24, bottom: 24 + 24 * fontScale, left: 24 }}
+                // Room for the notice above the route and for the credit below it.
+                padding={{
+                  top: 16 + 24 * fontScale,
+                  right: 24,
+                  bottom: 24 + 24 * fontScale,
+                  left: 24,
+                }}
+                noticeTop={8}
               />
               <View style={[styles.attribution, { bottom: beside ? insets.bottom : 0 }]}>
                 <Attribution />

@@ -12,13 +12,15 @@ const notices = {
 /** What the maps say now: several screens can have one, and a loss is announced once. */
 const said = new Map<object, string>();
 
-/** Says that map data is missing, above the credit and away from the numbers. */
+/** Says that map data is missing, above the credit and away from the numbers, or at the `top`. */
 export function MapNotice({
   state,
   bottom = 36,
+  top,
 }: {
   state: MapState;
   bottom?: number | undefined;
+  top?: number | undefined;
 }) {
   const insets = useSafeAreaInsets();
   const notice = notices[state];
@@ -33,7 +35,7 @@ export function MapNotice({
   return (
     <View
       pointerEvents="none"
-      style={[styles.place, { bottom: insets.bottom + bottom }]}
+      style={[styles.place, top === undefined ? { bottom: insets.bottom + bottom } : { top }]}
       {...(Platform.OS === 'web' && { 'aria-live': 'polite' })}
     >
       {notice && <Text style={styles.notice}>{notice}</Text>}
