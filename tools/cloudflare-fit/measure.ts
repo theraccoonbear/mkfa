@@ -179,16 +179,17 @@ const SENT: Record<string, (piece: FixPiece) => Uint8Array> = {
 const text = JSON.stringify(typical);
 const longText = JSON.stringify(longest);
 const latest = Date.UTC(10_000, 0) - 1;
-const segments = JSON.stringify({
+const recording = (length: number) => ({
   startedAt: latest,
   endedAt: latest,
-  segments: Array.from({ length: 5000 }, (_, i) => ({
+  segments: Array.from({ length }, (_, i) => ({
     cause: i === 0 ? 'START' : 'RESTART',
     startedAt: latest - i,
     endedAt: latest - i,
     fixes: 200,
   })),
 });
+const segments = JSON.stringify(recording(5000));
 const kb = (body: string) => `${Math.round(body.length / 1000)} KB`;
 
 /** A callback that the stand-in accepts once. */
@@ -238,7 +239,12 @@ const works: Work[] = [
     body: () => segments,
   },
   {
-    name: 'begin again, compared',
+    name: 'begin, 1000 segments',
+    path: () => 'object/begin',
+    body: () => JSON.stringify(recording(1000)),
+  },
+  {
+    name: 'begin again, 5000 segments, compared',
     path: () => 'object/begin-again',
     body: () => segments,
     before: (runtime) => runtime.ask('object/begin', segments),
