@@ -3,7 +3,7 @@ import type { LatLon } from '@mkfa/core';
 import { memo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { bounds, toLineString } from './geo';
-import { MAP_STYLE_URL, routeLine, routePadding } from './mapStyle';
+import { MAP_STYLE_URL, routeLine, routePadding, type Padding } from './mapStyle';
 
 /** Points per source: only the source that grows is sent to the map again. */
 const CHUNK = 500;
@@ -24,16 +24,18 @@ export function RouteMap({ route }: { route: readonly LatLon[] }) {
 /**
  * A recording, with nothing drawn between its stretches. While `live` the map
  * follows the last point until it is moved by hand; otherwise it shows the
- * whole recording. `id` tells recordings apart.
+ * whole recording, with `padding` around it. `id` tells recordings apart.
  */
 export function TrackMap({
   stretches,
   live,
   id,
+  padding = routePadding,
 }: {
   stretches: readonly (readonly LatLon[])[];
   live: boolean;
   id: number | undefined;
+  padding?: Padding;
 }) {
   const [moved, setMoved] = useState(false);
   const last = stretches.at(-1)?.at(-1);
@@ -51,7 +53,7 @@ export function TrackMap({
           ) : (
             <Camera
               key={`whole-${id}`}
-              initialViewState={{ bounds: bounds(stretches.flat()), padding: routePadding }}
+              initialViewState={{ bounds: bounds(stretches.flat()), padding }}
             />
           ))}
         {chunks(stretches).map(({ key, points }) => (

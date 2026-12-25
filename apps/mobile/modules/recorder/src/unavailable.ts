@@ -13,6 +13,9 @@ export const unavailable: Recorder = {
   pause: fail,
   resume: fail,
   stop: fail,
-  lastFinished: fail,
+  finished: fail,
+  find: fail,
   fixes: fail,
+  saveSummary: fail,
+  remove: fail,
 };

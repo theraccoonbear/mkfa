@@ -39,11 +39,11 @@ scripts/ios.sh scripts/ios-smoke.sh build/ios/mkfa-simulator.zip
 
 ## Browser build
 
-The app without recording, showing a made-up route. `main` is live at <https://theraccoonbear.github.io/mkfa/>; each pull request from a branch of this repository gets a preview, linked in a comment ([ADR-1010](docs/adr/1010-web-previews-on-github-pages.md)).
+The app without recording, showing a made-up route and a history of made-up recordings. `main` is live at <https://theraccoonbear.github.io/mkfa/>; each pull request from a branch of this repository gets a preview, linked in a comment ([ADR-1010](docs/adr/1010-web-previews-on-github-pages.md)).
 
 ```sh
 make web        # build/web, to be served under /mkfa/; MKFA_WEB_BASE=/other changes the path
-make web-test   # builds it and checks it in a headless browser; screenshot in build/web-test.png
+make web-test   # builds it and checks it in a headless browser; screenshots in build/web-test*.png
 ```
 
 To run it locally with live reload, on <http://localhost:8081>:

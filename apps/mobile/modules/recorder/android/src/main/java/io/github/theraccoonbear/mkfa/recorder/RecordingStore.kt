@@ -40,6 +40,12 @@ val MIGRATIONS: List<List<String>> = listOf(
     )""",
     "CREATE INDEX fix_by_segment ON fix (segment_id)",
   ),
+  // What TypeScript has calculated from the fixes, and the version of that calculation.
+  listOf(
+    "ALTER TABLE recording ADD COLUMN summary_version TEXT",
+    "ALTER TABLE recording ADD COLUMN distance REAL",
+    "ALTER TABLE recording ADD COLUMN duration INTEGER",
+  ),
 )
 
 /**
@@ -118,7 +124,34 @@ class RecordingStore(
 
   fun unfinished(): Recording? = recording("ended_at IS NULL")
 
-  fun lastFinished(): Recording? = recording("ended_at IS NOT NULL")
+  fun find(id: Long): Recording? = recording("id = ?", id)
+
+  /** The finished recordings, newest first. Reads no fixes. */
+  fun finished(): List<FinishedRecording> = writableDatabase.rawQuery(
+    """SELECT id, started_at, ended_at, summary_version, distance, duration FROM recording
+      WHERE ended_at IS NOT NULL ORDER BY started_at DESC, id DESC""",
+    null,
+  ).map {
+    FinishedRecording(
+      it.getLong(0),
+      it.getLong(1),
+      it.getLong(2),
+      if (it.isNull(3)) null else Summary(it.getString(3), it.getDouble(4), it.getLong(5)),
+    )
+  }
+
+  /** Does nothing for a recording that has been removed in the meantime or is unfinished. */
+  fun saveSummary(recording: Long, summary: Summary) = writableDatabase.execSQL(
+    """UPDATE recording SET summary_version = ?, distance = ?, duration = ?
+      WHERE id = ? AND ended_at IS NOT NULL""",
+    arrayOf<Any>(summary.version, summary.distance, summary.duration, recording),
+  )
+
+  /** Removes a recording with its segments and fixes. Fails when it is unfinished. */
+  fun remove(recording: Long) = write { db ->
+    check(unfinished()?.id != recording) { "the recording is unfinished" }
+    db.execSQL("DELETE FROM recording WHERE id = ?", arrayOf(recording))
+  }
 
   /** The fixes of a recording in the order they came, after the fix with id [after]. */
   fun fixes(recording: Long, after: Long, limit: Int): List<StoredFix> = writableDatabase.rawQuery(
@@ -137,9 +170,9 @@ class RecordingStore(
     )
   }
 
-  private fun recording(condition: String): Recording? = writableDatabase.rawQuery(
-    "SELECT id, started_at, ended_at FROM recording WHERE $condition ORDER BY id DESC LIMIT 1",
-    null,
+  private fun recording(condition: String, vararg args: Long): Recording? = writableDatabase.rawQuery(
+    "SELECT id, started_at, ended_at FROM recording WHERE $condition",
+    args.map { "$it" }.toTypedArray(),
   ).map { Recording(it.getLong(0), it.getLong(1), it.longOrNull(2), segments(it.getLong(0))) }
     .firstOrNull()
 
