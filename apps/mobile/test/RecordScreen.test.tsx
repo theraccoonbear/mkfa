@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { Access, Fix, Recorder, Recording, RecorderState, Summary } from '../modules/recorder';
 import { RecordScreen } from '../src/record/RecordScreen';
+import parcelsAt from '../../../server/test/land/recordings/wi-parcels.json';
 import { T0, walk } from './walk';
 
 const mockLines = new Map<string, unknown[]>();
@@ -12,8 +13,8 @@ jest.mock('@maplibre/maplibre-react-native', () => {
     LogManager: { onLog: () => undefined },
     Map: Stub,
     NetworkManager: { setConnected: () => undefined },
-    GeoJSONSource: ({ id, data }: { id: string; data: { coordinates: unknown[] } }) => {
-      mockLines.set(id, data.coordinates);
+    GeoJSONSource: ({ id, data }: { id: string; data: { [key: string]: unknown[] } }) => {
+      mockLines.set(id, data['coordinates'] ?? data['features'] ?? []);
       return null;
     },
   };
@@ -261,6 +262,38 @@ test('says so where nothing can be recorded', async () => {
   await render(<RecordScreen openRecordings={openRecordings} />);
   expect(screen.getByText(/^Recording is not available here/)).toBeTruthy();
   jest.restoreAllMocks();
+});
+
+test('the parcel is drawn under the route and named, once that is switched on', async () => {
+  const fetcher = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const form = String(init?.body);
+    const found = parcelsAt.find(
+      ({ url, form: asked }) =>
+        url === String(input) &&
+        (!url.endsWith('/query') ||
+          (asked.includes(encodeURIComponent('-89.72,')) && asked.includes('returnGeometry=true'))),
+    );
+    if (!found) throw new TypeError(`Network request failed: ${form}`);
+    return new Response(JSON.stringify(found.response));
+  });
+  const asked = () => fetcher.mock.calls.filter(([url]) => String(url).includes('arcgis')).length;
+  await show();
+  await press('Start');
+  stored = walk(0, 3).map((fix) => ({ ...fix, lat: 43.413, lon: -89.72, accuracy: 5 }));
+  await tick();
+  expect(mockLines.get('parcels')).toEqual([]);
+  await press('Show whose land I am on');
+  expect(asked()).toBe(0);
+  await press('Show owners');
+  await tick();
+  // By GeographicLib 26.5 m from the southern boundary, as in web-test/record.ts.
+  expect(screen.getByText('WIS DEPT NATL RESOURCES, boundary in 20 m')).toBeTruthy();
+  expect(mockLines.get('parcels')).toHaveLength(1);
+  // Layers lie on top of those that were there before.
+  expect([...mockLines.keys()][0]).toBe('parcels');
+  const once = asked();
+  await tick(60_000);
+  expect(asked()).toBe(once);
 });
 
 test('leads to the map where there is one', async () => {

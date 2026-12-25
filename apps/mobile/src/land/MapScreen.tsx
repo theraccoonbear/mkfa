@@ -106,9 +106,9 @@ export function MapScreen({
         )}
         <LandPanel land={land} retry={() => place && choose(place)} />
         <Text style={styles.small}>
-          Privacy: when you tap the map or press “Where am I”, that place is sent from {sentFrom}
-          to the map service of PAD-US and, in Wisconsin and around Minneapolis and Saint Paul, to
-          the service with the county parcels: that of the State of Wisconsin or of the Metropolitan
+          Privacy: when you tap the map or press “Where am I”, that place is sent from {sentFrom} to
+          the map service of PAD-US and, in Wisconsin and around Minneapolis and Saint Paul, to the
+          service with the county parcels: that of the State of Wisconsin or of the Metropolitan
           Council in Minnesota. Esri hosts the first two. The map itself comes from OpenFreeMap,
           which can see the area shown. {kept} only the area last looked at, to about a kilometre.
         </Text>

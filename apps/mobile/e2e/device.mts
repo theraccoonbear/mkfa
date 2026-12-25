@@ -114,6 +114,21 @@ export async function whiteness(left: number, top: number, right: number, bottom
   return white / ((right - left) * (bottom - top));
 }
 
+/** Waits until the outline of a parcel is on the map, above the row `bottom` of the screen. */
+export async function outlined(what: string, bottom: number): Promise<void> {
+  try {
+    await until(what, async () => {
+      let dark = 0;
+      await pixels([0, 180, 720, bottom], (_x, _y, colour) => {
+        if (near(colour, [0x21, 0x25, 0x29])) dark++;
+      });
+      return dark > 1000;
+    });
+  } finally {
+    await screenshot(what.replaceAll(' ', '-'));
+  }
+}
+
 /** The part of the map that neither the numbers nor the buttons cover. */
 const MAP = [0, 180, 720, 800] as const;
 
@@ -171,7 +186,7 @@ export async function standIn(directory: string): Promise<() => Promise<() => vo
     '-subject_hash_old',
   ]);
   const hosts = join(directory, 'hosts');
-  await writeFile(hosts, `127.0.0.1 localhost ${HOST}\n`);
+  await writeFile(hosts, `127.0.0.1 localhost ${HOST} services.arcgis.com services3.arcgis.com\n`);
   const work = '/data/local/tmp/tiles';
   await shell(`rm -rf ${work}; mkdir -p ${work}`);
   await shell(`cp -r /apex/com.android.conscrypt/cacerts ${work}/cacerts`);

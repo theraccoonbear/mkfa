@@ -4,7 +4,14 @@ import geodesic from 'geographiclib-geodesic';
 import { circle } from '../src/geo';
 import { describeCategory, headline as headlineOf } from '../src/land/describe';
 import { LandPanel } from '../src/land/LandPanel';
-import { changeFor, outlinesOf, type Pixel } from '../src/land/parcelView';
+import {
+  changeFor,
+  outlinesOf,
+  project,
+  viewFor,
+  viewOf,
+  type Pixel,
+} from '../src/land/parcelView';
 import { useLandLookup, type Answer } from '../src/land/useLandLookup';
 import recordings from '../../../server/test/land/recordings/pad-us.json';
 import parcelsAt from '../../../server/test/land/recordings/wi-parcels.json';
@@ -232,6 +239,51 @@ test('the map keeps its view while the parcel can be seen on it', () => {
   expect(changeFor([box(-5000, -5000, 5000, 5000), box(220, 90, 260, 120)], place, size)).toBe(
     'none',
   );
+});
+
+test.each([
+  [-89.745, 43.418, 128.36266666666666, 187.3183914840104],
+  [-93.1022, 44.9551, 123.58798222222222, 184.26949207842125],
+  [-87.7, 42.4, 131.2711111111111, 189.29518434255215],
+])('%d, %d is drawn where MapLibre draws it', (lon, lat, x, y) => {
+  // 512 times MercatorCoordinate.fromLngLat of maplibre-gl 6.23.1.
+  expect(project({ lat, lon }, 0).x).toBeCloseTo(x, 9);
+  expect(project({ lat, lon }, 0).y).toBeCloseTo(y, 9);
+  expect(project({ lat, lon }, 3).x).toBeCloseTo(8 * x, 8);
+});
+
+test('a view holds the box with its margin, and is no closer than allowed', () => {
+  const size = { width: 360, height: 380 };
+  const [west, south, east, north] = [-89.76, 43.41, -89.73, 43.42];
+  const view = viewOf([west, south, east, north], size, 24, 18);
+  const [low, high] = [
+    project({ lat: south, lon: west }, view.zoom),
+    project({ lat: north, lon: east }, view.zoom),
+  ];
+  const middle = project(view, view.zoom);
+  expect(high.x - low.x).toBeCloseTo(360 - 2 * 24, 5);
+  expect(low.y - high.y).toBeLessThan(380 - 2 * 24);
+  expect(middle.x).toBeCloseTo((low.x + high.x) / 2, 5);
+  expect(middle.y).toBeCloseTo((low.y + high.y) / 2, 5);
+  expect(viewOf([west, south, west, south], size, 24, 18).zoom).toBe(18);
+});
+
+test('the map goes out until the nearest boundary is on it', () => {
+  const size = { width: 400, height: 400 };
+  const place = { lat: 43.418, lon: -89.745 };
+  const ring = [
+    [-89.8, 43.3],
+    [-89.8, 43.5],
+    [-89.7, 43.5],
+    [-89.7, 43.3],
+    [-89.8, 43.3],
+  ] as const;
+  const next = viewFor([[[ring]]], place, [], { ...place, zoom: 15 }, size);
+  expect(next).toMatchObject(place);
+  // The eastern side is the nearest one, and comes to 0.8 of the way to the edge.
+  const zoom = next?.zoom ?? NaN;
+  expect(project({ ...place, lon: -89.7 }, zoom).x - project(place, zoom).x).toBeCloseTo(160, 5);
+  expect(viewFor([[[ring]]], place, [], { ...place, zoom }, size)).toBeUndefined();
 });
 
 test('the circle has the radius that GeographicLib measures, within 1 %', () => {

@@ -42,6 +42,7 @@ export function PlaceMap({
   return (
     <View
       style={StyleSheet.absoluteFill}
+      testID="place-map"
       onLayout={({ nativeEvent }) => {
         size.current = nativeEvent.layout;
       }}
