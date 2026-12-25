@@ -143,10 +143,11 @@ export const airplane = (on: boolean) =>
   shell(`cmd connectivity airplane-mode ${on ? 'enable' : 'disable'}`);
 
 /**
- * Starts the stand-in for the tile server, and makes the device take this
- * machine for it, until the next boot. Resolves with a function that stops it.
+ * Makes the device look for the tile server at its own port 443, until the next boot.
+ * Only apps that start afterwards trust it. Resolves with a function that starts
+ * the stand-in and resolves with one that stops it.
  */
-export async function serveTiles(directory: string): Promise<() => void> {
+export async function standIn(directory: string): Promise<() => Promise<() => void>> {
   await run(join(import.meta.dirname, 'tile-certificate.sh'), [directory]);
   const authority = join(directory, 'ca.pem');
   const { stdout } = await run('openssl', [
@@ -157,7 +158,7 @@ export async function serveTiles(directory: string): Promise<() => void> {
     '-subject_hash_old',
   ]);
   const hosts = join(directory, 'hosts');
-  await writeFile(hosts, `127.0.0.1 localhost\n10.0.2.2 ${HOST}\n`);
+  await writeFile(hosts, `127.0.0.1 localhost ${HOST}\n`);
   const work = '/data/local/tmp/tiles';
   await shell(`rm -rf ${work}; mkdir -p ${work}`);
   await shell(`cp -r /apex/com.android.conscrypt/cacerts ${work}/cacerts`);
@@ -168,6 +169,12 @@ export async function serveTiles(directory: string): Promise<() => void> {
   // Apps get the file system that the zygote sees.
   await shell(`for pid in $(pidof zygote64 zygote); do nsenter --mount=/proc/$pid/ns/mnt -- \
     mount --bind ${work}/cacerts /apex/com.android.conscrypt/cacerts; done`);
+  return () => serveTiles(directory);
+}
+
+async function serveTiles(directory: string): Promise<() => void> {
+  // Over adb, because the emulator's Wi-Fi does not come back after airplane mode.
+  await adb('reverse', 'tcp:443', 'tcp:443');
   const server = spawn(
     process.execPath,
     [join(import.meta.dirname, 'tile-server.mts'), directory],
@@ -229,3 +236,11 @@ export const storedFixes = () =>
     time, lat, lon, accuracy, altitude, altitude_accuracy, speed, speed_accuracy
     FROM fix JOIN segment ON segment.id = segment_id
     WHERE recording_id = (SELECT max(id) FROM recording) ORDER BY fix.id`);
+
+/** Waits until the device finds the stand-in, by name. */
+export const reachTiles = () =>
+  until(
+    'a connection to the tile server',
+    async () => (await shell(`echo | nc -w 2 ${HOST} 443 >/dev/null && echo open`)) === 'open',
+    120,
+  );

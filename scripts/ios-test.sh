@@ -110,7 +110,7 @@ smoke() { # NAME LIVES SCREEN WANT TEXT [LATER]
         grep -qx "xcrun simctl delete UDID" "$STUB_LOG" && ok=1 || ok=0
     result "$1" "$ok"
 }
-route=$'12.34 km\nroute 9000 100 300 900 1500'
+route=$'12.34 km\nRecording is not available here.\nroute 9000 100 300 900 1500'
 offline=$route$'\nThe map is not available.\nland 0'
 online=$route$'\nData from OpenStreetMap\nland 80'
 smoke "an app that shows the route, and later the map, passes" 20 "$offline" 0 "ok: the map appeared" "$online"

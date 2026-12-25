@@ -90,7 +90,7 @@ say "the route shows without the tile server, at $alone"
 node "$ROOT/apps/mobile/e2e/tile-server.mts" "$T/tiles" >"$logs/tile-server.log" 2>&1 &
 server=$!
 start=$SECONDS
-until shoot && label && mapped && says OpenStreetMap && ! says 'not available'; do
+until shoot && label && mapped && says OpenStreetMap && ! says 'map .* not available'; do
     running || die "the app stopped before it showed the map"
     [ $((SECONDS - start)) -lt "$LIMIT" ] || die "no map after $LIMIT s; on screen: $(cat "$T/text"); the server: $(cat "$logs/tile-server.log")"
     sleep 2

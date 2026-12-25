@@ -16,4 +16,6 @@ createServer({ key: read('server.key'), cert: read('server.pem') }, (request, re
   console.log(new Date().toISOString(), answered ? 200 : 404, request.url);
   if (answered) response.writeHead(200, { 'content-type': answered.type }).end(answered.body);
   else response.writeHead(404).end();
-}).listen(443, () => console.log('ready'));
+})
+  .on('tlsClientError', (error) => console.log(new Date().toISOString(), error.message))
+  .listen(443, () => console.log('ready'));

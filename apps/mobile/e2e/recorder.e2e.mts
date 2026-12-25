@@ -19,8 +19,9 @@ import {
   notifications,
   open,
   query,
+  reachTiles,
   see,
-  serveTiles,
+  standIn,
   shell,
   storedFixes,
   tap,
@@ -237,6 +238,7 @@ test('after a stop by the user or a reboot the app says that it was interrupted'
 test('a recording is drawn in airplane mode, and the map appears when there is a network', async () => {
   await airplane(true);
   await shell(`am force-stop ${APP}`);
+  const serveTiles = await standIn(join(root, 'build/emulator/tiles'));
   await open();
   await feed(0, 0);
   await tap('Start');
@@ -246,9 +248,10 @@ test('a recording is drawn in airplane mode, and the map appears when there is a
   const alone = await drawn('the route in airplane mode');
   await see('The map is not available.');
 
-  const stopTiles = await serveTiles(join(root, 'build/emulator/tiles'));
+  const stopTiles = await serveTiles();
   try {
     await airplane(false);
+    await reachTiles();
     const box = await drawn('the route on the map', true, 150);
     for (const side of ['left', 'top', 'right', 'bottom'] as const) {
       assert(Math.abs(box[side] - alone[side]) <= 3, 'the route stays where it was');
