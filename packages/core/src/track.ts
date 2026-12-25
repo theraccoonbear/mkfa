@@ -23,13 +23,16 @@ export interface Track<P extends SegmentedPoint = SegmentedPoint> {
 export const EMPTY_TRACK: Track<never> = { stretches: [], distance: 0 };
 
 /**
- * The track with more points, given in the order they were recorded. A point
+ * The track with more points, given in the order they were recorded. Points more
+ * than `maxGap` milliseconds apart are not connected; for a recording from a
+ * file, whose sampling is unknown, it is Infinity (ADR-1042). A point
  * without a valid position, or with the time of the one before it, is skipped.
  * When the clock goes back a new stretch begins.
  */
 export function extendTrack<P extends SegmentedPoint>(
   track: Track<P>,
   points: Iterable<P>,
+  maxGap = MAX_GAP_MS,
 ): Track<P> {
   const stretches = track.stretches.slice(0, -1);
   let stretch = [...(track.stretches.at(-1) ?? [])];
@@ -40,7 +43,7 @@ export function extendTrack<P extends SegmentedPoint>(
     if (last) {
       const elapsed = point.time - last.time;
       if (point.segment === last.segment && elapsed === 0) continue;
-      if (point.segment === last.segment && elapsed > 0 && elapsed <= MAX_GAP_MS) {
+      if (point.segment === last.segment && elapsed > 0 && elapsed <= maxGap) {
         metres += distance(last, point);
       } else {
         stretches.push(stretch);

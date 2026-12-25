@@ -73,6 +73,7 @@ const mockRecorder: jest.Mocked<Recorder> = {
   })),
   fixes: jest.fn(async (_, after) => stored.filter(({ id }) => id > after).slice(0, 10)),
   saveSummary: jest.fn<Promise<void>, [number, Summary]>(async () => undefined),
+  add: jest.fn(),
   remove: jest.fn<Promise<void>, [number]>(async () => undefined),
 };
 const openRecordings = jest.fn();

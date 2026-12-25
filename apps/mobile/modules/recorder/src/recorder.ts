@@ -1,8 +1,18 @@
 import { requireOptionalNativeModule } from 'expo';
+import type { SyncedRecording } from '@mkfa/core';
 import type { Recorder } from './types';
 import { unavailable } from './unavailable';
 
-type Native = Omit<Recorder, 'available' | 'saveSummary'> & {
+type Native = Omit<Recorder, 'available' | 'add' | 'saveSummary'> & {
+  /** One list per field, over the fixes of all recordings; a missing altitude is NaN. */
+  add(
+    recordings: readonly SyncedRecording[],
+    time: number[],
+    lat: number[],
+    lon: number[],
+    altitude: number[],
+  ): Promise<number[]>;
+  readForeignText(uri: string, limit: number): Promise<string | null>;
   saveSummary(
     recording: number,
     version: string,
@@ -29,6 +39,24 @@ export const recorder: Recorder = native
       fixes: (recording, after) => native.fixes(recording, after),
       saveSummary: (recording, { version, distance, duration }) =>
         native.saveSummary(recording, version, distance, duration),
+      add: (recordings) => {
+        const fixes = recordings.flatMap((recording) => recording.fixes);
+        return native.add(
+          recordings.map(({ startedAt, endedAt, segments }) => ({ startedAt, endedAt, segments })),
+          fixes.map(({ time }) => time),
+          fixes.map(({ lat }) => lat),
+          fixes.map(({ lon }) => lon),
+          fixes.map(({ altitude = NaN }) => altitude),
+        );
+      },
       remove: (recording) => native.remove(recording),
     }
   : unavailable;
+
+/**
+ * The text of a content URI that another app offers, or null when it has more
+ * than `limit` bytes. Only Android has them.
+ */
+export const readForeignText = native?.readForeignText
+  ? (uri: string, limit: number) => native.readForeignText(uri, limit)
+  : undefined;

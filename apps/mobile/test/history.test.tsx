@@ -69,6 +69,7 @@ const mockRecorder = {
     const found = get(id);
     if (found) found.summary = summary;
   }),
+  add: jest.fn(fail),
   remove: jest.fn(async (id: number) => {
     stored = stored.filter(({ recording }) => recording.id !== id);
   }),

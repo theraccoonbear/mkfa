@@ -43,6 +43,16 @@ test('a finished recording is accepted', () => {
   expect(isSyncedRecording(recording({ segments: [cutOff, later] }))).toBe(true);
 });
 
+test('a recording from a file consists of nothing else', () => {
+  const imported = segment({ cause: 'IMPORT' });
+  expect(isSyncedRecording(recording({ segments: [imported, imported] }))).toBe(true);
+  for (const cause of ['START', 'RESUME']) {
+    const other = segment({ cause });
+    expect(isSyncedRecording(recording({ segments: [imported, other] }))).toBe(false);
+    expect(isSyncedRecording(recording({ segments: [other, imported] }))).toBe(false);
+  }
+});
+
 test('a phone whose clock is ahead of the satellites may end a recording before it starts', () => {
   expect(isSyncedRecording(recording({ endedAt: START_TIME - 60_000 }))).toBe(true);
 });
