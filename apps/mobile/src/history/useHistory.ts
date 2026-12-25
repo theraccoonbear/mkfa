@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { recorder, type FinishedRecording, type Recordings } from '../../modules/recorder';
-import { SUMMARY_VERSION, summarize } from './summary';
+import { currentVersion, summarize } from './summary';
 
 interface History {
   readonly list?: readonly FinishedRecording[];
@@ -47,7 +47,7 @@ export function useHistory(source: Recordings, active: boolean): History {
       for (const { id, summary } of list) {
         if (stopped) return;
         // One that fails is tried again the next time, and does not hold up the others.
-        if (summary?.version !== SUMMARY_VERSION) await update(id).catch(() => undefined);
+        if (summary?.version !== currentVersion()) await update(id).catch(() => undefined);
       }
     };
     void load();

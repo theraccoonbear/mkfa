@@ -11,6 +11,9 @@ const SETTLE_EVERY = 16;
 /** Believed measurements before the last final one that a step may look back on. */
 const HISTORY = 64;
 
+/** The numbers above, for JUDGEMENT_SETTINGS. */
+export const CHAIN_SETTINGS = [JUMP, MAX_PENDING, SETTLE_EVERY, HISTORY];
+
 export interface Link<T> {
   readonly item: T;
   /** The believed measurement before this one, unless a jump lies between. */

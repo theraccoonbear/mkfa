@@ -76,8 +76,7 @@ export function ImportScreen({
         recordings > 1 && `The file has ${recordings} tracks. Each becomes a recording.`,
         found.withoutTime > 0 &&
           `Left out, because the time is missing: ${count(found.withoutTime, 'point')}.`,
-        found.backwards > 0 &&
-          `The time goes back ${count(found.backwards, 'time')} in the file. The route is not connected there.`,
+        found.backwards > 0 && `The time goes back ${count(found.backwards, 'time')} in the file.`,
         found.endedAt > Date.now() &&
           'The file has times in the future. They are kept as they are.',
         'Names, places and planned routes in the file are not kept.',

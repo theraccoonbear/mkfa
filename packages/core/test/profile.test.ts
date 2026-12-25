@@ -116,6 +116,14 @@ describe('the elevation of a recording', () => {
     expect(elevation?.partial).toBe(false);
   });
 
+  test('fixes that were left out for longer do not cut the line', () => {
+    const points = walk(0, 200, (s) => 100 + s * 0.2).filter((_, i) => i < 100 || i >= 130);
+    const track = extendTrack(EMPTY_TRACK, points, Infinity);
+    const elevation = trackElevation(track, flat);
+    expect(elevation?.lines.map((line) => line.length)).toEqual([171]);
+    expect(elevation?.partial).toBe(false);
+  });
+
   test('a single fix has an elevation and no climb', () => {
     const point = { distance: 0, elevation: 45 };
     expect(elevationOf(walk(0, 0, () => 10))).toEqual({

@@ -1,6 +1,6 @@
 # ADR-1074: Fixes are judged by the cheapest explanation at the pace of the moment
 
-- **Status:** Accepted; extended to scattered fixes and the ways to a rest on 2026-12-25 (#84)
+- **Status:** Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25
 - **Date:** 2026-12-25
 
 ## Context
@@ -84,16 +84,17 @@ Synthetic routes from a public landmark, with the errors of #74 from a seeded ge
 - Between two fixes 1 s apart up to 17 mph remained in the recordings looked at, a few metres of error.
 - A ride in a car or on a ferry is cut to pieces. That is the owner's decision.
 
-## Connecting it to the app, in the next change
+## In the app
 
-Nothing in the app uses this yet. The next change does it for the browser build first; Android shares the code, since both recorders implement the same `Recorder` (ADR-1059) and stay as they are.
+Everything that is drawn or calculated uses the judged route: the line, distance, pace, splits, climb and profile, the list, and the preview of a GPX file (#88). `JudgedRoute` in `packages/core` turns fixes into judged points as they come.
 
-- **Gaps.** The 15 s of ADR-1005 are to be measured between received fixes. While fixes are left out the receiver was running, and `extendTrack` would cut the track there. So a new segment is begun where two received fixes are further apart than `maxGapOf(recording)`, before the judged points are numbered, and `extendTrack`, `trackElevation` and `recordingWriter` get `Infinity` for them.
-- **Screens.** `record/read.ts` keeps a `Judge` beside the track in `Shown`. New fixes go to `add`; what is final extends the track once, and the provisional rest is put on top at each poll. The id of the last fix read has to be kept apart, because the last point of the track may be another one. Map, distance and `useStatistics` (pace, splits, climb) take that track without a change of their own.
-- **List.** `summarize` in `history/summary.ts` holds only the last point, so it needs the `Judge` too, page by page. `SUMMARY_VERSION` comes from a probe whose speeds are absurd, so it will change by itself this once. Later changes of a constant may not show in it: the prefix has to be raised for them, or the probe extended.
-- **Import and export.** `summed` in `gpx/convert.ts` judges the preview, and `writeRecording` writes the judged route, as #74 asks.
-- **On the map:** estimated parts are marked, the number of corrected fixes is shown, and a switch shows the raw ones. `applyJudgements` does not say which points are estimated, so it has to be extended for that.
-- **Moving time.** A rest held at one place has no movement at all, which agrees with the rule of ADR-1002.
+- **Gaps.** The 15 s of ADR-1005 are measured between received fixes, also those left out, because the receiver was running then. A fix with a wrong time does not count. `JudgedRoute` begins a new segment at each gap, so `extendTrack` gets `Infinity` for its points. Within a stretch the profile ends only where a point has no altitude, not where fixes were left out.
+- **While recording,** the final part of the route grows, and the provisional rest is put on top at each poll. So the line and the distance can still change at their end.
+- **Turns.** Fixes are judged 50 at a time, and after 40 ms others get their turn, as when a file is read.
+- **The received points** are one switch away on the screen of a recording. The map then has the line as received, with hollow dots for fixes that were left out and full ones for those that were moved, and does not move itself. The numbers stay those of the judged route. The switch, and the line with the number of corrected points, are only there when something was corrected. A fix that was moved by less than 1 cm does not count.
+- **The list.** Summaries are calculated anew when the list is opened, newest first (ADR-1040). Their version now contains every number that the judgement is made with, and the result for a made-up walk with errors of any size. A change of the rules that shows in neither needs the prefix raised.
+
+**Files hold the received points.** #74 names the export among what uses the judged route; this deviates from it. A file is also the copy that stays when a browser deletes its recordings (ADR-1059), and an estimate cannot be turned back into what was received. When the file is opened here again it is judged again, by the method of that day. The other way can still be added as a choice. The price is that another program shows the errors, so the app says before sharing that the points are as received.
 
 ## Consequences
 

@@ -149,6 +149,35 @@ test('a gap is neither drawn nor counted', async () => {
   expect(lines.map(([, coordinates]) => coordinates.length)).toEqual([11, 11, 11]);
 });
 
+test('a jump far away is left out at once, and drawn when it proves to be true', async () => {
+  const away = (fix: Fix) => ({ ...fix, lat: fix.lat + 0.1 });
+  const last = () => (mockLines.get('last') as [number, number] | undefined)?.[1];
+  await show();
+  await press('Start');
+  stored = [...walk(0, 101), ...walk(101, 106).map(away)];
+  await tick();
+  expect(screen.getByText('1.00 km')).toBeTruthy();
+  expect(last()).toBe(stored[100]?.lat);
+  stored = [...stored, ...walk(106, 301).map(away)];
+  await tick();
+  // 199 steps there, and nothing for the way between.
+  expect(screen.getByText('2.99 km')).toBeTruthy();
+  expect(last()).toBe(stored.at(-1)?.lat);
+});
+
+test('a route corrected later is drawn anew with the same number of points', async () => {
+  await show();
+  await press('Start');
+  const fixes = walk(0, 61);
+  const [wrong] = walk(60, 61).map((fix) => ({ ...fix, lat: fix.lat + 0.0002 }));
+  stored = [...fixes.slice(0, 60), wrong as Fix];
+  await tick();
+  const before = mockLines.get('track-1-0-0');
+  stored = walk(0, 121).map((fix, i) => (i === 60 ? (wrong as Fix) : fix));
+  await tick();
+  expect(mockLines.get('track-1-0-0')).not.toEqual(before);
+});
+
 test('says why before the system asks, and what a refusal means', async () => {
   access = { ...granted, location: 'none' };
   await show();
@@ -186,7 +215,7 @@ test('an interrupted recording says so and can be resumed', async () => {
   expect(screen.getByText(/^The recording was interrupted at /)).toBeTruthy();
   // The clock stands at the last fix.
   await tick(30_000);
-  expect(screen.getByText('0:00:10')).toBeTruthy();
+  expect(screen.getByText('0:00:50')).toBeTruthy();
   await press('Resume');
   expect(mockRecorder.resume).toHaveBeenCalledTimes(1);
   expect(mockRecorder.start).not.toHaveBeenCalled();

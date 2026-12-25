@@ -1,3 +1,4 @@
+import type { LatLon } from '@mkfa/core';
 import type { StyleSpecification } from 'maplibre-gl';
 
 /** OpenFreeMap's public instance; its terms are recorded in ADR-1004. */
@@ -16,6 +17,31 @@ export const routeLine = {
   layout: { 'line-cap': 'round', 'line-join': 'round' },
   paint: { 'line-color': '#d6336c', 'line-width': 5 },
 } as const;
+
+/**
+ * Dots for received positions that the judged route does not use, or has
+ * elsewhere: hollow and full, so that they can be told apart without colours.
+ */
+export const correctedDots = {
+  leftOut: {
+    'circle-radius': 4,
+    'circle-color': 'white',
+    'circle-stroke-color': '#212529',
+    'circle-stroke-width': 2,
+  },
+  moved: {
+    'circle-radius': 4,
+    'circle-color': '#212529',
+    'circle-stroke-color': 'white',
+    'circle-stroke-width': 1,
+  },
+} as const;
+
+/** Received positions to be marked on the map. */
+export interface Corrected {
+  readonly leftOut: readonly LatLon[];
+  readonly moved: readonly LatLon[];
+}
 
 export interface Padding {
   readonly top: number;

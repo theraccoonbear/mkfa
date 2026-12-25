@@ -38,9 +38,9 @@ const walk = Array.from({ length: 100_000 }, (_, i) => {
   return { time: START + i * 1000, lat: lat2, lon: lon2, elevation: 290 + (i % 60) / 4 };
 });
 
-/** Leaves a file with so many points on the device. */
-async function offerable(points: number): Promise<string> {
-  const lines = walk
+/** Leaves a file with so many points of a walk on the device. */
+async function offerable(points: number, from = walk): Promise<string> {
+  const lines = from
     .slice(0, points)
     .map(
       ({ time, lat, lon, elevation }) =>
@@ -68,9 +68,9 @@ const counts = async () => {
 };
 
 /** Opens the file with the app, adds it, and prints how long both took. */
-async function add(points: number, args: Record<string, string> = {}) {
+async function add(points: number, args: Record<string, string> = {}, from = walk) {
   const output = await instrument('Offer', {
-    file: await offerable(points),
+    file: await offerable(points, from),
     text: `${points} points, from .*`,
     tap: 'Add to recordings',
     then: 'Delete recording',
@@ -106,7 +106,7 @@ test('a file opened from another app becomes a recording', async () => {
 test('it is shared with other apps as the same file, which is private and goes away', async () => {
   await tap('Share as GPX');
   await see('The file will contain:');
-  await see('.* 14400 points');
+  await see('.* 14400 points as received, not corrected');
   await screenshot('share');
   await tap('Share file');
   try {
@@ -148,6 +148,30 @@ test('it is shared with other apps as the same file, which is private and goes a
   await open();
   await until('the file to be removed', async () =>
     (await shell(`ls ${EXPORTS} 2>&1 || true`)).includes('No such'),
+  );
+});
+
+test('wrong positions are left out, and a switch shows them', async () => {
+  // 12 points 300 m to the side: nobody gets there in a second, and back.
+  const flawed = walk.map((point, i) => {
+    if (i < 300 || i >= 312) return point;
+    const { lat2, lon2 } = geodesic.Geodesic.WGS84.Direct(point.lat, point.lon, 150, 300);
+    assert(lat2 !== undefined && lon2 !== undefined);
+    return { ...point, lat: lat2, lon: lon2 };
+  });
+  await add(900, {}, flawed);
+  await see(`Distance ${kilometres(900)} kilometres|${kilometres(900)} km`);
+  await see('12 of 900 points corrected');
+  await drawn('judged', 'any');
+  await tap('Show the points as received');
+  await see('.* km: ○ 0 left out, ● 12 moved');
+  await see(`Distance ${kilometres(900)} kilometres|${kilometres(900)} km`);
+  await drawn('received', 'any');
+  const rows = await storedFixes();
+  assert.deepEqual(
+    rows.map(({ time, lat, lon }) => [time, lat, lon]),
+    flawed.slice(0, 900).map(({ time, lat, lon }) => [time, lat, lon]),
+    'the stored fixes are those of the file',
   );
 });
 

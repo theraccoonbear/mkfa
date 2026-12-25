@@ -12,14 +12,16 @@ import type { Outline } from '@mkfa/core/land';
 import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState, Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { bounds, toLineString } from './geo';
+import { bounds, toLineString, toMultiPoint } from './geo';
 import { parcelLayers, parcelShapes } from './land/shapes';
 import { MapNotice } from './MapNotice';
 import {
+  correctedDots,
   EXAMPLE_NOTICE_BOTTOM,
   examplePadding,
   routeLine,
   routePadding,
+  type Corrected,
   type Padding,
 } from './mapStyle';
 import { useMapStyle } from './useMapStyle';
@@ -60,6 +62,7 @@ export function RouteMap({ route }: { route: readonly LatLon[] }) {
  * follows the last point until it is moved by hand; otherwise it shows the
  * whole recording, with `padding` around it. `id` tells recordings apart.
  * With `noticeTop` the notice about the map is that far below its upper edge.
+ * Another line for the same recording does not move the map.
  */
 export function TrackMap({
   stretches,
@@ -68,12 +71,14 @@ export function TrackMap({
   padding = routePadding,
   noticeTop,
   parcels,
+  corrected,
 }: {
   stretches: readonly (readonly LatLon[])[];
   live: boolean;
   id: number | undefined;
   padding?: Padding;
   noticeTop?: number;
+  corrected?: Corrected | undefined;
   /** The parcels around the last point. */
   parcels?: readonly Outline[] | undefined;
 }) {
@@ -113,6 +118,12 @@ export function TrackMap({
             <Line key={`${id}-${key}`} id={`track-${id}-${key}`} points={points} />
           ))
         )}
+        {corrected &&
+          (['leftOut', 'moved'] as const).map((kind) => (
+            <GeoJSONSource key={kind} id={kind} data={toMultiPoint(corrected[kind])}>
+              <Layer id={`${kind}-dots`} type="circle" paint={correctedDots[kind]} />
+            </GeoJSONSource>
+          ))}
         {center && (
           <GeoJSONSource id="last" data={{ type: 'Point', coordinates: center }}>
             <Layer
@@ -211,7 +222,7 @@ function Parcels({ parcels = NONE }: { parcels: readonly Outline[] | undefined }
 
 const NONE: readonly Outline[] = [];
 
-/** Points are only ever added, so an equal number of them means no change. */
+/** While recording, the newest part is judged anew each time and mostly comes out the same. */
 const Line = memo(
   function Line({ id, points }: { id: string; points: readonly LatLon[] }) {
     return (
@@ -220,7 +231,13 @@ const Line = memo(
       </GeoJSONSource>
     );
   },
-  (a, b) => a.id === b.id && a.points.length === b.points.length,
+  (a, b) =>
+    a.id === b.id &&
+    a.points.length === b.points.length &&
+    a.points.every((point, i) => {
+      const other = b.points[i];
+      return point.lat === other?.lat && point.lon === other.lon;
+    }),
 );
 
 /** Each stretch in pieces that share their end points. A single point makes no line. */
