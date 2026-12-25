@@ -3,9 +3,11 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { FinishedRecording, Recordings } from '../../modules/recorder';
 import { Button } from '../Button';
-import { dateAndTime, kilometres, spokenDuration, spokenKilometres } from '../format';
+import { dateAndTime, formatDistance, spokenDistance, spokenDuration } from '../format';
 import { Header } from '../Header';
 import { formatDuration } from '../record/elapsed';
+import { useUnits } from '../units';
+import { UnitsSwitch } from '../UnitsSwitch';
 import { ExamplesNotice } from './ExamplesNotice';
 import { useHistory } from './useHistory';
 
@@ -35,14 +37,19 @@ export function RecordingsScreen({
           renderItem={({ item }) => <Row recording={item} open={open} />}
           ItemSeparatorComponent={Separator}
           ListHeaderComponent={
-            unfinished ? (
-              <View style={styles.unfinished}>
-                <Text style={styles.text}>
-                  One recording is not finished. It is listed here once it is stopped.
-                </Text>
-                <Button label="Show it" onPress={back} plain />
+            <>
+              <View style={styles.units}>
+                <UnitsSwitch />
               </View>
-            ) : undefined
+              {unfinished && (
+                <View style={styles.unfinished}>
+                  <Text style={styles.text}>
+                    One recording is not finished. It is listed here once it is stopped.
+                  </Text>
+                  <Button label="Show it" onPress={back} plain />
+                </View>
+              )}
+            </>
           }
           ListEmptyComponent={<Text style={styles.message}>There are no recordings yet.</Text>}
           contentContainerStyle={{
@@ -63,9 +70,10 @@ const Row = memo(function Row({
   recording: FinishedRecording;
   open: (id: number) => void;
 }) {
+  const units = useUnits();
   const date = dateAndTime(startedAt);
   const spoken = summary
-    ? `${spokenKilometres(summary.distance)}, ${spokenDuration(summary.duration)}`
+    ? `${spokenDistance(summary.distance, units)}, ${spokenDuration(summary.duration)}`
     : 'distance not calculated yet';
   return (
     <Pressable
@@ -76,7 +84,9 @@ const Row = memo(function Row({
     >
       <Text style={styles.date}>{date}</Text>
       <View style={styles.numbers}>
-        <Text style={styles.text}>{summary ? kilometres(summary.distance) : 'Calculating…'}</Text>
+        <Text style={styles.text}>
+          {summary ? formatDistance(summary.distance, units) : 'Calculating…'}
+        </Text>
         {summary && <Text style={styles.text}>{formatDuration(summary.duration)}</Text>}
       </View>
     </Pressable>
@@ -98,6 +108,7 @@ const Separator = () => <View style={styles.separator} />;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   message: { padding: 16, color: 'black', fontSize: 16 },
+  units: { paddingHorizontal: 16, paddingVertical: 8 },
   unfinished: { gap: 12, padding: 16, backgroundColor: '#f1f3f5' },
   row: {
     minHeight: 64,

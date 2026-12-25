@@ -10,9 +10,12 @@ import { Numbers } from '../Numbers';
 import { elapsedMs } from '../record/elapsed';
 import { read, type Shown } from '../record/read';
 import { TrackMap } from '../RouteMap';
+import { UnitsSwitch } from '../UnitsSwitch';
 import { ExamplesNotice } from './ExamplesNotice';
+import { StatisticsPanel } from './StatisticsPanel';
+import { useStatistics } from './useStatistics';
 
-/** One finished recording on the map. */
+/** One finished recording on the map, with its statistics. */
 export function RecordingScreen({
   source,
   id,
@@ -29,6 +32,8 @@ export function RecordingScreen({
   const [shown, setShown] = useState<Shown>();
   const [message, setMessage] = useState<string | undefined>('Reading the recording…');
   const [asking, setAsking] = useState(false);
+  const statistics = useStatistics(shown?.track);
+  const duration = shown ? elapsedMs(shown.recording, shown.recording.endedAt ?? 0) : 0;
 
   useEffect(() => {
     let left = false;
@@ -95,10 +100,13 @@ export function RecordingScreen({
         >
           {/* They make room for the question, so that its buttons are seen with large text too. */}
           {shown && !(asking && beside) && (
-            <Numbers
-              distance={shown.track.distance}
-              duration={elapsedMs(shown.recording, shown.recording.endedAt ?? 0)}
-            />
+            <Numbers distance={shown.track.distance} duration={duration} />
+          )}
+          {shown && statistics && !asking && (
+            <>
+              <StatisticsPanel track={shown.track} duration={duration} statistics={statistics} />
+              <UnitsSwitch />
+            </>
           )}
           {message !== undefined && <Text style={styles.message}>{message}</Text>}
           {asking && (
