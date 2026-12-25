@@ -142,6 +142,7 @@ export async function checkRecorder({
 
   // It goes on under the map, and the list leads back to it.
   await press('Map');
+  await becomes(labels, ['Where am I', 'Record', 'Recordings'], 'back at the map');
   await place(600);
   await arrives(600);
   expected += 100;
