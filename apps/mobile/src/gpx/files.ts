@@ -27,7 +27,7 @@ function removeQuietly(entry: File | Directory): void {
 export const removeOldExports = () => removeQuietly(exportsDirectory());
 
 export function createExport(startedAt: number): GpxExport {
-  // The share sheet lets every app in it read this path: nobody can guess the next one.
+  // The grant is for a path: an app that was given a file cannot reach the next one with it.
   const directory = new Directory(exportsDirectory(), uuid.v4());
   directory.create({ intermediates: true });
   const file = new File(directory, exportName(startedAt));

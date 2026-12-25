@@ -11,7 +11,6 @@ import { test } from 'node:test';
 import {
   adb,
   APP,
-  back,
   drawn,
   instrument,
   kill,
@@ -110,10 +109,11 @@ test('it is shared with other apps as the same file, which is private and goes a
   await see('.* 14400 points');
   await screenshot('share');
   await tap('Share file');
-  await until('the share sheet', async () =>
-    /topResumedActivity.*(Chooser|Resolver)/i.test(await shell('dumpsys activity activities')),
-  );
-  await screenshot('share-sheet');
+  try {
+    await see('Receiver');
+  } finally {
+    await screenshot('share-sheet');
+  }
   const [file = '', ...others] = (await shell(`find ${EXPORTS} -type f`)).split('\n');
   assert.deepEqual(others, []);
   assert.match(file, /\/[0-9a-f-]{36}\/mkfa-\d{4}-\d\d-\d\d-\d{4}\.gpx$/);
@@ -121,8 +121,17 @@ test('it is shared with other apps as the same file, which is private and goes a
   assert.match(await shell(`stat -c %A /data/data/${APP}`), /^drwx.*--x$|^drwx.*---$/);
   assert.match(await shell(`su 2000 ls ${EXPORTS} 2>&1 || true`), /Permission denied/);
 
+  // Until here nobody has it but the app; the choice lets one other app read it.
+  await instrument('Screen', { text: 'Receiver', tap: '1', stay: '5000' });
+  const received = `/data/data/${APP}.recorder.test/files`;
+  const address = await shell(`cat ${received}/address`);
+  assert.match(address, /^content:\/\//);
+  assert(
+    address.endsWith(file.slice(file.lastIndexOf('/gpx-export/'))),
+    'the address ends with the path',
+  );
   const copy = join(work, 'shared.gpx');
-  await adb('pull', file, copy);
+  await adb('pull', `${received}/received.gpx`, copy);
   const points = readGpx(await readFile(copy, 'utf8')).tracks.flatMap(({ segments }) =>
     segments.flat(),
   );
@@ -134,7 +143,7 @@ test('it is shared with other apps as the same file, which is private and goes a
     // Written with two decimals.
     assert(Math.abs((point.elevation ?? NaN) - from.elevation) <= 0.005 + 1e-9);
   });
-  await back();
+  await see('Share as GPX');
   await kill();
   await open();
   await until('the file to be removed', async () =>

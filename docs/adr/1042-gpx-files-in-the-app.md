@@ -30,7 +30,7 @@ A finished recording is to leave the app as a GPX file, and a GPX file from anot
 
 **Nothing happens unseen.** Before sharing, the screen lists what the file contains: points, first and last time, elevations. Before adding, it shows the map, length, duration and the remarks of the table. A refusal gives the reason and at most a line number, never a value or a name from the file.
 
-**Going out.** The file is in the private cache, in a directory with a random name, because the share sheet lets every app that it lists read the path. The file name is the local time of the start. The file is removed when sharing is cancelled, ten minutes after the share sheet was opened, since the other app may read it late, and otherwise when the app starts the next time.
+**Going out.** The file is in the private cache, in a directory with a random name, because Android grants access to a path: an app that was given one file could otherwise read the next one of the same name. The file name is the local time of the start. The file is removed when sharing is cancelled, ten minutes after the share sheet was opened, since the other app may read it late, and otherwise when the app starts the next time.
 
 **Coming in.** Android offers the app for GPX files under "Open with" and "Share". `application/xml`, `text/xml` and `application/octet-stream` are included, because many apps do not know the type of GPX; the app is therefore also offered for other files, and refuses them. Only `content:` addresses are read, by a reader of our own (`ForeignFile.kt`) that stops at 32 MB whatever size the other app names. `expo-file-system` cannot read a stream without a size, and `expo-sharing` would copy a file without a limit, so from it only the address is taken. Parsing runs in turns of about 40 ms with progress on the screen, and can be cancelled.
 
@@ -54,4 +54,5 @@ A finished recording is to leave the app as a GPX file, and a GPX file from anot
 - The server and apps from before this change do not know the cause `IMPORT`. #44 has to deploy the server first (ADR-1043).
 - A file of more than 32 MB, about 270,000 points, is refused.
 - Android may deliver a file again when the app is opened from the list of recent apps after it was ended. That shows the preview again and adds nothing.
+- On the emulator of the CI (2 cores), from the choice in the other app: 14,400 points were on the screen after 3.2 s and 100,000 after 11.1 s, with progress shown. Storing them and showing the recording took another 1.2 s and 3.7 s.
 - In headless Chromium on a 4-core host, a file of 14,400 points (1.7 MB) was on the screen after 0.8 s and one of 100,000 (11.9 MB) after 2.5 s.

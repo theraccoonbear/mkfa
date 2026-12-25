@@ -1,5 +1,6 @@
 package io.github.theraccoonbear.mkfa.recorder
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ContentProvider
 import android.content.ContentValues
@@ -98,6 +99,19 @@ class OfferedFile : ContentProvider(), ContentProvider.PipeDataWriter<String> {
   }
 }
 
+/** Another app in the share sheet: keeps what it is given in its own files. */
+class Receiver : Activity() {
+  override fun onCreate(state: Bundle?) {
+    super.onCreate(state)
+    val uri = checkNotNull(intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java))
+    val part = File(filesDir, "part")
+    contentResolver.openInputStream(uri)!!.use { from -> part.outputStream().use { from.copyTo(it) } }
+    File(filesDir, "address").writeText("$uri")
+    part.renameTo(File(filesDir, "received.gpx"))
+    finish()
+  }
+}
+
 /**
  * Opens a file with the app, or shares it, and waits for a text. With "tap",
  * taps that and waits for the text "then". Reports how many ms each took.
@@ -135,7 +149,11 @@ class Offer {
 /** Waits until a text is on the screen, and taps it when told to. */
 class Screen {
   @Test
-  fun find() = await(Regex(arguments.getString("text")!!), arguments.getString("tap") != null)
+  fun find() {
+    await(Regex(arguments.getString("text")!!), arguments.getString("tap") != null)
+    // The end of this test also ends the other parts of its package, such as Receiver.
+    arguments.getString("stay")?.let { Thread.sleep(it.toLong()) }
+  }
 
   fun await(text: Regex, tap: Boolean) {
     val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
