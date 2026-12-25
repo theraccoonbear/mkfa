@@ -14,11 +14,14 @@ export function RecordingsScreen({
   source,
   covered,
   open,
+  openFile,
   back,
 }: {
   source: Recordings;
   covered: boolean;
   open: (id: number) => void;
+  /** Lets the user choose a GPX file. */
+  openFile: () => void;
   back: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -35,14 +38,19 @@ export function RecordingsScreen({
           renderItem={({ item }) => <Row recording={item} open={open} />}
           ItemSeparatorComponent={Separator}
           ListHeaderComponent={
-            unfinished ? (
-              <View style={styles.unfinished}>
-                <Text style={styles.text}>
-                  One recording is not finished. It is listed here once it is stopped.
-                </Text>
-                <Button label="Show it" onPress={back} plain />
+            <>
+              <View style={styles.actions}>
+                <Button label="Open GPX file" onPress={openFile} plain />
               </View>
-            ) : undefined
+              {unfinished && (
+                <View style={styles.unfinished}>
+                  <Text style={styles.text}>
+                    One recording is not finished. It is listed here once it is stopped.
+                  </Text>
+                  <Button label="Show it" onPress={back} plain />
+                </View>
+              )}
+            </>
           }
           ListEmptyComponent={<Text style={styles.message}>There are no recordings yet.</Text>}
           contentContainerStyle={{
@@ -98,6 +106,7 @@ const Separator = () => <View style={styles.separator} />;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   message: { padding: 16, color: 'black', fontSize: 16 },
+  actions: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 8 },
   unfinished: { gap: 12, padding: 16, backgroundColor: '#f1f3f5' },
   row: {
     minHeight: 64,

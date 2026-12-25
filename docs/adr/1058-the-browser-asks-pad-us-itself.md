@@ -25,7 +25,7 @@ PAD-US needs no key, is in the public domain (ADR-1008), and its service allows 
 - Unlike with the backend, the service sees the user's address together with the place. It is told no more than that: the position is rounded to about a metre, as in the backend.
 - The last place looked at is kept in `localStorage` to 0.01° (about a kilometre) and at most zoom 13, because previews share the origin (ADR-1010) and the exact place is often a home.
 
-**Limits.** A double tap zooms and asks nothing. Answers are kept in memory for a day, at most 30 places a minute are asked about, and a request may take 15 s.
+**Limits.** A double tap zooms and asks nothing. Answers are kept in memory for a day, at most 30 places a minute are asked about, and a lookup may take 30 s, because the service took 12 s for one point on 2026-12-25, where it usually takes less than one.
 
 ## Consequences
 

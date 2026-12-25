@@ -6,8 +6,8 @@ import type { Land } from './useLandLookup';
 
 const said = {
   none: 'Tap the map or press “Where am I” to ask about a place.',
-  asking: 'Asking PAD-US…',
-  limited: 'That were many places in a short time. Wait a minute, then ask again.',
+  asking: 'Asking PAD-US… This can take up to half a minute.',
+  limited: 'Too many places in a short time. Wait a minute, then ask again.',
 };
 
 /** What PAD-US says about a place, with its source. Knows nothing of the map or the platform. */

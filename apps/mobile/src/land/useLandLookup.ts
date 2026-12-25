@@ -2,8 +2,8 @@ import type { LatLon } from '@mkfa/core';
 import { landLookup, padUs, type SourceResult } from '@mkfa/core/land';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/** Longer than the backend's, for a phone with a weak signal. */
-const TIMEOUT_MS = 15_000;
+/** Longer than the backend's: the service took 12 s for one place on 2026-12-25. */
+const TIMEOUT_MS = 30_000;
 /** The backend's limit for one client (ADR-1008). */
 const LIMIT = 30;
 const LIMIT_MS = 60_000;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { readXml, XmlError } from '../src/xml.ts';
+import { readXml, readXmlInSteps, XmlError } from '../src/xml.ts';
 import { canonical } from './xmllint.ts';
 
 /** What the reader reports, as Canonical XML without comments and processing instructions. */
@@ -154,4 +154,33 @@ test.each([
 test('100 levels are read', () => {
   const xml = '<a>'.repeat(100) + '</a>'.repeat(100);
   expect(events(xml)).toBe(xml);
+});
+
+describe('long inputs are read in short steps', () => {
+  test('a text with references, wherever a step ends', () => {
+    for (let shift = 0; shift < 8; shift++) {
+      const pieces: string[] = [];
+      const handler = { open() {}, text: (text: string) => void pieces.push(text), close() {} };
+      const start = 'x'.repeat(shift);
+      const steps = [
+        ...readXmlInSteps(`<a>${start}${'&#x1F600;&lt;'.repeat(20_000)}</a>`, handler),
+      ];
+      expect(pieces.join('')).toBe(start + '\u{1F600}<'.repeat(20_000));
+      expect(steps.length).toBeGreaterThan(10);
+    }
+  });
+
+  test.each([
+    ['spaces', `<a${' '.repeat(200_000)}/>`],
+    ['spaces in an end tag', `<a></a${' '.repeat(200_000)}>`],
+    ['one attribute', `<a b="${'x'.repeat(200_000)}"/>`],
+    [
+      'many attributes',
+      `<a${Array.from({ length: 900 }, (_, i) => ` b${i}="${'x'.repeat(200)}"`).join('')}/>`,
+    ],
+  ])('a tag with too much in it is refused: %s', (_name, xml) => {
+    expect(() => readXml(xml, { open() {}, text() {}, close() {} })).toThrow(
+      'a tag is longer than 100000 characters',
+    );
+  });
 });

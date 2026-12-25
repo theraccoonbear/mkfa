@@ -1,6 +1,11 @@
+import { useCallback, useEffect, useState } from 'react';
 import { Platform, StatusBar, StyleSheet, View, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { recorder } from '../modules/recorder';
+import { pickFile, removeOldExports } from './gpx/files';
+import { ImportScreen } from './gpx/ImportScreen';
+import type { GpxFile } from './gpx/limits';
+import { useIncomingFile } from './gpx/useIncomingFile';
 import { examples } from './history/examples';
 import { RecordingScreen } from './history/RecordingScreen';
 import { RecordingsScreen } from './history/RecordingsScreen';
@@ -10,8 +15,25 @@ import { RecordScreen } from './record/RecordScreen';
 import { useNavigation } from './useNavigation';
 
 export function App() {
-  const { screen, open, back } = useNavigation();
+  const { screen, open, replace, back } = useNavigation();
+  const [incoming, setIncoming] = useState<{ readonly number: number; readonly file: GpxFile }>();
   const source = recorder.available ? recorder : examples;
+
+  const openGpx = useCallback(
+    (file: GpxFile) => {
+      setIncoming((before) => ({ number: (before?.number ?? 0) + 1, file }));
+      open({ name: 'import' });
+    },
+    [open],
+  );
+  useIncomingFile(openGpx);
+  useEffect(removeOldExports, []);
+  const choose = () =>
+    pickFile().then(
+      (file) => file && openGpx(file),
+      // The error is dropped: it can name the file.
+      () => openGpx({ read: () => Promise.reject(new Error('not picked')) }),
+    );
 
   const show = (layer: Screen, covered: boolean) => {
     switch (layer.name) {
@@ -30,11 +52,28 @@ export function App() {
             source={source}
             covered={covered}
             open={(id) => open({ name: 'recording', id })}
+            openFile={() => void choose()}
             back={back}
           />
         );
       case 'recording':
         return <RecordingScreen source={source} id={layer.id} back={back} />;
+      case 'import':
+        return (
+          <ImportScreen
+            key={incoming?.number}
+            file={incoming?.file}
+            source={source}
+            added={([id, ...more]) =>
+              replace(
+                id === undefined || more.length > 0
+                  ? { name: 'recordings' }
+                  : { name: 'recording', id },
+              )
+            }
+            back={back}
+          />
+        );
     }
   };
 

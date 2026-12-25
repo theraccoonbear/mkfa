@@ -6,13 +6,17 @@ export type Screen =
   | { readonly name: 'map' }
   | { readonly name: 'record' }
   | { readonly name: 'recordings' }
-  | { readonly name: 'recording'; readonly id: number };
+  | { readonly name: 'recording'; readonly id: number }
+  /** A GPX file that has been opened, before it is added. */
+  | { readonly name: 'import' };
 
 export const HOME: Screen = Platform.OS === 'web' ? { name: 'map' } : { name: 'record' };
 
 export interface Navigation {
   readonly screen: Screen;
   readonly open: (screen: Screen) => void;
+  /** Opens it in the place of the current screen, which "back" then does not lead to. */
+  readonly replace: (screen: Screen) => void;
   /** To the parent. */
   readonly back: () => void;
 }
@@ -26,6 +30,7 @@ export function parentOf(screen: Screen): Screen | undefined {
     case 'recordings':
       return HOME;
     case 'recording':
+    case 'import':
       return { name: 'recordings' };
   }
 }
@@ -46,6 +51,8 @@ export function pathOf(screen: Screen): string {
       return 'recordings';
     case 'recording':
       return `recordings/${screen.id}`;
+    case 'import':
+      return 'recordings/import';
   }
 }
 
@@ -53,6 +60,7 @@ export function pathOf(screen: Screen): string {
 export function screenAt(path: string): Screen {
   if (path === 'record') return { name: 'record' };
   if (path === 'recordings') return { name: 'recordings' };
+  if (path === 'recordings/import') return { name: 'import' };
   const id = /^recordings\/(\d{1,15})$/.exec(path)?.[1];
   return id === undefined ? HOME : { name: 'recording', id: Number(id) };
 }

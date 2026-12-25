@@ -9,9 +9,11 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.concurrent.thread
 
 /** Against the SQLite of the device. The positions are a public landmark, Devil's Lake. */
 @RunWith(AndroidJUnit4::class)
@@ -176,6 +178,95 @@ class RecordingStoreTest {
     store.pause(2)
     assertThrows(IllegalStateException::class.java) { store.remove(id) }
     assertEquals(1, store.fixes(id, 0, 10).size)
+  }
+
+  private fun imported(startedAt: Long, vararg segments: Sequence<Fix>) = NewRecording(
+    startedAt,
+    startedAt + 1000,
+    segments.map { NewSegment(startedAt, startedAt + 1000, it) },
+  )
+
+  @Test
+  fun anImportIsReadBackAndRemovedLikeARecording() {
+    val kept = record(0, fixes = 3)
+    val fixes = listOf(Fix(5000, 43.418, -89.745, altitude = 254.75), Fix(4000, -43.418, 179.999))
+    val ids = store.import(
+      listOf(
+        imported(5000, fixes.asSequence(), sequenceOf(Fix(5500, 1.0, 2.0))),
+        imported(9000, sequenceOf(Fix(9000, 3.0, 4.0))),
+      ),
+    )
+    assertEquals(listOf(ids[1], ids[0], kept), store.finished().map { it.id })
+    assertEquals(FinishedRecording(ids[0], 5000, 6000, null), store.finished()[1])
+    val segments = store.find(ids[0])!!.segments
+    assertEquals(listOf(Cause.IMPORT, Cause.IMPORT), segments.map { it.cause })
+    assertEquals(listOf(6000L, 6000L), segments.map { it.endedAt })
+    val stored = store.fixes(ids[0], 0, 10)
+    assertEquals(fixes + Fix(5500, 1.0, 2.0), stored.map { it.fix })
+    assertEquals(listOf(0, 0, 1).map { segments[it].id }, stored.map { it.segment })
+    ids.forEach(store::remove)
+    assertEquals(3, count("fix"))
+    assertEquals(1, count("segment"))
+  }
+
+  @Test
+  fun anImportThatFailsLeavesNothing() {
+    record(0, fixes = 3)
+    val broken = sequence {
+      repeat(5000) { yield(fix(it.toLong())) }
+      error("broken")
+    }
+    assertThrows(IllegalStateException::class.java) {
+      store.import(listOf(imported(5000, sequenceOf(fix(5000))), imported(9000, broken)))
+    }
+    assertEquals(listOf(1, 1, 3), listOf("recording", "segment", "fix").map { count(it) })
+  }
+
+  /** What a killed process leaves are its files as they are at that moment. */
+  @Test
+  fun anImportThatIsKilledLeavesNothing() {
+    record(0, fixes = 3)
+    val files = listOf("", "-wal").map { suffix ->
+      context.getDatabasePath("test.db$suffix") to context.getDatabasePath("killed.db$suffix")
+    }
+    context.deleteDatabase("killed.db")
+    val before = files.sumOf { (from, _) -> from.length() }
+    val fixes = sequence {
+      repeat(100_000) { yield(fix(it.toLong())) }
+      files.forEach { (from, to) -> from.copyTo(to) }
+    }
+    store.import(listOf(imported(5000, fixes)))
+    assertEquals(100_003, count("fix"))
+    // Without this the copy would show nothing: SQLite had written a part of the import.
+    assertTrue(files.sumOf { (_, to) -> to.length() } > before + 1_000_000)
+    RecordingStore(context, "killed.db").use { killed ->
+      assertEquals(
+        listOf(1, 1, 3),
+        listOf("recording", "segment", "fix").map { count(it, killed.writableDatabase) },
+      )
+    }
+    context.deleteDatabase("killed.db")
+  }
+
+  @Test
+  fun aRunningRecordingKeepsItsFixesDuringAnImport() {
+    store.start(0)
+    val segment = running()
+    store.add(segment, fix(1))
+    var recorder: Thread? = null
+    val fixes = sequence {
+      repeat(1000) { yield(fix(5000L + it)) }
+      recorder = thread { (2L..4L).forEach { store.add(segment, fix(it)) } }
+      Thread.sleep(200)
+      repeat(1000) { yield(fix(6000L + it)) }
+    }
+    val (id) = store.import(listOf(imported(5000, fixes)))
+    recorder!!.join()
+    val unfinished = store.unfinished()!!
+    assertEquals(segment, unfinished.segments.single().id)
+    assertEquals(listOf(1L, 2L, 3L, 4L), store.fixes(unfinished.id, 0, 10).map { it.fix.time })
+    assertEquals(2000, store.fixes(id, 0, 3000).size)
+    assertEquals(unfinished.id, store.finish(10, cutOff = false))
   }
 
   @Test

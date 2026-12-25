@@ -19,6 +19,10 @@ export function useNavigation(): Navigation {
       window.history.pushState({ from: urlOf(screen) }, '', urlOf(next));
       setScreen(next);
     },
+    replace: (next) => {
+      window.history.replaceState(window.history.state, '', urlOf(next));
+      setScreen(next);
+    },
     back: () => {
       const parent = parentOf(screen);
       if (!parent) return;
