@@ -10,7 +10,6 @@ import {
   elevationChange,
   type GpxTrack,
   judgeFixes,
-  MAX_GAP_MS,
   MILE,
   readGpx,
   type SegmentedFix,
@@ -60,7 +59,8 @@ for (const [number, track] of gpx.tracks.entries()) {
     ),
   );
   const judgements = judgeFixes(fixes);
-  const route = smoothedRoute(fixes, judgements, MAX_GAP_MS);
+  // Points of a file are connected however far apart they are, as in the app (ADR-1042).
+  const route = smoothedRoute(fixes, judgements);
   const counts = new Map<string, number>();
   let [jumps, altitudes] = [0, 0];
   for (const { verdict, reason, jump, altitude } of judgements) {
@@ -74,7 +74,7 @@ for (const [number, track] of gpx.tracks.entries()) {
   console.error(`  not connected with the one before: ${jumps}`);
   console.error(`  elevation estimated or left out: ${altitudes}`);
   console.error(`  before: ${measure(fixes)}`);
-  console.error(`  judged: ${measure(applyJudgements(fixes, judgements, MAX_GAP_MS))}`);
+  console.error(`  judged: ${measure(applyJudgements(fixes, judgements))}`);
   console.error(`  smoothed: ${measure(route)}`);
   tracks.push({
     ...(track.name !== undefined && { name: track.name }),
