@@ -21,8 +21,10 @@ const types: Record<string, string> = {
   '.js': 'text/javascript',
   '.mjs': 'text/javascript',
 };
+const requested: string[] = [];
 const server = createServer(async (request, response) => {
   const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+  requested.push(pathname);
   try {
     if (!pathname.startsWith(`${base}/`)) throw new Error('outside the base path');
     const path = normalize(pathname.slice(base.length)).replace(/\/$/, '/index.html');
@@ -195,6 +197,8 @@ try {
   assert.ok(Math.min(...gaps) >= -4, `the route stays inside the padding: ${gaps}`);
   assert.ok(Math.min(...gaps) <= 4, `the route fills the window: ${gaps}`);
 
+  const models = () => requested.filter((path) => path.includes('geoid')).length;
+  assert.equal(models(), 0, 'the first screen does not load the model of sea level');
   await press('Recordings');
   await becomes(rows, 3, 'the list shows the examples with their numbers');
   await look('web-test-list');
@@ -209,6 +213,22 @@ try {
   await becomes('location.hash', '#/recordings/3', 'the address names the recording');
   assert.ok((await lookAtRoute('web-test-recording')).route > 500, 'its route is on the map');
   assert.equal(await page.evaluate(examplesNotice), true, 'it is marked as an example');
+  const profile = `document.querySelector('[role=img][aria-label^="Elevation profile"]')`;
+  const inUnits = (length: number, unit: string) =>
+    becomes(
+      `${profile}?.ariaLabel.startsWith('Elevation profile over ${(metres / length).toFixed(2)} ${unit}')`,
+      true,
+      `the elevation profile is there, in ${unit}`,
+    );
+  await inUnits(1000, 'kilometres');
+  await page.evaluate(`${profile}.scrollIntoView()`);
+  await look('web-test-profile');
+  const choose = (units: string) =>
+    page.evaluate(`[...document.querySelectorAll('[role=radio]')].findLast((radio) =>
+      radio.textContent === '${units}').click()`);
+  await choose('Miles');
+  await inUnits(1609.344, 'miles');
+  await choose('Kilometres');
   await page.evaluate('history.back()');
   await becomes(rows, 3, 'the back button of the browser leads to the list');
 
@@ -226,6 +246,7 @@ try {
   await becomes(labels, ['Back', 'Delete recording'], 'a link opens the recording');
   await press('Back');
   await becomes(rows, 2, 'and back leads to the list');
+  assert.equal(models(), 1, 'the model of sea level is loaded once');
   assert.deepEqual(errors, [], 'the page logged errors');
 } catch (error) {
   console.error(`FAIL ${base}/`, error, errors);

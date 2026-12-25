@@ -41,7 +41,7 @@ export function ElevationProfile({
 
   const line = Math.ceil(FONT_SIZE * 1.4 * fontScale);
   /** Enough for digits of any of the system fonts. */
-  const widthOf = (label: string) => Math.ceil(label.length * FONT_SIZE * 0.62 * fontScale);
+  const widthOf = (label: string) => Math.ceil(label.length * FONT_SIZE * 0.7 * fontScale);
   const widest = (labels: readonly string[]) => Math.max(...labels.map(widthOf));
 
   const unit = heightUnit(units);
@@ -73,6 +73,7 @@ export function ElevationProfile({
             >
               <Text
                 numberOfLines={1}
+                ellipsizeMode="clip"
                 style={[styles.label, { width: gutter - 8, height: line, lineHeight: line }]}
               >
                 {label}
@@ -110,7 +111,7 @@ function Columns({
   bottom: number;
   top: number;
 }) {
-  const count = Math.min(MOST_COLUMNS, Math.ceil(room / 2));
+  const count = Math.min(MOST_COLUMNS, room);
   const columns = useMemo(() => profileColumns(lines, length, count), [lines, length, count]);
   const y = (metres: number) => ((metres - bottom) / (top - bottom)) * HEIGHT;
   // On whole pixels, so that no seams show between the columns.
@@ -153,35 +154,36 @@ function DistanceAxis({
   left: number;
 }) {
   const unit = unitLength(units);
-  // With two decimals, which only a very short recording needs.
-  const widest = widthOf(formatDistance(length, units));
-  const most = Math.max(1, Math.min(6, Math.floor(room / (widest * 1.5))));
-  const { ticks, digits } = distanceTicks(length / unit, most);
-  return ticks.map((tick) => {
-    const label = formatDistance(tick * unit, units, digits);
-    const width = widthOf(label);
-    const at = ((tick * unit) / length) * room;
-    return (
-      <Text
-        key={label}
-        numberOfLines={1}
-        style={[
-          styles.label,
-          styles.distance,
-          {
-            // Centred under its place, but never beyond the right edge.
-            left: left + Math.min(at - width / 2, room - width),
-            top: HEIGHT + line + 4,
-            width,
-            height: line,
-            lineHeight: line,
-          },
-        ]}
-      >
-        {label}
-      </Text>
-    );
-  });
+  const labels = (most: number) => {
+    const { ticks, digits } = distanceTicks(length / unit, most);
+    return ticks.map((tick) => {
+      const label = formatDistance(tick * unit, units, digits);
+      const width = widthOf(label);
+      const at = ((tick * unit) / length) * room;
+      // Centred under its place, but never beyond the right edge.
+      return { label, width, start: Math.min(at - width / 2, room - width) };
+    });
+  };
+  const fitting = [6, 5, 4, 3, 2].map(labels).find((row) =>
+    row.every(({ start }, i) => {
+      const before = row[i - 1];
+      return !before || start >= before.start + before.width * 1.2;
+    }),
+  );
+  return (fitting ?? labels(1)).map(({ label, width, start }) => (
+    <Text
+      key={label}
+      numberOfLines={1}
+      ellipsizeMode="clip"
+      style={[
+        styles.label,
+        styles.distance,
+        { left: left + start, top: HEIGHT + line + 4, width, height: line, lineHeight: line },
+      ]}
+    >
+      {label}
+    </Text>
+  ));
 }
 
 function describe(

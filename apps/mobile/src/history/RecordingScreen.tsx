@@ -139,7 +139,8 @@ const styles = StyleSheet.create({
   map: { flex: 1 },
   attribution: { position: 'absolute', right: 0 },
   side: { flexGrow: 0, width: '42%', maxWidth: 400 },
-  below: { flexGrow: 0, maxHeight: '60%' },
+  // A fixed share: the route is fitted into the map once, before the statistics are there.
+  below: { flexGrow: 0, height: '58%' },
   panel: { gap: 12, paddingTop: 12 },
   message: { color: 'black', fontSize: 15 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },

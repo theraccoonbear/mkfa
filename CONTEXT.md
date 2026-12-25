@@ -9,7 +9,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `packages/core` | Route logic shared by app and backend; no I/O |
 | `apps/mobile` | The app: Expo, React Native, MapLibre (ADR-1004), and its browser build (ADR-1010) |
 | `apps/mobile/modules/recorder` | The recorder: Kotlin module, its TypeScript interface and the stand-in for platforms without one (ADR-1005) |
-| `apps/mobile/src/history` | List of recordings, their summaries, and the made-up ones where nothing can be recorded (ADR-1040) |
+| `apps/mobile/src/history` | List of recordings, their summaries, the statistics of one (ADR-1041), and the made-up ones where nothing can be recorded (ADR-1040) |
 | `apps/mobile/e2e` | Tests of the recorder and the history on an emulator |
 | `server` | Fastify backend, its image and SQL migrations (ADR-1007) |
 | `compose.yaml` | The backend with PostGIS, for development and as the reference deployment |

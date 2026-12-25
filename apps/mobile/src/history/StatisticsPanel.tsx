@@ -45,7 +45,12 @@ export function StatisticsPanel({
   return (
     <View style={styles.panel}>
       <View style={styles.values}>
-        <Value label="Moving time" shown={formatDuration(moving)} spoken={spokenDuration(moving)} />
+        <Value
+          label="Moving time"
+          shown={formatDuration(moving)}
+          spoken={spokenDuration(moving)}
+          wide
+        />
         <Speed label="Average" metres={distance} seconds={duration / 1000} units={units} />
         <Speed label="Moving" metres={movingDistance} seconds={movingTime} units={units} />
         {elevation && (
@@ -103,9 +108,24 @@ const Title = ({ children }: { children: string }) => (
   </Text>
 );
 
-function Value({ label, shown, spoken }: { label: string; shown: string; spoken: string }) {
+function Value({
+  label,
+  shown,
+  spoken,
+  wide = false,
+}: {
+  label: string;
+  shown: string;
+  spoken: string;
+  wide?: boolean;
+}) {
   return (
-    <View accessible accessibilityRole="text" accessibilityLabel={`${label} ${spoken}`}>
+    <View
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={`${label} ${spoken}`}
+      style={wide ? styles.wide : styles.half}
+    >
       <Text style={styles.label}>{label}</Text>
       <Text style={styles.value}>{shown}</Text>
     </View>
@@ -131,12 +151,13 @@ function Speed({
     return <Value label={label} shown="–" spoken="speed not known" />;
   }
   const speed = metres / seconds;
-  const both = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(', ');
+  const both = (separator: string, ...parts: (string | undefined)[]) =>
+    parts.filter((part) => part !== undefined).join(separator);
   return (
     <Value
       label={label}
-      shown={both(formatSpeed(speed, units), formatPace(speed, units))}
-      spoken={both(spokenSpeed(speed, units), spokenPace(speed, units))}
+      shown={both('\n', formatSpeed(speed, units), formatPace(speed, units))}
+      spoken={both(', ', spokenSpeed(speed, units), spokenPace(speed, units))}
     />
   );
 }
@@ -148,6 +169,7 @@ function Splits({ splits, units }: { splits: readonly Split[]; units: Units }) {
   // A rest of a few metres would read as 0.00.
   const rows = splits.filter((split) => split.distance >= length / 100);
   const name = unitName(units);
+  const capital = name.charAt(0).toUpperCase() + name.slice(1);
   return (
     <>
       <Title>{`Splits per ${name}`}</Title>
@@ -158,7 +180,7 @@ function Splits({ splits, units }: { splits: readonly Split[]; units: Units }) {
           importantForAccessibility="no-hide-descendants"
           aria-hidden
         >
-          <Text style={[styles.cell, styles.label]}>{name[0]?.toUpperCase() + name.slice(1)}</Text>
+          <Text style={[styles.cell, styles.label]}>{capital}</Text>
           <Text style={[styles.cell, styles.label]}>Moving time</Text>
           <Text style={[styles.cell, styles.label]}>Moving speed</Text>
         </View>
@@ -166,7 +188,7 @@ function Splits({ splits, units }: { splits: readonly Split[]; units: Units }) {
           const whole = split.distance === length;
           const speed = split.movingTime > 0 ? split.movingDistance / split.movingTime : undefined;
           const spoken = [
-            whole ? `${name} ${i + 1}` : `Last ${spokenDistance(split.distance, units)}`,
+            whole ? `${capital} ${i + 1}` : `Last ${spokenDistance(split.distance, units)}`,
             `moving time ${spokenMinutes(Math.round(split.movingTime))}`,
             speed !== undefined && `moving speed ${spokenSpeed(speed, units)}`,
           ].filter((part) => part !== false);
@@ -198,7 +220,9 @@ function Splits({ splits, units }: { splits: readonly Split[]; units: Units }) {
 
 const styles = StyleSheet.create({
   panel: { gap: 12 },
-  values: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 8 },
+  values: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 8 },
+  half: { flexGrow: 1, flexBasis: '45%' },
+  wide: { flexBasis: '100%' },
   label: { color: '#495057', fontSize: 14 },
   value: { color: 'black', fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'] },
   note: { color: '#495057', fontSize: 14 },
