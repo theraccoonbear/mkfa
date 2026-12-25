@@ -1,4 +1,5 @@
 import { Linking, StyleSheet, Text } from 'react-native';
+import { useMapDataShown } from './useMapStyle';
 
 const credits = [
   { label: 'OpenFreeMap', url: 'https://openfreemap.org' },
@@ -8,6 +9,7 @@ const credits = [
 
 /** The credit the map data's licences require, always readable on screen (ADR-1004). */
 export function Attribution() {
+  if (!useMapDataShown()) return null;
   return (
     <Text style={styles.text}>
       {credits.map(({ label, url }, i) => (

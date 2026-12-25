@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import {
   APP,
   back,
+  drawn,
   kill,
   open,
   positionsInLog,
@@ -129,7 +130,8 @@ test('a recording opens on the map, and the back button leads to the list and th
   await tap('.*, 21\\.60 kilometres, 4 hours');
   await see('21\\.60 km|Distance 21\\.60 kilometres');
   await see('Delete recording');
-  await screenshot('recording');
+  // Without the tile server, but some of its tiles are in the cache.
+  await drawn('recording', 'any');
   await back();
   await see('.*, 21\\.60 kilometres, 4 hours');
   await back();

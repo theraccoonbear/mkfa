@@ -32,7 +32,7 @@ Not pinned: the runner image, which GitHub replaces under the same label, and wi
 
 **Check.** `scripts/ios-smoke.sh` starts the app in a new simulator. Apple's text recognition must find the distance label in a screenshot within 120 s, and the app's process must still run at the end, at least 30 s after its start. A JavaScript error at start leaves the process running with an empty screen, so the label is needed as well as the process. The value of the distance is checked by the app's unit tests.
 
-**No tile server.** Tests do not call live map services, so the job makes `tiles.openfreemap.org` unreachable. The screenshot shows no map, and the check says nothing about how the map is drawn on iOS.
+**No tile server.** Tests do not call live map services, so the job makes `tiles.openfreemap.org` point to the runner itself. At first nothing answers there: the check looks for the colour of the route line, for the notice that the map is missing, and that there is no credit. Then it starts a stand-in, whose certificate the simulator trusts, and the map must appear under the same route (ADR-1032). The real style is not tested on iOS.
 
 **Caches.** The app and its screenshot are reused while nothing they are made from has changed; the simulator does not start then. Xcode's compilation cache is kept for each set of dependencies. Downloads are not cached: they take about 15 s of `pod install`, the rest is unpacking.
 
@@ -40,7 +40,6 @@ Not pinned: the runner image, which GitHub replaces under the same label, and wi
 
 ## Consequences
 
-- The first screenshot shows that without a tile server iOS draws no route either, although ADR-1004 and ADR-1010 expect one (#32).
 - One compilation cache takes 0.45 GB of the repository's 10 GB for caches, beside 0.9 GB for each Gradle cache.
 - When GitHub removes the pinned Xcode from the image, the job fails until `versions.env` names another.
 - A change of the runner image alone is not tested until an input of the app changes.

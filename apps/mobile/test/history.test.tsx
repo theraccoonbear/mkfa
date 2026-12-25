@@ -11,7 +11,9 @@ jest.mock('@maplibre/maplibre-react-native', () => {
   return {
     Camera: Stub,
     Layer: Stub,
+    LogManager: { onLog: () => undefined },
     Map: Stub,
+    NetworkManager: { setConnected: () => undefined },
     GeoJSONSource: ({ id, data }: { id: string; data: { coordinates: unknown[] } }) => {
       mockLines.set(id, data.coordinates);
       return null;
@@ -114,6 +116,7 @@ const rows = () => screen.queryAllByRole('button', { name: /kilometres|not calcu
 beforeEach(() => {
   jest.useFakeTimers({ now: T0 });
   jest.clearAllMocks();
+  jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network'));
   mockLines.clear();
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_, handler) => {
     backPressed = () => (handler as () => boolean)();
