@@ -85,10 +85,12 @@ export function createBrowserRecorder(
 
     const follow = () => {
       clearTimeout(retry);
+      if (session !== current) return;
       if (watch !== undefined) navigator.geolocation.clearWatch(watch);
       watch = navigator.geolocation.watchPosition(
         (position) => {
           granted = true;
+          clearTimeout(retry);
           current.heard = Date.now();
           store.add(running, toFix(position, Date.now(), geoid)).then(
             () => (current.problem = undefined),
@@ -98,6 +100,7 @@ export function createBrowserRecorder(
         },
         ({ code }) => {
           current.problem = code === PERMISSION_DENIED ? 'denied' : 'noPosition';
+          clearTimeout(retry);
           if (code === POSITION_UNAVAILABLE) retry = setTimeout(follow, RETRY_MS);
         },
         { enableHighAccuracy: true, maximumAge: 0 },

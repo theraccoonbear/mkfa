@@ -18,7 +18,7 @@ comment() { # N COMMIT
     published="$marker
 Web preview: $url
 
-Built from $2 with a made-up route. It is removed after the pull request is closed."
+Built from $2. It is removed after the pull request is closed."
     found=$(gh api --paginate "repos/$repo/issues/$1/comments?per_page=100" --jq ".[]
         | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))
         | [.id, (.body | contains(\"Built from $2 \"))] | @tsv" | head -n 1) || return 1

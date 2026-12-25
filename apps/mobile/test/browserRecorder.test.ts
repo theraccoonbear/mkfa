@@ -258,6 +258,34 @@ test('says when no position arrives, and asks again', async () => {
   await recorder.stop();
 });
 
+test('repeated errors lead to one new attempt, and to none after Pause', async () => {
+  const tab = openTab();
+  const { watchPosition } = tab.navigator.geolocation;
+  await tab.recorder.start();
+  await tab.settle();
+  const timers = new Map<number, () => void>();
+  let count = 0;
+  jest.spyOn(globalThis, 'setTimeout').mockImplementation(((work: () => void, ms?: number) => {
+    if (ms !== 5000) return setImmediate(work);
+    timers.set(++count, work);
+    return count;
+  }) as typeof setTimeout);
+  jest.spyOn(globalThis, 'clearTimeout').mockImplementation((id) => {
+    timers.delete(id as unknown as number);
+  });
+  await tab.fail(2);
+  await tab.fail(2);
+  expect(timers.size).toBe(1);
+  timers.forEach((work) => work());
+  expect(watchPosition).toHaveBeenCalledTimes(2);
+  await tab.fail(2);
+  const late = [...timers.values()];
+  await tab.recorder.pause();
+  expect(timers.size).toBe(0);
+  late.forEach((work) => work());
+  expect(watchPosition).toHaveBeenCalledTimes(2);
+});
+
 test('a full storage is reported until a fix is stored again', async () => {
   const tab = openTab();
   const { recorder } = tab;

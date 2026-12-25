@@ -145,6 +145,7 @@ export async function checkRecorder({
   assert.equal(await other.evaluate(`${labels}.join()`), 'Recordings');
   await other.send('Page.close');
   await page.send('Page.bringToFront');
+  await becomes('document.visibilityState', 'visible', 'the first tab is in front again');
 
   await press('Pause');
   rests();
