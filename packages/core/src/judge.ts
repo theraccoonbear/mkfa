@@ -29,10 +29,19 @@ export const PACE_WINDOW = 120;
 const HASTE = 0.5;
 /** Price of what a single step goes beyond it: 1 for each metre, and this for each square metre. */
 const LEAP = 0.3;
+/**
+ * Metres that a single step may be off by, and how many more for each second it takes, up to
+ * half of POSITION_ERROR: the error of a receiver that works changes slowly.
+ */
+const STEP_ERROR = 1;
+const STEP_ERROR_GROWTH = 0.3;
 /** Within this many metres of one place for REST_SECONDS is a rest. */
 const REST_RADIUS = 12;
 const REST_SECONDS = 90;
 const REST_FIXES = 6;
+/** Metres per second into and out of a rest, and the seconds before its end that it can take. */
+const WAY_SPEED = 1.4;
+const WAY_SECONDS = 15;
 /** Fixes that a window holds at most, whatever their rate. */
 const MAX_WINDOW = 400;
 /** A wrong fix is given a place on the line between good ones this close in time or space. */
@@ -108,14 +117,14 @@ function spanStart(from: Link<Draft>, to: Draft): Draft {
   return link.item;
 }
 
-const lineBetween = (a: Draft, b: Draft, at: Draft): LatLon => {
-  const share = seconds(a, at) / seconds(a, b);
-  let east = b.position.lon - a.position.lon;
+/** The point at a share of the way from one place to another. */
+function onLine(from: LatLon, to: LatLon, share: number): LatLon {
+  let east = to.lon - from.lon;
   if (Math.abs(east) > 180) east -= Math.sign(east) * 360;
-  let lon = a.position.lon + east * share;
+  let lon = from.lon + east * share;
   if (Math.abs(lon) > 180) lon -= Math.sign(lon) * 360;
-  return { lat: a.position.lat + (b.position.lat - a.position.lat) * share, lon };
-};
+  return { lat: from.lat + (to.lat - from.lat) * share, lon };
+}
 
 /** Finds those that a person on foot could have reached at all. Only they tell the pace. */
 class Trust implements Stage {
@@ -203,7 +212,11 @@ function fill(from: Draft, to: Draft, wrong: Draft): Draft {
   if (!(seconds(from, wrong) > 0 && seconds(wrong, to) > 0)) {
     return { ...wrong, verdict: 'leftOut', reason: 'time' };
   }
-  return { ...wrong, verdict: 'moved', position: lineBetween(from, to, wrong) };
+  return {
+    ...wrong,
+    verdict: 'moved',
+    position: onLine(from.position, to.position, seconds(from, wrong) / seconds(from, to)),
+  };
 }
 
 /** Whether anybody could get there on foot. */
@@ -238,7 +251,8 @@ function usual(from: Link<Draft>, to: Draft): number {
   const speed = Math.max(0, metres(start, to) - POSITION_ERROR / 2) / span;
   const limit = Math.max(fastest(start, 0), fastest(to, 0));
   const allowed = Math.max(fastest(from.item, elapsed), fastest(to, elapsed)) * elapsed;
-  const leap = Math.max(0, metres(from.item, to) - allowed - POSITION_ERROR / 2);
+  const error = Math.min(STEP_ERROR + elapsed * STEP_ERROR_GROWTH, POSITION_ERROR / 2);
+  const leap = Math.max(0, metres(from.item, to) - allowed - error);
   return (
     possible(from, to) + Math.max(0, speed - limit) * elapsed * HASTE + leap + leap ** 2 * LEAP
   );
@@ -255,6 +269,9 @@ class Pace implements Stage {
   #lastTrusted = -Infinity;
   /** The last that was known, for when there is too little to go by. */
   #pace = UNKNOWN_PACE;
+  /** The first ones, until a pace is known. */
+  #early: Draft[] | undefined = [];
+  #known = false;
   /** Milliseconds spent at each speed, in steps of 0.1 m/s. */
   #spent: number[] = new Array<number>(60).fill(0);
 
@@ -287,13 +304,26 @@ class Pace implements Stage {
     }
     this.#around.push(measured);
     this.#count(measured, 1);
-    return done;
+    return this.#sinceKnown(done);
   }
 
   end(): Draft[] {
     const done: Draft[] = [];
     while (this.#next < this.#around.length) done.push(this.#judge());
-    return done;
+    return [...this.#sinceKnown(done), ...(this.#early ?? [])];
+  }
+
+  /** The start is judged by the first pace that is known after it, so it waits for that. */
+  #sinceKnown(done: Draft[]): Draft[] {
+    if (!this.#early) return done;
+    this.#early.push(...done);
+    if (!this.#known && this.#early.length <= MAX_WINDOW) return [];
+    const { pace } = this.#early.at(-1) as Draft;
+    const all = this.#early.map((draft) =>
+      this.#known && draft.pace === UNKNOWN_PACE ? { ...draft, pace } : draft,
+    );
+    this.#early = undefined;
+    return all;
   }
 
   clone(): Pace {
@@ -304,6 +334,8 @@ class Pace implements Stage {
     copy.#wrong = this.#wrong;
     copy.#lastTrusted = this.#lastTrusted;
     copy.#pace = this.#pace;
+    copy.#known = this.#known;
+    copy.#early = this.#early?.slice();
     copy.#spent = this.#spent.slice();
     return copy;
   }
@@ -351,7 +383,10 @@ class Pace implements Stage {
       if (sum * 2 >= total) break;
     }
     const known = total >= PACE_KNOWN && this.#around.length >= PACE_FIXES;
-    if (known) this.#pace = pace / 10;
+    if (known) {
+      this.#pace = pace / 10;
+      this.#known = true;
+    }
     return { ...draft, pace: this.#pace };
   }
 
@@ -366,9 +401,30 @@ class Pace implements Stage {
 /** Holds the position still during a rest. */
 class Rest implements Stage {
   #place: LatLon | undefined;
+  /** The last one before those that are open. */
+  #before: Draft | undefined;
   #open: Draft[] = [];
 
   add(draft: Draft): Draft[] {
+    const done = this.#take(draft);
+    for (const one of done) if (one.verdict !== 'leftOut') this.#before = one;
+    return done;
+  }
+
+  end(): Draft[] {
+    this.#place = undefined;
+    return this.#open.splice(0);
+  }
+
+  clone(): Rest {
+    const copy = new Rest();
+    copy.#place = this.#place;
+    copy.#before = this.#before;
+    copy.#open = this.#open.slice();
+    return copy;
+  }
+
+  #take(draft: Draft): Draft[] {
     if (draft.verdict === 'leftOut') {
       if (this.#open.length === 0) return [draft];
       this.#open.push(draft);
@@ -376,10 +432,16 @@ class Rest implements Stage {
     }
     const done = draft.jump ? this.end() : [];
     if (this.#place) {
-      if (distance(this.#place, draft.position) <= REST_RADIUS) {
-        return [...done, resting(draft, this.#place)];
+      const place = this.#place;
+      const off = distance(place, draft.position);
+      if (off <= REST_RADIUS) {
+        this.#open.push(resting(draft, place));
+        // The newest are still open: they may be on the way out.
+        const settled = this.#open.findIndex((open) => seconds(open, draft) <= WAY_SECONDS);
+        return [...done, ...this.#open.splice(0, settled)];
       }
       this.#place = undefined;
+      done.push(...this.#open.splice(0).map((open) => walked(open, draft, place)));
     }
     this.#open.push(draft);
     let place = middle(this.#open);
@@ -394,24 +456,33 @@ class Rest implements Stage {
       place = middle(this.#open);
     }
     const used = this.#open.filter(({ verdict }) => verdict !== 'leftOut');
-    if (used.length >= REST_FIXES && seconds(used[0] as Draft, draft) >= REST_SECONDS) {
+    const first = used[0] as Draft;
+    if (used.length >= REST_FIXES && seconds(first, draft) >= REST_SECONDS) {
       this.#place = place;
-      done.push(...this.#open.splice(0).map((open) => resting(open, place)));
+      const before = first.jump
+        ? undefined
+        : (done.findLast(({ verdict }) => verdict !== 'leftOut') ?? this.#before);
+      this.#open = this.#open.map((open) => {
+        const held = resting(open, place);
+        return before ? walked(held, before, place) : held;
+      });
+      const settled = this.#open.findIndex((open) => seconds(open, draft) <= WAY_SECONDS);
+      done.push(...this.#open.splice(0, settled));
     }
     return done;
   }
+}
 
-  end(): Draft[] {
-    this.#place = undefined;
-    return this.#open.splice(0);
-  }
-
-  clone(): Rest {
-    const copy = new Rest();
-    copy.#place = this.#place;
-    copy.#open = this.#open.slice();
-    return copy;
-  }
+/**
+ * A fix of a rest, on the way between its place and the fix before or after it
+ * when it is so close in time that one would have to leap otherwise.
+ */
+function walked(draft: Draft, other: Draft, place: LatLon): Draft {
+  if (draft.verdict === 'leftOut') return draft;
+  const way = distance(place, other.position);
+  const share = Math.abs(seconds(other, draft)) / (way / WAY_SPEED);
+  if (!(share < 1)) return draft;
+  return { ...draft, position: onLine(other.position, place, share) };
 }
 
 function resting(draft: Draft, position: LatLon): Draft {

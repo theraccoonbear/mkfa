@@ -4,6 +4,7 @@ import {
   distance,
   extendTrack,
   EMPTY_TRACK,
+  FASTEST,
   Judge,
   judgeFixes,
   type Judgement,
@@ -65,7 +66,9 @@ describe('errors are found', () => {
     ['groups of 2 to 10', 0.98, 0.005, 0.01],
     ['groups of 11 to 30', 0.9, 0.02, 0.05],
     ['bad start', 0.9, 0.01, 0.08],
-    ['slide, then catching up', 0.85, 0.01, 0.12],
+    ['start under a roof', 0.4, 0.02, 0.06],
+    ['through buildings', 0.4, 0.02, 0.06],
+    ['slide, then catching up', 0.85, 0.01, 0.08],
     ['several leaps', 0.93, 0.01, 0.05],
     ['altitude spikes', 0.95, 0.005, 0.01],
     ['repeated times', 0.99, 0.005, 0.01],
@@ -77,6 +80,49 @@ describe('errors are found', () => {
       expect(score.touched).toBeLessThanOrEqual(touched);
       expect(score.distance).toBeLessThanOrEqual(off);
       expect(score.climb).toBeLessThanOrEqual(30);
+    }
+  });
+
+  // The share caught counts only fixes more than 15 m off, few of them at such a start.
+  test('settling start', () => {
+    const raw = meanScore(named('settling start'), everySecond, untouched);
+    const simple = meanScore(named('settling start'), everySecond, hindsight);
+    const score = meanScore(named('settling start'), everySecond, judged);
+    expect(raw.distance).toBeGreaterThan(0.2);
+    expect(score.distance).toBeLessThan(0.07);
+    expect(score.distance).toBeLessThan(simple.distance);
+    expect(score.error).toBeLessThan(simple.error);
+  });
+
+  test.each(['start under a roof', 'through buildings', 'settling start'])(
+    'whatever accuracy is reported: %s',
+    (name) => {
+      for (let seed = 1; seed <= 5; seed++) {
+        const { fixes, wrong } = makeTrial(named(name), seed, everySecond);
+        const without = fixes.map((one) => {
+          const { time, lat, lon, altitude, segment } = one;
+          return { time, lat, lon, segment, ...(altitude !== undefined && { altitude }) };
+        });
+        // The receiver says that all is well.
+        expect(judgeFixes(fixes)).toEqual(judgeFixes(without));
+        const honest = fixes.map((one, i) => (wrong[i] ? { ...one, accuracy: 100 } : one));
+        const used = (judgements: readonly Judgement[]) =>
+          judgements.filter(({ verdict }, i) => wrong[i] && verdict === 'kept').length;
+        expect(used(judgeFixes(honest))).toBeLessThanOrEqual(used(judgeFixes(without)));
+      }
+    },
+  );
+
+  test('nobody leaps into or out of a rest', () => {
+    for (const rate of [everySecond, uneven]) {
+      for (let seed = 1; seed <= 10; seed++) {
+        const { fixes } = makeTrial(named('drift at rest'), seed, rate);
+        const route = applyJudgements(fixes, judgeFixes(fixes));
+        for (const [i, to] of route.entries()) {
+          const from = route[i - 1];
+          if (from) expect(distance(from, to) / (to.time - from.time)).toBeLessThan(FASTEST / 1000);
+        }
+      }
     }
   });
 
@@ -115,7 +161,8 @@ describe('one fix after the other gives the same as all at once', () => {
       i += size;
       expect([...final, ...judge.provisional()]).toEqual(judgeFixes(fixes.slice(0, i)));
     }
-    expect(final.length).toBeGreaterThan(0);
+    // A recording of a few minutes can stay provisional to its end.
+    if (fixes.length > 1000) expect(final.length).toBeGreaterThan(0);
   });
 });
 

@@ -285,6 +285,31 @@ const drift =
       }
     });
 
+/** Under a roof: each fix 10 to 20 m off in a direction of its own, for 5 to 15 s. */
+const scatter = (samples: Sample[], next: Random, at: number) => {
+  const end = (samples[at]?.second ?? 0) + between(next, 5, 15);
+  for (const sample of samples.slice(at)) {
+    if (sample.second > end) break;
+    const [x, y] = direction(next);
+    const far = between(next, 10, 20);
+    shift(sample, x * far, y * far);
+    sample.altitude += normal(next) * 8;
+  }
+};
+
+/** Begins up to 40 m off and comes nearer for about 10 s, in steps of any length. */
+const settling: Flaw = (samples, next) => {
+  const [x, y] = direction(next);
+  const far = between(next, 15, 40);
+  const settled = between(next, 7, 13);
+  for (const sample of samples) {
+    if (sample.second > settled) break;
+    const left = (1 - sample.second / settled) * far;
+    shift(sample, x * left + normal(next) * left * 0.3, y * left + normal(next) * left * 0.3);
+    sample.altitude += normal(next) * left * 0.5;
+  }
+};
+
 const wander: Flaw = (samples, next) => {
   let [x, y] = [0, 0];
   for (const sample of samples) {
@@ -299,6 +324,11 @@ export interface Case {
   readonly legs: readonly Leg[];
   readonly flaw?: Flaw;
 }
+
+const OUT_AND_BACK: readonly Leg[] = [
+  { seconds: 120, speed: 1.3, slope: 0.02 },
+  { seconds: 120, speed: 1.3, turn: 170, slope: -0.02 },
+];
 
 const WITH_RESTS: readonly Leg[] = [
   { seconds: 400, speed: 1.4 },
@@ -346,6 +376,17 @@ export const CASES: readonly Case[] = [
       const far = between(next, 100, 3000);
       for (let i = whole(next, 1, 25); i >= 0; i--) shift(samples[i], x * far, y * far);
     },
+  },
+  {
+    name: 'start under a roof',
+    legs: OUT_AND_BACK,
+    flaw: (samples, next) => scatter(samples, next, 0),
+  },
+  { name: 'settling start', legs: OUT_AND_BACK, flaw: settling },
+  {
+    name: 'through buildings',
+    legs: HIKE,
+    flaw: (samples, next) => places(samples, next, 4, (at) => scatter(samples, next, at)),
   },
   { name: 'slide, then catching up', legs: HIKE, flaw: slideAndCatchUp },
   { name: 'slide that gathers speed', legs: HIKE, flaw: gatheringSlide },
