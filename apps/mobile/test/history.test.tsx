@@ -2,8 +2,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { BackHandler } from 'react-native';
 import type { Fix, Recorder, RecorderState, Recording, Summary } from '../modules/recorder';
 import { App } from '../src/App';
-import { SUMMARY_VERSION } from '../src/history/summary';
-import { T0, walk } from './walk';
+import { currentVersion } from '../src/history/summary';
+import { STEP, T0, walk } from './walk';
 
 const mockLines = new Map<string, unknown[]>();
 jest.mock('@maplibre/maplibre-react-native', () => {
@@ -75,22 +75,22 @@ const mockRecorder = {
   }),
 } satisfies Recorder;
 
-/** A recording of so many seconds at 10 m/s. */
-const recorded = (id: number, seconds: number, summary?: Summary): Stored => ({
+/** A recording of so many steps of 10 m, each 5 s. */
+const recorded = (id: number, steps: number, summary?: Summary): Stored => ({
   recording: {
     id,
     startedAt: T0 + id * 86_400_000,
-    endedAt: T0 + id * 86_400_000 + seconds * 1000,
+    endedAt: T0 + id * 86_400_000 + steps * STEP * 1000,
     segments: [
       {
         id: 1,
         cause: 'START',
         startedAt: T0 + id * 86_400_000,
-        endedAt: T0 + id * 86_400_000 + seconds * 1000,
+        endedAt: T0 + id * 86_400_000 + steps * STEP * 1000,
       },
     ],
   },
-  fixes: walk(0, seconds + 1),
+  fixes: walk(0, steps + 1),
   ...(summary && { summary }),
 });
 
@@ -133,16 +133,19 @@ afterEach(() => jest.useRealTimers());
 test('lists the recordings in the order of the store, and calculates what is missing', async () => {
   await openList();
   expect(rows().map((row) => row.props.accessibilityLabel)).toEqual([
-    expect.stringMatching(/2026.*, 2\.00 kilometres, 3 minutes$/),
-    expect.stringMatching(/2026.*, 0\.65 kilometres, 1 minute$/),
+    expect.stringMatching(/2026.*, 2\.00 kilometres, 16 minutes$/),
+    expect.stringMatching(/2026.*, 0\.65 kilometres, 5 minutes$/),
   ]);
   expect(screen.getByText('2.00 km')).toBeTruthy();
-  expect(screen.getByText('0:03:20')).toBeTruthy();
-  expect(stored.map(({ summary }) => summary?.version)).toEqual([SUMMARY_VERSION, SUMMARY_VERSION]);
+  expect(screen.getByText('0:16:40')).toBeTruthy();
+  expect(stored.map(({ summary }) => summary?.version)).toEqual([
+    currentVersion(),
+    currentVersion(),
+  ]);
 });
 
 test('reads no fixes when every summary is up to date', async () => {
-  const summary = { version: SUMMARY_VERSION, distance: 12_340, duration: 3_600_000 };
+  const summary = { version: currentVersion(), distance: 12_340, duration: 3_600_000 };
   stored = [recorded(1, 5, summary)];
   await openList();
   expect(screen.getByText('12.34 km')).toBeTruthy();
@@ -153,7 +156,61 @@ test('replaces a summary of another version', async () => {
   stored = [recorded(1, 65, { version: 'old', distance: 1, duration: 1 })];
   await openList();
   expect(screen.getByText('0.65 km')).toBeTruthy();
-  expect(stored[0]?.summary?.version).toBe(SUMMARY_VERSION);
+  expect(stored[0]?.summary?.version).toBe(currentVersion());
+});
+
+test('a number from before the judgement is replaced', async () => {
+  const found = recorded(1, 65);
+  const fixes = found.fixes.map((fix) => (fix.id === 30 ? { ...fix, lat: fix.lat + 0.02 } : fix));
+  // The version of the last release without it.
+  const summary = { version: '1:11966.369:196000', distance: 5050, duration: 325_000 };
+  stored = [{ ...found, fixes, summary }];
+  await openList();
+  expect(screen.getByText('0.65 km')).toBeTruthy();
+  expect(stored[0]?.summary?.distance).toBeCloseTo(650, 1);
+});
+
+test('a switch shows the points as received', async () => {
+  const found = recorded(1, 65);
+  const jump = (fix: Fix) => ({ ...fix, lat: fix.lat + 0.02 });
+  const repeated = (fix: Fix) => ({ ...fix, time: fix.time - STEP * 1000 });
+  const fixes = found.fixes.map((fix) =>
+    fix.id === 30 ? jump(fix) : fix.id === 40 ? repeated(fix) : fix,
+  );
+  stored = [{ ...found, fixes }];
+  await openList();
+  await press(/0\.65 kilometres/);
+  expect(screen.getByText('2 of 66 points corrected')).toBeTruthy();
+  expect(mockLines.get('track-1-0-0')).toHaveLength(65);
+  expect(mockLines.has('moved')).toBe(false);
+  const received = fixes.filter((fix) => fix.id !== 40).map(({ lat, lon }) => [lon, lat]);
+  expect(mockLines.get('track-1-0-0')).not.toEqual(received);
+
+  const toggle = async (on: boolean) => {
+    await fireEvent(
+      screen.getByRole('switch', { name: 'Show the points as received' }),
+      'valueChange',
+      on,
+    );
+    await tick();
+  };
+  await toggle(true);
+  expect(mockLines.get('track-1-0-0')).toEqual(received);
+  expect(mockLines.get('moved')).toEqual([[fixes[29]?.lon, fixes[29]?.lat]]);
+  expect(mockLines.get('leftOut')).toHaveLength(1);
+  // There and back: 2 × 2,222 m more.
+  expect(screen.getByText(/^5\.0\d km: ○ 1 left out, ● 1 moved$/)).toBeTruthy();
+  // The numbers stay those of the judged route.
+  expect(screen.getByLabelText('Distance 0.65 kilometres')).toBeTruthy();
+  await toggle(false);
+  expect(mockLines.get('track-1-0-0')).not.toEqual(received);
+});
+
+test('nothing about corrections where there are none', async () => {
+  await openList();
+  await press(/0\.65 kilometres/);
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(screen.queryByText(/corrected/)).toBeNull();
 });
 
 test('a recording that cannot be read does not hold up the others', async () => {
@@ -170,7 +227,7 @@ test('opens a recording on the map; back leads to the list and to the recorder',
   await press(/0\.65 kilometres/);
   expect(mockLines.get('track-1-0-0')).toHaveLength(66);
   expect(screen.getByLabelText('Distance 0.65 kilometres')).toBeTruthy();
-  expect(screen.getByLabelText('Duration 1 minute')).toBeTruthy();
+  expect(screen.getByLabelText('Duration 5 minutes')).toBeTruthy();
   expect(await androidBack()).toBe(true);
   expect(rows()).toHaveLength(2);
   expect(await androidBack()).toBe(true);

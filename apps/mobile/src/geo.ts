@@ -1,8 +1,14 @@
-import type { LatLon } from '@mkfa/core';
+import { isValidLatLon, type LatLon } from '@mkfa/core';
 
 export function toLineString(route: readonly LatLon[]): GeoJSON.LineString {
   return { type: 'LineString', coordinates: route.map(({ lat, lon }) => [lon, lat]) };
 }
+
+/** Those that have a place. */
+export const toMultiPoint = (points: readonly LatLon[]): GeoJSON.MultiPoint => ({
+  type: 'MultiPoint',
+  coordinates: points.filter(isValidLatLon).map(({ lat, lon }) => [lon, lat]),
+});
 
 /** West, south, east, north. Not meant for routes that cross the antimeridian. */
 export function bounds(route: readonly LatLon[]): [number, number, number, number] {

@@ -20,7 +20,7 @@ const more: Omit<Fix, 'id' | 'segment' | 'time' | 'lat' | 'lon'>[] = [
   { altitude: -35.38290000000001, speed: 0 },
   {},
 ];
-const fixes: Fix[] = walk(0, 90).map((fix, i) => ({
+const fixes: Fix[] = walk(0, 90, 1, 1).map((fix, i) => ({
   ...fix,
   id: 100 + 3 * i,
   segment: i < 50 ? 11 : i < 80 ? 12 : 15,

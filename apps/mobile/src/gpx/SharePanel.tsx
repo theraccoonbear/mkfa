@@ -69,7 +69,8 @@ export function SharePanel({
           <>
             <Text style={styles.title}>The file will contain:</Text>
             <Text style={styles.text}>
-              • the whole route on the map, with its start and end: {contents.points} points
+              • the whole route on the map, with its start and end: {contents.points} points as
+              received, not corrected
             </Text>
             {from !== undefined && to !== undefined && (
               <Text style={styles.text}>

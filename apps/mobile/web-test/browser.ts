@@ -5,6 +5,8 @@ export interface Page {
   /** Evaluates an expression in the page; promises are awaited. */
   evaluate(expression: string): Promise<unknown>;
   on(method: string, listener: (params: never) => void): void;
+  /** Closes the tab. The connection can end before the answer, so its end counts as one. */
+  close(): Promise<void>;
 }
 
 export async function openPage(endpoint: string, url = 'about:blank'): Promise<Page> {
@@ -46,6 +48,12 @@ export async function openPage(endpoint: string, url = 'about:blank'): Promise<P
   return {
     send,
     on: (method, listener) => listeners.set(method, listener),
+    async close() {
+      const closed = new Promise((resolve) => socket.addEventListener('close', resolve));
+      // Rejected when the tab is gone first; without a tab there is nobody to answer.
+      send('Page.close').catch(() => undefined);
+      await closed;
+    },
     async evaluate(expression) {
       const { result, exceptionDetails } = await send('Runtime.evaluate', {
         expression,

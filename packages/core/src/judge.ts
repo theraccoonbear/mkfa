@@ -1,4 +1,4 @@
-import { Chain, type Decision, JUMP, type Link } from './chain.ts';
+import { Chain, CHAIN_SETTINGS, type Decision, JUMP, type Link } from './chain.ts';
 import { distance } from './distance.ts';
 import { isValidLatLon, type LatLon } from './latlon.ts';
 import type { RecordedFix } from './recording.ts';
@@ -51,6 +51,14 @@ const FILL_METRES = 100;
 const ALTITUDE_ERROR = 12;
 const SLOPE = 0.6;
 const CLIMB = 0.2;
+
+/** Every number above. When one changes, what was calculated from judged routes is out of date. */
+export const JUDGEMENT_SETTINGS: readonly number[] = [
+  ...[FASTEST, SPAN, POSITION_ERROR, SUSTAINED, DOUBT, UNKNOWN_PACE, PACE_FIXES, PACE_KNOWN],
+  ...[PACE_WINDOW, HASTE, LEAP, STEP_ERROR, STEP_ERROR_GROWTH, REST_RADIUS, REST_SECONDS],
+  ...[REST_FIXES, WAY_SPEED, WAY_SECONDS, MAX_WINDOW, FILL_SECONDS, FILL_METRES],
+  ...[ALTITUDE_ERROR, SLOPE, CLIMB, ...CHAIN_SETTINGS],
+];
 
 export type SegmentedFix = RecordedFix & SegmentedPoint;
 
@@ -656,35 +664,4 @@ export function judgeFixes(fixes: Iterable<SegmentedFix>, paceWindow = PACE_WIND
   const judge = new Judge(paceWindow);
   const final = judge.add(fixes);
   return final.concat(judge.provisional());
-}
-
-/**
- * The fixes as judged: without those left out, and with the estimates in place
- * of what is wrong. A new segment begins at each jump, so that nothing connects
- * across it; segments are numbered from 1.
- */
-export function applyJudgements(
-  fixes: readonly SegmentedFix[],
-  judgements: readonly Judgement[],
-): SegmentedPoint[] {
-  const points: SegmentedPoint[] = [];
-  let segment = 0;
-  let last: number | undefined;
-  for (const [i, fix] of fixes.entries()) {
-    const { verdict, position, jump, altitude: judged } = judgements[i] as Judgement;
-    if (verdict === 'leftOut') continue;
-    if (fix.segment !== last || jump) segment++;
-    last = fix.segment;
-    const altitude = judged === undefined ? fix.altitude : judged;
-    const { lat, lon } = position ?? fix;
-    points.push({
-      time: fix.time,
-      lat,
-      lon,
-      ...(verdict === 'kept' && fix.accuracy !== undefined && { accuracy: fix.accuracy }),
-      ...(altitude !== undefined && altitude !== null && { altitude }),
-      segment,
-    });
-  }
-  return points;
 }

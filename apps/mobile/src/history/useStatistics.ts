@@ -2,6 +2,7 @@ import { loadGeoid, trackElevation, trackStats } from '@mkfa/core';
 import type { RouteStats, Track, TrackElevation } from '@mkfa/core';
 import { useEffect, useState } from 'react';
 import { maxGapOf, type Shown } from '../record/read';
+import { nextTask } from '../turns';
 
 export interface Statistics {
   readonly stats: RouteStats;
@@ -47,8 +48,6 @@ export function useStatistics(shown: Shown | undefined): Statistics | undefined 
 
   return statistics;
 }
-
-const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 const hasAltitude = ({ stretches }: Track) =>
   stretches.some((stretch) => stretch.some(({ altitude }) => Number.isFinite(altitude)));
