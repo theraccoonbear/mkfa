@@ -12,7 +12,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `apps/mobile/modules/recorder` | The recorder: Kotlin module (ADR-1005), the one for the browser (ADR-1059), their TypeScript interface and the stand-in for platforms without one |
 | `apps/mobile/src/land` | First screen of the browser build: the map, and whether a place is public land and who owns it (ADR-1058) |
 | `apps/mobile/src/history` | List of recordings, their summaries, the statistics of one (ADR-1041), and made-up examples (ADR-1040, ADR-1059) |
-| `apps/mobile/src/gpx` | Sharing a recording as a GPX file and opening one (ADR-1042) |
+| `apps/mobile/src/gpx` | Sharing a recording as a GPX file or as raw data (ADR-1076), and opening a GPX file (ADR-1042) |
 | `apps/mobile/e2e` | Tests of the recorder, the history, GPX files and the map on an emulator, and the stand-in for the tile server that the tests of all platforms use |
 | `server` | Fastify backend, its image and SQL migrations (ADR-1007) |
 | `compose.yaml` | The backend with PostGIS, for development and as the reference deployment |

@@ -16,7 +16,8 @@ import {
 import type { Recording, Recordings } from '../../modules/recorder';
 import { elapsedMs } from '../record/elapsed';
 import { maxGapOf } from '../record/read';
-import type { GpxFile } from './limits';
+import type { Format, GpxFile } from './limits';
+import { rawWriter } from './raw';
 
 /** Longest time in one go, so that the app still answers to touch. */
 const BUSY_MS = 40;
@@ -110,6 +111,7 @@ function summed({ recordings, withoutTime }: GpxRecordings): Preview {
   for (const recording of recordings) {
     const segments = recording.segments.map(({ endedAt: end, ...segment }, i) => ({
       id: i,
+      cause: segment.cause,
       startedAt: segment.startedAt,
       ...(end !== null && { endedAt: end }),
     }));
@@ -147,6 +149,7 @@ function summed({ recordings, withoutTime }: GpxRecordings): Preview {
 /** What a written file contains, for a look before it is shared. */
 export interface Contents {
   readonly points: number;
+  /** Above sea level, which only a GPX file has. */
   readonly elevations: boolean;
   readonly times: readonly [number, number] | undefined;
 }
@@ -155,17 +158,20 @@ export interface Contents {
 export async function writeRecording(
   source: Recordings,
   recording: Recording,
+  format: Format,
   append: (text: string) => Promise<void>,
   stopped: () => boolean,
 ): Promise<Contents | undefined> {
-  const writer = recordingWriter(await loadGeoid(), maxGapOf(recording));
+  const gpx =
+    format === 'gpx' ? recordingWriter(await loadGeoid(), maxGapOf(recording)) : undefined;
+  const writer = gpx ?? rawWriter(recording);
   for (let after = 0; !stopped();) {
     const fixes = await source.fixes(recording.id, after);
     const last = fixes.at(-1);
     if (!last) {
       await append(writer.end());
-      const { points, elevations, times } = writer;
-      return { points, elevations, times };
+      const { points, times } = writer;
+      return { points, elevations: gpx?.elevations ?? false, times };
     }
     await append(writer.add(fixes));
     after = last.id;

@@ -205,7 +205,12 @@ private fun Recording.toMap() = present(
   "endedAt" to endedAt,
   "imported" to segments.any { it.cause == Cause.IMPORT }.takeIf { it },
   "segments" to segments.map {
-    present("id" to it.id, "startedAt" to it.startedAt, "endedAt" to it.endedAt)
+    present(
+      "id" to it.id,
+      "cause" to it.cause.name,
+      "startedAt" to it.startedAt,
+      "endedAt" to it.endedAt,
+    )
   },
 )
 

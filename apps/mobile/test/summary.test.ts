@@ -9,8 +9,8 @@ const recording: Recording = {
   startedAt: T0,
   endedAt: T0 + 300_000,
   segments: [
-    { id: 1, startedAt: T0, endedAt: T0 + 100_000 },
-    { id: 2, startedAt: T0 + 200_000, endedAt: T0 + 300_000 },
+    { id: 1, cause: 'START', startedAt: T0, endedAt: T0 + 100_000 },
+    { id: 2, cause: 'RESUME', startedAt: T0 + 200_000, endedAt: T0 + 300_000 },
   ],
 };
 const source = (fixes: readonly Fix[], page: number, found: Recording | null = recording) => ({

@@ -84,6 +84,7 @@ const recorded = (id: number, seconds: number, summary?: Summary): Stored => ({
     segments: [
       {
         id: 1,
+        cause: 'START',
         startedAt: T0 + id * 86_400_000,
         endedAt: T0 + id * 86_400_000 + seconds * 1000,
       },
@@ -203,7 +204,7 @@ test('says when a recording could not be deleted', async () => {
 test('a running recording is mentioned and leads back to the recorder', async () => {
   state = {
     status: 'recording',
-    recording: { id: 3, startedAt: T0, segments: [{ id: 1, startedAt: T0 }] },
+    recording: { id: 3, startedAt: T0, segments: [{ id: 1, cause: 'START', startedAt: T0 }] },
   };
   await openList();
   expect(rows()).toHaveLength(2);
