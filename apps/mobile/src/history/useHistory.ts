@@ -37,7 +37,8 @@ export function useHistory(source: Recordings, active: boolean): History {
       let list: readonly FinishedRecording[];
       try {
         list = await source.finished();
-        const unfinished = recorder.available && (await recorder.state()).status !== 'idle';
+        const unfinished =
+          source === recorder && recorder.available && (await recorder.state()).status !== 'idle';
         if (!stopped) setHistory({ list, unfinished });
       } catch {
         if (!stopped) setHistory({ failed: true });

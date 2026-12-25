@@ -4,6 +4,8 @@ import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Attribution } from '../Attribution';
 import { Button } from '../Button';
+import { formatRadius } from '../format';
+import { useUnits, type Units } from '../units';
 import { askPosition, type Position } from './browserPosition';
 import { LandPanel } from './LandPanel';
 import { PlaceMap } from './PlaceMap.web';
@@ -12,15 +14,14 @@ import { useLandLookup } from './useLandLookup';
 /** Above this the middle of the circle says little about where one is. */
 const ROUGH_METRES = 100;
 
-const found = ({ accuracy }: Position) => {
-  const radius =
-    accuracy < 1000 ? `${Math.ceil(accuracy)} m` : `${(accuracy / 1000).toFixed(1)} km`;
+const found = ({ accuracy }: Position, units: Units) => {
+  const radius = formatRadius(accuracy, units);
   return accuracy > ROUGH_METRES
     ? `Position known only to about ${radius}: the answer is for the middle of the circle, which may not be where you are.`
     : `Position found, accurate to about ${radius}.`;
 };
 
-/** The first screen in the browser: a map, and whether a place on it is public land. */
+/** The first screen in the browser: a map, and who owns a place on it. */
 export function MapScreen({
   openRecord,
   openRecordings,
@@ -32,6 +33,7 @@ export function MapScreen({
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const beside = width > height;
+  const units = useUnits();
   const { land, ask } = useLandLookup();
   const [place, setPlace] = useState<LatLon>();
   const [position, setPosition] = useState<Position>();
@@ -47,7 +49,7 @@ export function MapScreen({
   const choose = useCallback(
     (next: LatLon) => {
       setPlace(next);
-      void ask(next);
+      ask(next);
     },
     [ask],
   );
@@ -56,7 +58,7 @@ export function MapScreen({
     const answer = await askPosition();
     if (left.current) return;
     if (typeof answer === 'string') return setMessage(answer);
-    setMessage(found(answer));
+    setMessage(found(answer, units));
     setPosition(answer);
     choose(answer);
   };
@@ -77,7 +79,7 @@ export function MapScreen({
         ]}
       >
         <Text role="heading" aria-level={1} style={styles.title}>
-          Is this public land?
+          Who owns this land?
         </Text>
         <View style={styles.buttons}>
           <Button label="Where am I" onPress={locate} />
@@ -95,7 +97,9 @@ export function MapScreen({
         <LandPanel land={land} retry={() => place && choose(place)} />
         <Text style={styles.small}>
           Privacy: when you tap the map or press “Where am I”, that place is sent from this browser
-          to the map service of PAD-US, which Esri hosts. The map itself comes from OpenFreeMap,
+          to the map service of PAD-US and, in Wisconsin and around Minneapolis and Saint Paul, to
+          the service with the county parcels: that of the State of Wisconsin or of the Metropolitan
+          Council in Minnesota. Esri hosts the first two. The map itself comes from OpenFreeMap,
           which can see the area shown. This page keeps no record of the places you ask about; the
           browser remembers only the area last looked at, to about a kilometre.
         </Text>

@@ -2,6 +2,7 @@ import {
   formatDistance,
   formatHeight,
   formatPace,
+  formatRadius,
   formatSpeed,
   spokenDistance,
   spokenHeight,
@@ -19,6 +20,8 @@ test('distances, heights and speeds in both units', () => {
   expect(formatHeight(304.8, 'mi')).toBe('1000 ft');
   expect(spokenHeight(-0.3048, 'mi')).toBe('-1 feet');
   expect(formatHeight(-0.2, 'km')).toBe('0 m');
+  expect(formatRadius(304.8, 'mi')).toBe('1000 ft');
+  expect(formatRadius(3218.688, 'mi')).toBe('2.0 mi');
   expect(formatSpeed(10, 'km')).toBe('36.0 km/h');
   expect(formatSpeed(1609.344 / 360, 'mi')).toBe('10.0 mph');
   expect(spokenSpeed(1609.344 / 360, 'mi')).toBe('10.0 miles per hour');

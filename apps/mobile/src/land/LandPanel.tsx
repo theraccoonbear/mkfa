@@ -2,45 +2,74 @@ import type { LandRecord } from '@mkfa/core/land';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../Button';
 import { describeCategory, headline } from './describe';
-import type { Land } from './useLandLookup';
+import type { Answer, Land } from './useLandLookup';
 
 const said = {
   none: 'Tap the map or press “Where am I” to ask about a place.',
-  asking: 'Asking PAD-US… This can take up to half a minute.',
   limited: 'Too many places in a short time. Wait a minute, then ask again.',
 };
 
-/** What PAD-US says about a place, with its source. Knows nothing of the map or the platform. */
+/** What the sources say about a place. Knows nothing of the map or the platform. */
 export function LandPanel({ land, retry }: { land: Land; retry: () => void }) {
-  const result = land.status === 'answered' ? land.result : undefined;
-  const again = land.status === 'limited' || result?.status === 'failed';
+  const answers = land.status === 'asked' ? land.answers : [];
+  const again = land.status === 'limited' || answers.some(({ status }) => status === 'failed');
+  const answered = answers.some(({ status }) => status === 'match' || status === 'unknown');
   return (
     <View style={styles.panel}>
       <Text role="status" accessibilityLiveRegion="polite" style={styles.headline}>
-        {land.status === 'answered' ? headline(land.result) : said[land.status]}
+        {land.status === 'asked' ? headline(land.answers) : said[land.status]}
       </Text>
       {again && <Button label="Try again" onPress={retry} plain />}
-      {result?.status === 'match' &&
-        result.records.map((record, i) => <Area key={i} record={record} />)}
-      {(result?.status === 'match' || result?.status === 'unknown') && (
-        <>
-          <Text style={styles.small}>
-            Boundaries are approximate and are not legal boundaries. Signs and rules at the place
-            come first.
-          </Text>
-          <Text style={styles.small}>
-            Source: {result.name}, data of {result.date}. {result.attribution}
-          </Text>
-        </>
+      {answers.map((answer) => (
+        <Source key={answer.id} answer={answer} />
+      ))}
+      {answered && (
+        <Text style={styles.small}>
+          Boundaries are approximate and are not legal boundaries. Signs and rules at the place come
+          first.
+        </Text>
       )}
     </View>
   );
 }
 
+function Source({ answer }: { answer: Answer }) {
+  const { name, status } = answer;
+  if (status === 'asking') return <Text style={styles.small}>Asking {name}…</Text>;
+  if (status === 'failed') return <Text style={styles.text}>The lookup in {name} failed.</Text>;
+  return (
+    <>
+      {status === 'match' &&
+        answer.records.map((record, i) =>
+          record.kind === 'parcel' ? (
+            <Parcel key={i} record={record} />
+          ) : (
+            <Area key={i} record={record} />
+          ),
+        )}
+      <Text style={styles.small}>
+        Source: {name}, data of {answer.date}.{status === 'unknown' && ' No entry for this place.'}{' '}
+        {answer.attribution}
+      </Text>
+    </>
+  );
+}
+
+function Parcel({ record: { owner, parcelId, county, date } }: { record: LandRecord }) {
+  const label = owner?.names && owner.names.length > 1 ? 'Owners' : 'Owner';
+  const rows: Row[] = [
+    [label, owner?.names?.join('; ')],
+    ['Parcel number', parcelId],
+    ['County', county],
+    ['Entry of', date],
+  ];
+  return <Entry title="Parcel" rows={rows} />;
+}
+
 function Area({ record }: { record: LandRecord }) {
   const { name, category, manager, owner, publicAccess, designation, date } = record;
   const who = [manager?.names?.join(', '), manager?.type && `(${manager.type})`];
-  const rows = [
+  const rows: Row[] = [
     ['Manager', who.filter(Boolean).join(' ')],
     ['Owner type', owner?.type],
     ['Public access', publicAccess],
@@ -48,10 +77,16 @@ function Area({ record }: { record: LandRecord }) {
     ['Designation', designation],
     ['Entry of', date],
   ];
+  return <Entry title={name ?? 'Area without a name'} rows={rows} />;
+}
+
+type Row = readonly [label: string, value: string | undefined];
+
+function Entry({ title, rows }: { title: string; rows: readonly Row[] }) {
   return (
     <View style={styles.area}>
       <Text role="heading" aria-level={2} style={styles.name}>
-        {name ?? 'Area without a name'}
+        {title}
       </Text>
       {rows.map(([label, value]) => (
         <Text key={label} style={styles.text}>

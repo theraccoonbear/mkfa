@@ -71,7 +71,7 @@ export function RecordingScreen({
   return (
     <View style={styles.screen}>
       <Header title={shown ? dateAndTime(shown.recording.startedAt) : 'Recording'} back={back} />
-      <ExamplesNotice />
+      <ExamplesNotice source={source} />
       <View style={[styles.content, beside && styles.row]}>
         <View style={styles.map}>
           {shown && (

@@ -44,7 +44,7 @@ A finished recording is to leave the app as a GPX file, and a GPX file from anot
 | `expo-document-picker` 58.0 | Choosing a file | The same on two platforms by hand |
 | `expo-file-system` 58.0 | Writing the export page by page | Already installed as a part of `expo` |
 
-**Browser build.** The export is a download, the import opens a file into the list in memory. The file stays in the page, and the screen says so.
+**Browser build.** The export is a download, the import adds to the recordings in the browser (ADR-1059), or to the list in memory where nothing can be recorded. The file is sent nowhere, and the screen says so.
 
 **iOS** has no recorder before M6. Sharing, choosing and "Open with" use the same code, but only the made-up recordings can be shared, and what is added is gone when the app is closed; the screen says so. Receiving through the share sheet needs an extension with an app group, and so an Apple account; it is off.
 

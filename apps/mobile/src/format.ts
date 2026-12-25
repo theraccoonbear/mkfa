@@ -25,6 +25,10 @@ export const spokenDistance = (metres: number, units: Units) =>
 export const formatHeight = (metres: number, units: Units) =>
   `${Math.round(metres / UNITS[units].small)} ${HEIGHTS[units].short}`;
 
+/** How far off a position may be. */
+export const formatRadius = (metres: number, units: Units) =>
+  metres < unitLength(units) ? formatHeight(metres, units) : formatDistance(metres, units, 1);
+
 export const spokenHeight = (metres: number, units: Units) =>
   `${Math.round(metres / UNITS[units].small)} ${HEIGHTS[units].long}`;
 

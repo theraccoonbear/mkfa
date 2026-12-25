@@ -1,10 +1,12 @@
 import type { LandRecord, SourceResult } from '@mkfa/core/land';
-import { render, screen } from '@testing-library/react-native';
+import { act, render, renderHook, screen } from '@testing-library/react-native';
 import geodesic from 'geographiclib-geodesic';
 import { circle } from '../src/geo';
-import { describeCategory, headline } from '../src/land/describe';
+import { describeCategory, headline as headlineOf } from '../src/land/describe';
 import { LandPanel } from '../src/land/LandPanel';
+import { useLandLookup, type Answer } from '../src/land/useLandLookup';
 import recordings from '../../../server/test/land/recordings/pad-us.json';
+import parcelsAt from '../../../server/test/land/recordings/wi-parcels.json';
 
 const source = { id: 'pad-us', name: 'PAD-US', date: '2025-06-04', attribution: 'USGS' };
 const match = (...records: Omit<LandRecord, 'kind'>[]): SourceResult => ({
@@ -12,6 +14,16 @@ const match = (...records: Omit<LandRecord, 'kind'>[]): SourceResult => ({
   status: 'match',
   records: records.map((record) => ({ kind: 'protected-area', ...record })),
 });
+const headline = (...answers: Answer[]) => headlineOf(answers);
+const county = { ...source, id: 'wi-parcels', name: 'Parcels' };
+const parcel = (...owners: LandRecord['owner'][]): SourceResult => ({
+  ...county,
+  status: 'match',
+  records: owners.map((owner) => ({ kind: 'parcel', ...(owner && { owner }) })),
+});
+const unknown: SourceResult = { ...source, status: 'unknown' };
+const failed: SourceResult = { id: 'pad-us', name: 'PAD-US', status: 'failed' };
+const asking: Answer = { id: 'pad-us', name: 'PAD-US', status: 'asking' };
 const PUBLIC = 'Public land, according to PAD-US.';
 
 /** The names that the service gives to the codes of a field. */
@@ -61,13 +73,93 @@ test('every category that can lie over private land says so', () => {
   expect(describeCategory(undefined)).toMatch(/private/);
 });
 
-test('unknown and failed are neither private nor each other', async () => {
-  const unknown = headline({ ...source, status: 'unknown' });
-  const failed = headline({ id: 'pad-us', name: 'PAD-US', status: 'failed' });
-  expect(unknown).toMatch(/^Unknown.*public or private/);
-  expect(failed).toMatch(/failed/);
-  expect(failed).not.toMatch(/unknown|private/i);
-  expect(headline(undefined)).toMatch(/^Unknown.*only the United States/);
+test('unknown and failed are neither private nor each other', () => {
+  expect(headline(unknown)).toMatch(/^Unknown.*public or private/);
+  expect(headline(failed)).toMatch(/failed/);
+  expect(headline(failed)).not.toMatch(/unknown|private/i);
+  expect(headline()).toMatch(/^Unknown.*only the United States/);
+  expect(headline({ ...county, status: 'unknown' }, unknown)).toBe(
+    'Unknown: the county parcel data and PAD-US have no entry for this place. The land can be public or private.',
+  );
+  expect(headline({ ...county, status: 'unknown' }, failed)).toBe(
+    'No answer for this place: the lookup in PAD-US failed.',
+  );
+});
+
+test('a public owner in the parcel data is enough, whatever PAD-US says', () => {
+  const state = parcel({ names: ['STATE OF WISCONSIN'], public: true });
+  const byParcel = 'Public land, according to the county parcel data.';
+  for (const other of [unknown, failed, asking]) expect(headline(state, other)).toBe(byParcel);
+  const park = match({ category: 'Fee', owner: { type: 'State' } });
+  expect(headline(state, park)).toBe(
+    'Public land, according to PAD-US and the county parcel data.',
+  );
+  expect(headline(parcel({ names: ['EXAMPLE LLC'] }), park)).toBe(PUBLIC);
+});
+
+test('any other owner is named, and nothing more is claimed', () => {
+  const said = (...owners: string[][]) =>
+    headline(parcel(...owners.map((names) => ({ names }))), unknown);
+  const by = 'according to the county parcel data.';
+  expect(said(['EXAMPLE LLC'])).toBe(`Owned by EXAMPLE LLC, ${by}`);
+  expect(said(['EXAMPLE A', 'EXAMPLE B'], ['EXAMPLE A'])).toBe(
+    `Owned by EXAMPLE A and EXAMPLE B, ${by}`,
+  );
+  expect(said(['A'], ['B'], ['C'], ['D'])).toBe(`Owned by A and 3 others, ${by}`);
+  const mixed = parcel({ names: ['DANE COUNTY'], public: true }, { names: ['EXAMPLE LLC'] });
+  expect(headline(mixed, unknown)).toMatch(/^Owned by DANE COUNTY and EXAMPLE LLC/);
+  expect(headline(parcel(undefined), unknown)).toMatch(/names no owner/);
+});
+
+test('while a source is asked, the others are shown and nothing is unknown yet', async () => {
+  expect(headline({ ...county, status: 'unknown' }, asking)).toMatch(/^Asking/);
+  const answers = [parcel({ names: ['EXAMPLE A', 'EXAMPLE B'] }), asking];
+  await render(<LandPanel land={{ status: 'asked', answers }} retry={() => undefined} />);
+  expect(screen.getByText(/^Owned by EXAMPLE A and EXAMPLE B/)).toBeTruthy();
+  expect(screen.getByText('Owners: EXAMPLE A; EXAMPLE B')).toBeTruthy();
+  expect(screen.getByText('Asking PAD-US…')).toBeTruthy();
+  expect(screen.queryByText('Try again')).toBeNull();
+});
+
+const landmark = { lat: 43.0747, lon: -89.3842 };
+test.each([
+  ['PAD-US is silent', 'services.arcgis.com', 'match', 'asking'],
+  ['the parcel service is silent', 'services3.arcgis.com', 'asking', 'unknown'],
+])('%s: the other source is shown at once', async (_name, silent, parcels, padUs) => {
+  // Another metre each time, because answers are kept.
+  landmark.lat += 0.00001;
+  let hangUp: (error: Error) => void = () => undefined;
+  const fetcher = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = String(input);
+    const all: { url: string; form: string; response: unknown }[] = [...recordings, ...parcelsAt];
+    const query = url.endsWith('/query');
+    if (query && url.includes(`//${silent}/`)) {
+      return new Promise<Response>((_resolve, reject) => (hangUp = reject));
+    }
+    const found = all.find(
+      (one) => one.url === url && (!query || one.form.includes(encodeURIComponent('-89.3842'))),
+    );
+    return new Response(JSON.stringify(found?.response));
+  });
+  const { result } = await renderHook(() => useLandLookup());
+  await act(async () => {
+    result.current.ask(landmark);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  const { land } = result.current;
+  expect(land.status === 'asked' && land.answers.map(({ id, status }) => [id, status])).toEqual([
+    ['wi-parcels', parcels],
+    ['pad-us', padUs],
+  ]);
+  // The silent source fails in the end, and says so.
+  await act(async () => {
+    hangUp(new Error('gone'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(result.current.land).toMatchObject({
+    answers: expect.arrayContaining([expect.objectContaining({ status: 'failed' })]),
+  });
+  fetcher.mockRestore();
 });
 
 test('the panel shows each area, the source with its date, and that boundaries are approximate', async () => {
@@ -80,7 +172,7 @@ test('the panel shows each area, the source with its date, and that boundaries a
     },
     { category: 'Approved, Proclamation or Extent Boundary' },
   );
-  await render(<LandPanel land={{ status: 'answered', result }} retry={() => undefined} />);
+  await render(<LandPanel land={{ status: 'asked', answers: [result] }} retry={() => undefined} />);
   for (const part of [
     /can be private\.$/,
     'Example Easement',

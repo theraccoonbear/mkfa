@@ -1,27 +1,37 @@
 import { useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { recorder, type Access } from '../../modules/recorder';
 import { Attribution } from '../Attribution';
 import { Button } from '../Button';
+import { formatRadius } from '../format';
 import { summarize } from '../history/summary';
 import { Numbers } from '../Numbers';
 import { TrackMap } from '../RouteMap';
-import { blockerOf, explanations, type Blocker } from './access';
+import { useUnits } from '../units';
+import { blockerOf, type Blocker } from './access';
 import { elapsedMs } from './elapsed';
 import { RecordingUnavailable } from './RecordingUnavailable';
+import { beforeStart, cutOffBy, explanations, failure } from './texts';
 import { useRecording } from './useRecording';
 
-export function RecordScreen({ openRecordings }: { openRecordings: () => void }) {
+interface Ways {
+  readonly openRecordings: () => void;
+  /** To the map, where that is the first screen. */
+  readonly openMap?: (() => void) | undefined;
+}
+
+export function RecordScreen({ openRecordings, openMap }: Ways) {
   return recorder.available ? (
-    <Recorder openRecordings={openRecordings} />
+    <Recorder openRecordings={openRecordings} openMap={openMap} />
   ) : (
     <RecordingUnavailable openRecordings={openRecordings} />
   );
 }
 
-function Recorder({ openRecordings }: { openRecordings: () => void }) {
+function Recorder({ openRecordings, openMap }: Ways) {
   const insets = useSafeAreaInsets();
+  const units = useUnits();
   const { state, shown, now, failed, act, show } = useRecording();
   const [blocked, setBlocked] = useState<{ by: Blocker; canAskAgain: boolean }>();
   const [notice, setNotice] = useState<string>();
@@ -68,15 +78,28 @@ function Recorder({ openRecordings }: { openRecordings: () => void }) {
     return act(async () => show(null));
   };
 
-  if (!state) return failed ? <Text style={styles.failed}>{FAILED}</Text> : null;
-  const { status, problem } = state;
+  if (!state) return failed ? <Text style={styles.failed}>{failure}</Text> : null;
+  const { status, problem, elsewhere = false } = state;
   const running = status === 'recording';
+  const accuracy = shown?.last?.accuracy ?? 0;
   const messages = [
-    failed && FAILED,
+    failed && failure,
+    ...(status === 'idle' && !blocked ? beforeStart : []),
+    elsewhere &&
+      'Another tab or window of this browser is recording this route. Pause or stop it there.',
     status === 'interrupted' && interruption(shown?.last?.time),
     problem === 'locationOff' && 'Location is switched off: nothing is being recorded.',
     problem === 'storage' &&
       'The route cannot be saved: nothing is being recorded. Is the storage full?',
+    problem === 'denied' &&
+      'The browser no longer allows this page your location: nothing is being recorded.',
+    problem === 'noPosition' &&
+      'No position is arriving: nothing is being recorded until one does. This works best outdoors.',
+    running && state.screenMayTurnOff && 'Keep the screen on: this browser does not do it for you.',
+    running &&
+      accuracy > ROUGH_M &&
+      `The position is only accurate to about ${formatRadius(accuracy, units)}, so the route and its distance ` +
+        'are not reliable. A phone outdoors does better than a computer.',
     running &&
       !problem &&
       !shown?.last &&
@@ -128,25 +151,29 @@ function Recorder({ openRecordings }: { openRecordings: () => void }) {
         <View style={styles.buttons}>
           {blocked && <Remedy {...blocked} ask={() => begin(true)} />}
           {status === 'idle' && !blocked && <Button label="Start" onPress={() => begin(false)} />}
-          {running && <Button label="Pause" onPress={pause} plain />}
+          {running && !elsewhere && <Button label="Pause" onPress={pause} plain />}
           {(status === 'paused' || status === 'interrupted') && !blocked && (
             <Button label="Resume" onPress={() => begin(false)} />
           )}
-          {status !== 'idle' && <Button label="Stop" onPress={stop} plain={!running} />}
+          {status !== 'idle' && !elsewhere && (
+            <Button label="Stop" onPress={stop} plain={!running} />
+          )}
           {blocked && <Button label="Not now" onPress={() => setBlocked(undefined)} plain />}
           {!blocked && <Button label="Recordings" onPress={openHistory} plain />}
+          {!blocked && openMap && <Button label="Map" onPress={openMap} plain />}
         </View>
       </View>
     </View>
   );
 }
 
-const FAILED = 'The recorder does not answer.';
+/** Metres from which on an accuracy is worth a warning. */
+const ROUGH_M = 100;
 
 function interruption(lastFix: number | undefined): string {
   const until = lastFix === undefined ? '' : ` at ${new Date(lastFix).toLocaleTimeString()}`;
   return (
-    `The recording was interrupted${until}: the app was closed or the device restarted. ` +
+    `The recording was interrupted${until}: ${cutOffBy}. ` +
     'What was recorded until then is kept. Resume or stop it.'
   );
 }
@@ -158,7 +185,8 @@ function Remedy({ by, canAskAgain, ask }: { by: Blocker; canAskAgain: boolean; a
     return <Button label="Location settings" onPress={() => recorder.openLocationSettings()} />;
   }
   if (by === 'ask') return <Button label="Continue" onPress={ask} />;
-  return canAskAgain ? (
+  // No page can open the settings of its browser, but asking again finds out what they say now.
+  return canAskAgain || Platform.OS === 'web' ? (
     <Button label="Ask again" onPress={ask} />
   ) : (
     <Button label="App settings" onPress={() => Linking.openSettings()} />
