@@ -17,6 +17,7 @@ export function RecordingsScreen({
   openExamples,
   openFile,
   back,
+  openRecorder = back,
 }: {
   source: Recordings;
   covered: boolean;
@@ -25,6 +26,8 @@ export function RecordingsScreen({
   openExamples?: (() => void) | undefined;
   /** Lets the user choose a GPX file. */
   openFile?: (() => void) | undefined;
+  /** To the unfinished recording. */
+  openRecorder?: () => void;
   back: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -52,7 +55,7 @@ export function RecordingsScreen({
                   <Text style={styles.text}>
                     One recording is not finished. It is listed here once it is stopped.
                   </Text>
-                  <Button label="Show it" onPress={back} plain />
+                  <Button label="Show it" onPress={openRecorder} plain />
                 </View>
               )}
             </>

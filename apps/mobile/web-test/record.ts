@@ -43,11 +43,11 @@ export async function checkRecorder({
       setting,
       origin: new URL(url).origin,
     });
-  const load = async () => {
+  const load = async (path = '#/record') => {
     const loaded = new Promise<void>((resolve) => page.on('Page.loadEventFired', () => resolve()));
     await page.send('Page.navigate', { url: 'about:blank' });
     await loaded;
-    await page.send('Page.navigate', { url });
+    await page.send('Page.navigate', { url: `${url}${path}` });
   };
   const fixes = `new Promise((resolve, reject) => {
     const open = indexedDB.open(${JSON.stringify(`mkfa${new URL(url).pathname}`)});
@@ -86,8 +86,10 @@ export async function checkRecorder({
   await size(390, 844);
   await allow('denied');
   await place(0);
-  await load();
-  await becomes(labels, ['Start', 'Recordings'], 'the recorder is the first screen');
+  await load('');
+  await becomes(labels, ['Where am I', 'Record', 'Recordings'], 'the map leads to the recorder');
+  await press('Record');
+  await becomes(labels, ['Start', 'Recordings', 'Map'], 'the recorder');
   for (const text of ['only while the page is open', 'sent nowhere', 'private window']) {
     assert.equal(await page.evaluate(says(text)), true, `said before Start: ${text}`);
   }
@@ -101,6 +103,8 @@ export async function checkRecorder({
   assert.equal(await page.evaluate(says('Examples: these recordings are made up')), true);
   await press('Back');
   await press('Back');
+  await press('Record');
+  await becomes(labels, ['Start', 'Recordings', 'Map'], 'the recorder again');
 
   await press('Start');
   await becomes(
@@ -113,7 +117,7 @@ export async function checkRecorder({
   await press('Ask again');
   await arrives(0);
   running();
-  await becomes(labels, ['Pause', 'Stop', 'Recordings'], 'it records');
+  await becomes(labels, ['Pause', 'Stop', 'Recordings', 'Map'], 'it records');
   await walk(0, 500);
   await new Promise((resolve) => setTimeout(resolve, 1500));
   const seen = await look('web-test-recorder-live');
@@ -136,20 +140,30 @@ export async function checkRecorder({
   await press('Follow');
   await becomes(`${labels}.includes('Follow')`, false, 'it follows again');
 
+  // It goes on under the map, and the list leads back to it.
+  await press('Map');
+  await place(600);
+  await arrives(600);
+  expected += 100;
+  await press('Recordings');
+  await becomes(says('One recording is not finished'), true, 'the list mentions it');
+  await press('Show it');
+  await becomes(labels, ['Pause', 'Stop', 'Recordings', 'Map'], 'back at the recorder');
+
   // Another tab sees it and cannot disturb it.
-  const other = await openPage('http://127.0.0.1:9222', url);
+  const other = await openPage('http://127.0.0.1:9222', `${url}#/record`);
   for (let tries = 0; !(await other.evaluate(says('Another tab or window'))); tries++) {
     assert.ok(tries < 40, 'another tab knows who records');
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  assert.equal(await other.evaluate(`${labels}.join()`), 'Recordings');
+  assert.equal(await other.evaluate(`${labels}.join()`), 'Recordings,Map');
   await other.send('Page.close');
   await page.send('Page.bringToFront');
   await becomes('document.visibilityState', 'visible', 'the first tab is in front again');
 
   await press('Pause');
   rests();
-  await becomes(labels, ['Resume', 'Stop', 'Recordings'], 'paused');
+  await becomes(labels, ['Resume', 'Stop', 'Recordings', 'Map'], 'paused');
   await place(2000);
   await press('Resume');
   await arrives(2000);
@@ -158,7 +172,7 @@ export async function checkRecorder({
 
   // Loaded again in the middle, as if the page had crashed: the time counts, the way does not.
   await load();
-  await becomes(labels, ['Resume', 'Stop', 'Recordings'], 'interrupted');
+  await becomes(labels, ['Resume', 'Stop', 'Recordings', 'Map'], 'interrupted');
   assert.equal(await page.evaluate(says('The recording was interrupted at')), true);
   await look('web-test-recorder-interrupted');
   await place(4000, { accuracy: 1400 });
@@ -169,7 +183,7 @@ export async function checkRecorder({
   await walk(4000, 4200);
   await press('Stop');
   rests();
-  await becomes(labels, ['Start', 'Recordings'], 'stopped');
+  await becomes(labels, ['Start', 'Recordings', 'Map'], 'stopped');
   await look('web-test-recorder-stopped');
   await press('Recordings');
   await becomes(`${labels}.length`, 3, 'one recording, without examples');
@@ -193,6 +207,36 @@ export async function checkRecorder({
   await press('Delete');
   await becomes(`${fixes}.then((all) => all.length)`, 0, 'its fixes are gone too');
 
+  // A file that is opened stays after a reload.
+  const time = (s: number) => new Date(Date.UTC(2026, 4, 1, 12) + s * 1000).toISOString();
+  const points = [0, 1000].map((metres, i) => {
+    const { latitude, longitude } = at(metres);
+    return `<trkpt lat="${latitude}" lon="${longitude}"><time>${time(i * 600)}</time></trkpt>`;
+  });
+  const gpx = `<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="test"><trk><trkseg>${points.join('')}</trkseg></trk></gpx>`;
+  await press('Open GPX file');
+  await page.evaluate(`(() => {
+    const files = new DataTransfer();
+    files.items.add(new File([${JSON.stringify(gpx)}], 'x.gpx'));
+    const input = document.querySelector('input[type=file]');
+    input.files = files.files;
+    input.dispatchEvent(new Event('change'));
+  })()`);
+  await becomes(says('2 points, from'), true, 'the file is read');
+  assert.equal(await page.evaluate(says('gone after a reload')), false);
+  await press('Add to recordings');
+  await becomes(labels, ['Back', 'Download as GPX', 'Delete recording'], 'it is added');
+  await load('#/recordings');
+  await becomes(
+    `!!document.body?.innerText.includes('1.00 km')`,
+    true,
+    'it is there after a reload',
+  );
+  await press('kilometres');
+  await press('Delete recording');
+  await press('Delete');
+  await becomes(`${fixes}.then((all) => all.length)`, 0, 'it is deleted');
+
   // A browser with Apple's engine gives altitudes above sea level (ADR-1059).
   await page.send('Page.addScriptToEvaluateOnNewDocument', {
     source:
@@ -200,7 +244,7 @@ export async function checkRecorder({
   });
   await place(0, { altitude: 300, altitudeAccuracy: 4 });
   await load();
-  await becomes(labels, ['Start', 'Recordings'], 'the recorder again');
+  await becomes(labels, ['Start', 'Recordings', 'Map'], 'the recorder again');
   await look('web-test-recorder-wide');
   await press('Start');
   await arrives(0);
@@ -211,5 +255,5 @@ export async function checkRecorder({
   // The grid that ships with the app is off by up to a metre nearly everywhere (ADR-1036).
   assert.ok(Math.abs(altitude - (300 + GEOID_HEIGHT)) < 1, `above the ellipsoid: ${altitude}`);
   await press('Stop');
-  await becomes(labels, ['Start', 'Recordings'], 'stopped');
+  await becomes(labels, ['Start', 'Recordings', 'Map'], 'stopped');
 }

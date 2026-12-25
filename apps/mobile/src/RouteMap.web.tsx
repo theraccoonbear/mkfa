@@ -1,8 +1,8 @@
 import type { LatLon } from '@mkfa/core';
-import { getVersion, Map, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
+import type { GeoJSONSource, Map } from 'maplibre-gl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
+import { createMap, uncached } from './browserMap';
 import { bounds, toLineString } from './geo';
 import { MapNotice } from './MapNotice';
 import {
@@ -13,12 +13,6 @@ import {
   type Padding,
 } from './mapStyle';
 import { useMapStyle } from './useMapStyle';
-
-const uncached: RequestInit = { cache: 'no-cache' };
-
-// Metro cannot bundle MapLibre's worker, so `npm run web:worker` puts it beside
-// the page. The version keeps a cached worker from meeting a newer library.
-setWorkerUrl(`${process.env['EXPO_BASE_URL'] ?? ''}/maplibre-gl-worker.mjs?v=${getVersion()}`);
 
 /** RouteMap for the browser. The credit is drawn by Attribution. */
 export function RouteMap({ route }: { route: readonly LatLon[] }) {
@@ -101,11 +95,10 @@ function LineMap({
 
   useEffect(() => {
     if (!container.current) return;
-    const created = new Map({ container: container.current, attributionControl: false });
-    created.on('style.load', () => {
-      created.addSource('route', { type: 'geojson', data: data.current });
-      created.addLayer({ id: 'route-line', type: 'line', source: 'route', ...routeLine });
-      created.addLayer({
+    const created = createMap({ container: container.current }, reports, (map) => {
+      map.addSource('route', { type: 'geojson', data: data.current });
+      map.addLayer({ id: 'route-line', type: 'line', source: 'route', ...routeLine });
+      map.addLayer({
         id: 'last-point',
         type: 'circle',
         source: 'route',
@@ -117,13 +110,7 @@ function LineMap({
           'circle-stroke-width': 2,
         },
       });
-      reports.styleLoaded();
     });
-    created.on('error', (event) => {
-      if ('sourceId' in event) reports.dataFailed();
-      else reports.styleFailed();
-    });
-    created.on('idle', reports.finished);
     // Only a movement by hand comes from an event of the browser.
     created.on('movestart', ({ originalEvent }) => originalEvent && setMoved(true));
     map.current = created;

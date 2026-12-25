@@ -1,0 +1,120 @@
+import type { LatLon } from '@mkfa/core';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Attribution } from '../Attribution';
+import { Button } from '../Button';
+import { askPosition, type Position } from './browserPosition';
+import { LandPanel } from './LandPanel';
+import { PlaceMap } from './PlaceMap.web';
+import { useLandLookup } from './useLandLookup';
+
+/** Above this the middle of the circle says little about where one is. */
+const ROUGH_METRES = 100;
+
+const found = ({ accuracy }: Position) => {
+  const radius =
+    accuracy < 1000 ? `${Math.ceil(accuracy)} m` : `${(accuracy / 1000).toFixed(1)} km`;
+  return accuracy > ROUGH_METRES
+    ? `Position known only to about ${radius}: the answer is for the middle of the circle, which may not be where you are.`
+    : `Position found, accurate to about ${radius}.`;
+};
+
+/** The first screen in the browser: a map, and whether a place on it is public land. */
+export function MapScreen({
+  openRecord,
+  openRecordings,
+}: {
+  /** Absent where nothing can be recorded. */
+  openRecord?: (() => void) | undefined;
+  openRecordings: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const beside = width > height;
+  const { land, ask } = useLandLookup();
+  const [place, setPlace] = useState<LatLon>();
+  const [position, setPosition] = useState<Position>();
+  const [message, setMessage] = useState<string>();
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
+
+  const choose = useCallback(
+    (next: LatLon) => {
+      setPlace(next);
+      void ask(next);
+    },
+    [ask],
+  );
+  const locate = async () => {
+    setMessage('Asking the browser for the position…');
+    const answer = await askPosition();
+    if (left.current) return;
+    if (typeof answer === 'string') return setMessage(answer);
+    setMessage(found(answer));
+    setPosition(answer);
+    choose(answer);
+  };
+
+  return (
+    <View style={[styles.screen, beside && styles.row]}>
+      <View style={styles.map}>
+        <PlaceMap place={place} position={position} choose={choose} />
+        <View style={styles.attribution}>
+          <Attribution />
+        </View>
+      </View>
+      <ScrollView
+        style={beside ? styles.side : styles.below}
+        contentContainerStyle={[
+          styles.panel,
+          { paddingRight: insets.right + 12, paddingBottom: insets.bottom + 12 },
+        ]}
+      >
+        <Text role="heading" aria-level={1} style={styles.title}>
+          Is this public land?
+        </Text>
+        <View style={styles.buttons}>
+          <Button label="Where am I" onPress={locate} />
+          {openRecord && <Button label="Record" onPress={openRecord} plain />}
+          <Button label="Recordings" onPress={openRecordings} plain />
+        </View>
+        <Text role="status" style={message === undefined ? undefined : styles.text}>
+          {message}
+        </Text>
+        {place && (
+          <Text style={styles.text}>
+            Place asked about: {place.lat.toFixed(5)}, {place.lon.toFixed(5)}
+          </Text>
+        )}
+        <LandPanel land={land} retry={() => place && choose(place)} />
+        <Text style={styles.small}>
+          Privacy: when you tap the map or press “Where am I”, that place is sent from this browser
+          to the map service of PAD-US, which Esri hosts. The map itself comes from OpenFreeMap,
+          which can see the area shown. This page keeps no record of the places you ask about; the
+          browser remembers only the area last looked at, to about a kilometre.
+        </Text>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  row: { flexDirection: 'row' },
+  map: { flex: 1 },
+  attribution: { position: 'absolute', right: 0, bottom: 0 },
+  side: { flexGrow: 0, width: '42%', maxWidth: 400 },
+  // Of a fixed height, so that the map does not move under a finger when an answer comes.
+  below: { flexGrow: 0, flexShrink: 0, height: '48%' },
+  panel: { gap: 12, paddingTop: 12, paddingLeft: 12 },
+  title: { color: 'black', fontSize: 20, fontWeight: '600' },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  text: { color: 'black', fontSize: 15 },
+  small: { color: '#495057', fontSize: 13 },
+});

@@ -1,7 +1,6 @@
+import { padUs, type LandSource, type SourceAnswer } from '@mkfa/core/land';
 import { expect, test, vi } from 'vitest';
 import { landLookup, type LookupOptions } from '../../src/land/lookup.ts';
-import { padUs } from '../../src/land/pad-us.ts';
-import type { LandSource, SourceAnswer } from '../../src/land/source.ts';
 import { wisconsinParcels } from '../../src/land/wisconsin-parcels.ts';
 import { recordingLogger } from '../logs.ts';
 import { LANDMARKS } from './landmarks.ts';

@@ -13,15 +13,21 @@ import { RecordingUnavailable } from './RecordingUnavailable';
 import { beforeStart, cutOffBy, explanations, failure } from './texts';
 import { useRecording } from './useRecording';
 
-export function RecordScreen({ openRecordings }: { openRecordings: () => void }) {
+interface Ways {
+  readonly openRecordings: () => void;
+  /** To the map, where that is the first screen. */
+  readonly openMap?: (() => void) | undefined;
+}
+
+export function RecordScreen({ openRecordings, openMap }: Ways) {
   return recorder.available ? (
-    <Recorder openRecordings={openRecordings} />
+    <Recorder openRecordings={openRecordings} openMap={openMap} />
   ) : (
     <RecordingUnavailable openRecordings={openRecordings} />
   );
 }
 
-function Recorder({ openRecordings }: { openRecordings: () => void }) {
+function Recorder({ openRecordings, openMap }: Ways) {
   const insets = useSafeAreaInsets();
   const { state, shown, now, failed, act, show } = useRecording();
   const [blocked, setBlocked] = useState<{ by: Blocker; canAskAgain: boolean }>();
@@ -151,6 +157,7 @@ function Recorder({ openRecordings }: { openRecordings: () => void }) {
           )}
           {blocked && <Button label="Not now" onPress={() => setBlocked(undefined)} plain />}
           {!blocked && <Button label="Recordings" onPress={openHistory} plain />}
+          {!blocked && openMap && <Button label="Map" onPress={openMap} plain />}
         </View>
       </View>
     </View>

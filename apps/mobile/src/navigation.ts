@@ -1,5 +1,9 @@
+import { Platform } from 'react-native';
+
 /** Every screen but the first has one parent, where "back" leads (ADR-1040). */
 export type Screen =
+  /** Only in the browser, where it is the first screen (ADR-1058). */
+  | { readonly name: 'map' }
   | { readonly name: 'record' }
   | { readonly name: 'recordings' }
   | { readonly name: 'recording'; readonly id: number }
@@ -9,7 +13,7 @@ export type Screen =
   /** A GPX file that has been opened, before it is added. */
   | { readonly name: 'import' };
 
-export const HOME: Screen = { name: 'record' };
+export const HOME: Screen = Platform.OS === 'web' ? { name: 'map' } : { name: 'record' };
 
 export interface Navigation {
   readonly screen: Screen;
@@ -22,8 +26,10 @@ export interface Navigation {
 
 export function parentOf(screen: Screen): Screen | undefined {
   switch (screen.name) {
-    case 'record':
+    case 'map':
       return undefined;
+    case 'record':
+      return HOME.name === 'record' ? undefined : HOME;
     case 'recordings':
       return HOME;
     case 'recording':
@@ -43,8 +49,10 @@ export function lineage(screen: Screen): Screen[] {
 
 export function pathOf(screen: Screen): string {
   switch (screen.name) {
-    case 'record':
+    case 'map':
       return '';
+    case 'record':
+      return HOME.name === 'record' ? '' : 'record';
     case 'recordings':
       return 'recordings';
     case 'recording':
@@ -60,6 +68,7 @@ export function pathOf(screen: Screen): string {
 
 /** The first screen for a path that means nothing. */
 export function screenAt(path: string): Screen {
+  if (path === 'record') return { name: 'record' };
   if (path === 'recordings') return { name: 'recordings' };
   if (path === 'recordings/import') return { name: 'import' };
   if (path === 'examples') return { name: 'examples' };

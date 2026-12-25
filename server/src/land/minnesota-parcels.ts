@@ -1,8 +1,15 @@
 import type { LatLon } from '@mkfa/core';
-import { ArcgisLayer, type Attributes } from './arcgis.ts';
-import { dayOf, present, text } from './fields.ts';
+import {
+  ArcgisLayer,
+  dayOf,
+  present,
+  text,
+  type Attributes,
+  type LandRecord,
+  type LandSource,
+  type Party,
+} from '@mkfa/core/land';
 import { isPublicBody } from './minnesota-public-bodies.ts';
-import type { LandRecord, LandSource, Party } from './source.ts';
 
 const SERVICE = 'https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcels/FeatureServer';
 /** No mailing address, tax or value fields: nothing here needs them. */

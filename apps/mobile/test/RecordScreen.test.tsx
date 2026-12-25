@@ -263,6 +263,14 @@ test('says so where nothing can be recorded', async () => {
   jest.restoreAllMocks();
 });
 
+test('leads to the map where there is one', async () => {
+  const openMap = jest.fn();
+  await render(<RecordScreen openRecordings={openRecordings} openMap={openMap} />);
+  await tick();
+  await press('Map');
+  expect(openMap).toHaveBeenCalledTimes(1);
+});
+
 test('what another tab records can be watched but not stopped', async () => {
   stored = walk(0, 26);
   state = {

@@ -9,7 +9,8 @@ import { useIncomingFile } from './gpx/useIncomingFile';
 import { examples } from './history/examples';
 import { RecordingScreen } from './history/RecordingScreen';
 import { RecordingsScreen } from './history/RecordingsScreen';
-import { HOME, lineage, pathOf, type Screen } from './navigation';
+import { MapScreen } from './land/MapScreen';
+import { lineage, parentOf, pathOf, type Screen } from './navigation';
 import { RecordScreen } from './record/RecordScreen';
 import { useNavigation } from './useNavigation';
 
@@ -36,8 +37,20 @@ export function App() {
 
   const show = (layer: Screen, covered: boolean) => {
     switch (layer.name) {
+      case 'map':
+        return (
+          <MapScreen
+            openRecord={recorder.available ? () => open({ name: 'record' }) : undefined}
+            openRecordings={() => open({ name: 'recordings' })}
+          />
+        );
       case 'record':
-        return <RecordScreen openRecordings={() => open({ name: 'recordings' })} />;
+        return (
+          <RecordScreen
+            openRecordings={() => open({ name: 'recordings' })}
+            openMap={parentOf(layer) && back}
+          />
+        );
       case 'recordings':
         return (
           <RecordingsScreen
@@ -50,6 +63,9 @@ export function App() {
                 : undefined
             }
             openFile={() => void choose()}
+            openRecorder={
+              parentOf(layer)?.name === 'record' ? back : () => open({ name: 'record' })
+            }
             back={back}
           />
         );
@@ -88,7 +104,8 @@ export function App() {
   // The recorder stays under the other screens, so that going back to it never
   // waits for the fixes to be read again. Without one there is nothing to keep.
   const layers = lineage(screen).filter(
-    (layer) => layer.name === screen.name || layer.name !== HOME.name || recorder.available,
+    ({ name }) =>
+      name === screen.name || (name !== 'map' && (name !== 'record' || recorder.available)),
   );
   return (
     <SafeAreaProvider>

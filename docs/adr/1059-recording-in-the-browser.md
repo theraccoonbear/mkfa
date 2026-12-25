@@ -18,7 +18,7 @@ Read on 2026-12-25:
 
 ## Decision
 
-**Same interface.** `recorder.web.ts` implements `Recorder`, so the screens are those of Android. Only the texts differ (`texts.web.ts`). It needs geolocation, IndexedDB and Web Locks; a browser without them shows the made-up route as before.
+**Same interface.** `recorder.web.ts` implements `Recorder`, so the screens are those of Android. Only the texts differ (`texts.web.ts`). It needs geolocation, IndexedDB and Web Locks; a browser without them has no button "Record" on the map (ADR-1058) and lists the examples. Recording goes on under the other screens of the page.
 
 **Storage.** `browser/store.ts` follows `RecordingStore.kt`: one transaction per fix with [`durability: 'strict'`](https://developer.mozilla.org/en-US/docs/Web/API/IDBTransaction/durability), a unique index that allows one unfinished recording, append-only migrations. Segments are stored inside their recording. The page asks for [persistent storage](https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/persist) when recording begins; the browser may refuse.
 
