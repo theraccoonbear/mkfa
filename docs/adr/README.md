@@ -27,4 +27,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1042](1042-gpx-files-in-the-app.md) | Accepted | GPX files are shown before they are shared or added, and an imported recording has a segment cause of its own |
 | [1043](1043-upload-and-download-of-recordings.md) | Accepted | Recordings are uploaded in numbered pieces and downloaded by a cursor per account |
 | [1058](1058-the-browser-asks-pad-us-itself.md) | Accepted; extended to the county parcels on 2026-12-25 (#69) | The browser build opens on a map and asks the land sources itself |
+| [1059](1059-recording-in-the-browser.md) | Accepted | The browser records while the page is open, one tab at a time, into IndexedDB |
 <!-- adr-index:end -->

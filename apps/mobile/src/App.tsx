@@ -10,7 +10,7 @@ import { examples } from './history/examples';
 import { RecordingScreen } from './history/RecordingScreen';
 import { RecordingsScreen } from './history/RecordingsScreen';
 import { MapScreen } from './land/MapScreen';
-import { lineage, pathOf, type Screen } from './navigation';
+import { lineage, parentOf, pathOf, type Screen } from './navigation';
 import { RecordScreen } from './record/RecordScreen';
 import { useNavigation } from './useNavigation';
 
@@ -45,19 +45,43 @@ export function App() {
           />
         );
       case 'record':
-        return <RecordScreen openRecordings={() => open({ name: 'recordings' })} />;
+        return (
+          <RecordScreen
+            openRecordings={() => open({ name: 'recordings' })}
+            openMap={parentOf(layer) && back}
+          />
+        );
       case 'recordings':
         return (
           <RecordingsScreen
             source={source}
             covered={covered}
             open={(id) => open({ name: 'recording', id })}
+            openExamples={
+              Platform.OS === 'web' && recorder.available
+                ? () => open({ name: 'examples' })
+                : undefined
+            }
             openFile={() => void choose()}
+            openRecorder={
+              parentOf(layer)?.name === 'record' ? back : () => open({ name: 'record' })
+            }
             back={back}
           />
         );
       case 'recording':
         return <RecordingScreen source={source} id={layer.id} back={back} />;
+      case 'examples':
+        return (
+          <RecordingsScreen
+            source={examples}
+            covered={covered}
+            open={(id) => open({ name: 'example', id })}
+            back={back}
+          />
+        );
+      case 'example':
+        return <RecordingScreen source={examples} id={layer.id} back={back} />;
       case 'import':
         return (
           <ImportScreen

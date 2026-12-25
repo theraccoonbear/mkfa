@@ -14,14 +14,20 @@ export function RecordingsScreen({
   source,
   covered,
   open,
+  openExamples,
   openFile,
   back,
+  openRecorder = back,
 }: {
   source: Recordings;
   covered: boolean;
   open: (id: number) => void;
+  /** Offered while there are no recordings. */
+  openExamples?: (() => void) | undefined;
   /** Lets the user choose a GPX file. */
-  openFile: () => void;
+  openFile?: (() => void) | undefined;
+  /** To the unfinished recording. */
+  openRecorder?: () => void;
   back: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -29,7 +35,7 @@ export function RecordingsScreen({
   return (
     <View style={styles.screen}>
       <Header title="Recordings" back={back} />
-      <ExamplesNotice />
+      <ExamplesNotice source={source} />
       {failed && <Text style={styles.message}>The recordings cannot be read.</Text>}
       {list && (
         <FlatList
@@ -39,20 +45,31 @@ export function RecordingsScreen({
           ItemSeparatorComponent={Separator}
           ListHeaderComponent={
             <>
-              <View style={styles.actions}>
-                <Button label="Open GPX file" onPress={openFile} plain />
-              </View>
+              {openFile && (
+                <View style={styles.actions}>
+                  <Button label="Open GPX file" onPress={openFile} plain />
+                </View>
+              )}
               {unfinished && (
                 <View style={styles.unfinished}>
                   <Text style={styles.text}>
                     One recording is not finished. It is listed here once it is stopped.
                   </Text>
-                  <Button label="Show it" onPress={back} plain />
+                  <Button label="Show it" onPress={openRecorder} plain />
                 </View>
               )}
             </>
           }
-          ListEmptyComponent={<Text style={styles.message}>There are no recordings yet.</Text>}
+          ListEmptyComponent={
+            <>
+              <Text style={styles.message}>There are no recordings yet.</Text>
+              {openExamples && (
+                <View style={styles.examples}>
+                  <Button label="Show made-up examples" onPress={openExamples} plain />
+                </View>
+              )}
+            </>
+          }
           contentContainerStyle={{
             paddingLeft: insets.left,
             paddingRight: insets.right,
@@ -106,6 +123,7 @@ const Separator = () => <View style={styles.separator} />;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   message: { padding: 16, color: 'black', fontSize: 16 },
+  examples: { flexDirection: 'row', paddingHorizontal: 16 },
   actions: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 8 },
   unfinished: { gap: 12, padding: 16, backgroundColor: '#f1f3f5' },
   row: {

@@ -12,6 +12,7 @@ import { MAP_STYLE_URL, plainColour } from '../src/mapStyle.ts';
 import { syntheticRoute } from '../src/syntheticRoute.ts';
 import { openPage } from './browser.ts';
 import { checkGpx } from './gpx.ts';
+import { checkRecorder } from './record.ts';
 import { answerLand, checkLand, LAND_SERVICES } from './land.ts';
 import { answer, ground, land, SERVICE, STYLE_URL } from '../e2e/stand-in.mts';
 
@@ -98,6 +99,10 @@ await page.send('Emulation.setDeviceMetricsOverride', {
   deviceScaleFactor: 1,
   mobile: false,
 });
+// Without locks nothing can be recorded, so that the list has the examples.
+const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', {
+  source: 'delete Navigator.prototype.locks',
+});
 async function open(state: typeof down, path = '') {
   down = state;
   styleRequests = [];
@@ -170,15 +175,19 @@ async function wait(
   colour: keyof typeof colours,
   { routeStays = false, area = width * height, name = 'web-test' } = {},
 ): Promise<Seen> {
+  // The route is drawn tile by tile, so it counts once two looks give the same.
+  let before = '';
   if (routeStays) {
     frames = [];
     await page.send('Page.startScreencast', { format: 'png' });
   }
   for (let tries = 0; ; tries++) {
     const seen = await look(name);
+    const settled = before === JSON.stringify(where(seen));
+    before = JSON.stringify(where(seen));
     const drawn = seen.route > 500;
     if (routeStays) assert.ok(drawn, 'the route stays while the map changes');
-    if (seen[colour] > area / 2 && drawn) {
+    if (seen[colour] > area / 2 && drawn && settled) {
       if (routeStays) await checkFrames(name);
       return seen;
     }
@@ -249,6 +258,11 @@ try {
 
   await open('nothing');
   await becomes('document.querySelectorAll("canvas").length', 1, 'the map is there');
+  // The canvas is there before the request arrives here, so the map is drawn first.
+  for (let tries = 0; (await look('web-test-first')).land < 100_000; tries++) {
+    assert.ok(tries < 60, 'the first map is drawn');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
   assert.equal(styleRequests.length, 1, 'the map asks for its style once');
 
   let metres = 0;
@@ -340,11 +354,15 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 1000));
   assert.equal(await notice(), null);
   assert.deepEqual(errors, [], 'the page logged errors');
+
+  await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+  await checkRecorder({ page, url: `${origin}${base}/`, press, labels, becomes, look });
+  assert.deepEqual(errors, [], 'the page logged errors');
 } catch (error) {
   console.error(`FAIL ${base}/`, error, errors);
   process.exit(1);
 }
 console.log(
-  `ok   ${base}/ shows the map, answers from PAD-US, the credit and the recordings, with a network and without`,
+  `ok   ${base}/ shows the map, answers from PAD-US, the credit and the recordings, with a network and without, and records`,
 );
 process.exit(0);

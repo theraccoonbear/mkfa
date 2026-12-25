@@ -7,6 +7,9 @@ export type Screen =
   | { readonly name: 'record' }
   | { readonly name: 'recordings' }
   | { readonly name: 'recording'; readonly id: number }
+  /** The made-up recordings, apart from the real ones. */
+  | { readonly name: 'examples' }
+  | { readonly name: 'example'; readonly id: number }
   /** A GPX file that has been opened, before it is added. */
   | { readonly name: 'import' };
 
@@ -30,8 +33,11 @@ export function parentOf(screen: Screen): Screen | undefined {
     case 'recordings':
       return HOME;
     case 'recording':
+    case 'examples':
     case 'import':
       return { name: 'recordings' };
+    case 'example':
+      return { name: 'examples' };
   }
 }
 
@@ -51,6 +57,10 @@ export function pathOf(screen: Screen): string {
       return 'recordings';
     case 'recording':
       return `recordings/${screen.id}`;
+    case 'examples':
+      return 'examples';
+    case 'example':
+      return `examples/${screen.id}`;
     case 'import':
       return 'recordings/import';
   }
@@ -61,6 +71,8 @@ export function screenAt(path: string): Screen {
   if (path === 'record') return { name: 'record' };
   if (path === 'recordings') return { name: 'recordings' };
   if (path === 'recordings/import') return { name: 'import' };
-  const id = /^recordings\/(\d{1,15})$/.exec(path)?.[1];
-  return id === undefined ? HOME : { name: 'recording', id: Number(id) };
+  if (path === 'examples') return { name: 'examples' };
+  const [, list, id] = /^(recordings|examples)\/(\d{1,15})$/.exec(path) ?? [];
+  if (id === undefined) return HOME;
+  return { name: list === 'examples' ? 'example' : 'recording', id: Number(id) };
 }
