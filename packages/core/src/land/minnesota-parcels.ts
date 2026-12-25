@@ -1,15 +1,8 @@
-import type { LatLon } from '@mkfa/core';
-import {
-  ArcgisLayer,
-  dayOf,
-  present,
-  text,
-  type Attributes,
-  type LandRecord,
-  type LandSource,
-  type Party,
-} from '@mkfa/core/land';
+import type { LatLon } from '../latlon.ts';
+import { ArcgisLayer, type Attributes } from './arcgis.ts';
+import { dayOf, present, text } from './fields.ts';
 import { isPublicBody } from './minnesota-public-bodies.ts';
+import type { LandRecord, LandSource, Party } from './source.ts';
 
 const SERVICE = 'https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcels/FeatureServer';
 /** No mailing address, tax or value fields: nothing here needs them. */
@@ -34,7 +27,7 @@ const ATTRIBUTION =
   'Provided as is, without warranty; not suitable for legal, engineering or surveying purposes. ' +
   'Dakota County disclaimer: https://dakotacountymn.gov/residents/home-property/gis-data';
 
-/** Parcels and owners in three Minnesota counties. Off by default: see ADR-1019. */
+/** Parcels and owners in three Minnesota counties (ADR-1019). */
 export function minnesotaParcels(fetcher: typeof fetch): LandSource {
   const counties = COUNTIES.map((area) => ({
     area,

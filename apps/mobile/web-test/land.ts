@@ -1,17 +1,30 @@
-/** The part of page.ts that looks at the first screen: the map and the lookups in PAD-US. */
+/** The part of page.ts that looks at the first screen: the map and the lookups of a place. */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { LANDMARKS } from '../../../server/test/land/landmarks.ts';
 import type { Recording } from '../../../server/test/land/replay.ts';
 import type { Page } from './browser.ts';
 
-const recordings: Recording[] = JSON.parse(
-  await readFile(
-    new URL('../../../server/test/land/recordings/pad-us.json', import.meta.url),
-    'utf8',
-  ),
-);
-export const LAND_SERVICE = 'https://services.arcgis.com/';
+const recorded = async (id: string): Promise<Recording[]> =>
+  JSON.parse(
+    await readFile(
+      new URL(`../../../server/test/land/recordings/${id}.json`, import.meta.url),
+      'utf8',
+    ),
+  );
+const recordings = (
+  await Promise.all(['pad-us', 'wi-parcels', 'mn-metro-parcels'].map(recorded))
+).flat();
+export const LAND_SERVICES = [
+  'https://services.arcgis.com/',
+  'https://services3.arcgis.com/',
+  'https://arcgis.metc.state.mn.us/',
+];
+
+/** A place where the services answer as at the Capitol, but with a made-up private owner. */
+const MADE_UP = { lat: 43.2, lon: -89.6 };
+const isMadeUp = ({ x, y }: { x: number; y: number }) =>
+  Math.hypot(x - MADE_UP.lon, y - MADE_UP.lat) < 0.001;
 
 const pointOf = (form: string) => {
   const geometry = new URLSearchParams(form).get('geometry');
@@ -20,13 +33,17 @@ const pointOf = (form: string) => {
 
 /** What the service answered at the landmark nearby, or undefined for a request it was never sent. */
 export function answerLand(url: string, form: string): unknown {
-  const point = pointOf(form);
-  return recordings.find((recorded) => {
+  const asked = pointOf(form);
+  const madeUp = asked !== undefined && isMadeUp(asked);
+  const point = madeUp ? { x: LANDMARKS.capitol.lon, y: LANDMARKS.capitol.lat } : asked;
+  const response = recordings.find((recorded) => {
     if (recorded.url !== url) return false;
     const at = pointOf(recorded.form);
     if (!point || !at) return !point && !at && recorded.form === form;
     return Math.hypot(point.x - at.x, point.y - at.y) < 0.001;
   })?.response;
+  if (!madeUp) return response;
+  return JSON.parse(JSON.stringify(response).replace('STATE OF WISCONSIN', 'EXAMPLE OWNER'));
 }
 
 interface Tools {
@@ -121,8 +138,14 @@ export async function checkLand(tools: Tools): Promise<void> {
   const here = { latitude: lat, longitude: lon, accuracy: 300 };
   await page.send('Emulation.setGeolocationOverride', here);
   await press('Where am I');
-  await shows('Public land, according to PAD-US.');
+  await shows('Public land, according to PAD-US and the county parcel data.');
   for (const part of [
+    'Owner: WIS DEPT NATL RESOURCES',
+    'Parcel number: 002-0563-00000',
+    'County: SAUK',
+    'Entry of: 2026-02-20',
+    'Source: Wisconsin Statewide Parcels, data of 2026-12-23',
+    'Wisconsin Land Information Program',
     'Position known only to about 300 m',
     'Devils Lake State Park-Iansr',
     'Manager: State Department of Natural Resources (State)',
@@ -135,7 +158,7 @@ export async function checkLand(tools: Tools): Promise<void> {
     await shows(part);
   }
   await until('position', 100, 'web-test-position-phone');
-  assert.equal(asked.length, 2, 'one lookup asks for the layer and for the place');
+  assert.equal(asked.length, 4, 'one lookup asks each source for the layer and for the place');
   assert.deepEqual(pointOf(asked.find((form) => pointOf(form)) ?? ''), { x: lon, y: lat });
   const kept = String(await page.evaluate("localStorage.getItem('mkfa.last-place')"));
   assert.match(
@@ -146,11 +169,32 @@ export async function checkLand(tools: Tools): Promise<void> {
   await size(1280, 800);
   await until('position', 100, 'web-test-position-desktop');
 
-  // The last place looked at, and a place without an entry.
+  // The last place looked at, where only the parcel data has an entry, in both states.
   await openAt(LANDMARKS.capitol, 'nothing');
   await until('land', 300_000, 'web-test-last-place');
   await tapMiddle();
-  await shows('Unknown: PAD-US has no entry for this place.');
+  await shows('Public land, according to the county parcel data.');
+  await shows('Owner: STATE OF WISCONSIN');
+  await openAt(LANDMARKS.minnesotaCapitol, 'nothing');
+  await until('land', 300_000, 'web-test-minnesota');
+  await tapMiddle();
+  await shows('Public land, according to the county parcel data.');
+  for (const part of ['Owner: STATE OF MN PM', 'County: Ramsey', 'Dakota County disclaimer']) {
+    await shows(part);
+  }
+  await until('land', 300_000, 'web-test-minnesota');
+
+  // A private owner, and a place without an entry.
+  await openAt(MADE_UP, 'nothing');
+  await until('land', 300_000, 'web-test-owner');
+  await tapMiddle();
+  await shows('Owned by EXAMPLE OWNER, according to the county parcel data.');
+  assert.equal(await page.evaluate(text('Public land,')), false);
+  await until('land', 300_000, 'web-test-owner');
+  await openAt(LANDMARKS.lakeHarriet, 'nothing');
+  await until('land', 300_000, 'web-test-unknown');
+  await tapMiddle();
+  await shows('Unknown: the county parcel data and PAD-US have no entry for this place.');
   assert.equal(await page.evaluate(text('Public land,')), false);
   await until('land', 300_000, 'web-test-unknown');
 
@@ -188,7 +232,7 @@ export async function checkLand(tools: Tools): Promise<void> {
   await look('web-test-land-offline');
   restore();
   await press('Try again');
-  await shows('Public land, according to PAD-US.');
+  await shows('Public land, according to PAD-US and the county parcel data.');
   await until('land', 100_000, 'web-test-land-back');
 
   await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: stored });

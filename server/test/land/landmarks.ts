@@ -25,7 +25,15 @@ export const LANDMARKS = {
 } as const;
 
 export const PLACES: Record<string, readonly (keyof typeof LANDMARKS)[]> = {
-  'pad-us': ['arches', 'maroonBells', 'capitol', 'devilsLake'],
+  'pad-us': [
+    'arches',
+    'maroonBells',
+    'capitol',
+    'devilsLake',
+    'minnehaha',
+    'lakeHarriet',
+    'minnesotaCapitol',
+  ],
   'wi-parcels': ['capitol', 'mudLake', 'devilsLake', 'effigyMounds'],
   'mn-metro-parcels': [
     'minnehaha',

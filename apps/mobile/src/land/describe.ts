@@ -1,4 +1,5 @@
-import type { LandRecord, SourceResult } from '@mkfa/core/land';
+import type { LandRecord } from '@mkfa/core/land';
+import type { Answer } from './useLandLookup';
 
 /** PAD-US's types of owner that are government bodies. Tribal land is not public land. */
 const GOVERNMENT = [
@@ -15,19 +16,48 @@ function isPublic({ category, owner, manager }: LandRecord): boolean {
   return category === 'Fee' && holder !== undefined && GOVERNMENT.includes(holder);
 }
 
-/** The answer in a sentence. `undefined` stands for a place that the source does not cover. */
-export function headline(result: SourceResult | undefined): string {
-  if (!result) return 'Unknown: PAD-US covers only the United States and its territories.';
-  switch (result.status) {
-    case 'failed':
-      return 'The lookup failed, so there is no answer for this place.';
-    case 'unknown':
-      return 'Unknown: PAD-US has no entry for this place. It has gaps, so the land can be public or private.';
-    case 'match':
-      return result.records.some(isPublic)
-        ? 'Public land, according to PAD-US.'
-        : 'Inside a listed area, but PAD-US does not show public ownership here. The land can be private.';
+const PARCELS = 'the county parcel data';
+
+/** "A, B and C". */
+const list = (parts: readonly string[]) =>
+  parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+
+const nameOf = ({ id }: Answer) => (id === 'pad-us' ? 'PAD-US' : PARCELS);
+
+/** The answers of all sources in a sentence. A source that has not answered is never "unknown". */
+export function headline(answers: readonly Answer[]): string {
+  const records = answers.flatMap((answer) => (answer.status === 'match' ? answer.records : []));
+  const areas = records.filter(({ kind }) => kind === 'protected-area');
+  const parcels = records.filter(({ kind }) => kind === 'parcel');
+  const names = [...new Set(parcels.flatMap(({ owner }) => owner?.names ?? []))];
+  const publicBy = [
+    areas.some(isPublic) && 'PAD-US',
+    // Every one, because parcels lie on top of each other where a building has several owners.
+    parcels.length > 0 && parcels.every(({ owner }) => owner?.public) && PARCELS,
+  ].filter((source) => source !== false);
+
+  if (publicBy.length > 0) return `Public land, according to ${list(publicBy)}.`;
+  if (names.length > 3) {
+    return `Owned by ${names[0]} and ${names.length - 1} others, according to ${PARCELS}.`;
   }
+  if (names.length > 0) return `Owned by ${list(names)}, according to ${PARCELS}.`;
+  if (answers.some(({ status }) => status === 'asking')) {
+    return 'Asking… This can take up to half a minute.';
+  }
+  if (areas.length > 0) {
+    return 'Inside a listed area, but PAD-US does not show public ownership here. The land can be private.';
+  }
+  if (parcels.length > 0) return 'The county parcel data has this parcel, but names no owner.';
+  const failed = answers.filter(({ status }) => status === 'failed');
+  if (failed.length > 0) {
+    return failed.length === answers.length
+      ? 'The lookup failed, so there is no answer for this place.'
+      : `No answer for this place: the lookup in ${list(failed.map(nameOf))} failed.`;
+  }
+  if (answers.length === 0) {
+    return 'Unknown: PAD-US covers only the United States and its territories.';
+  }
+  return `Unknown: ${list(answers.map(nameOf))} ${answers.length > 1 ? 'have' : 'has'} no entry for this place. The land can be public or private.`;
 }
 
 const CATEGORIES: Record<string, string> = {
