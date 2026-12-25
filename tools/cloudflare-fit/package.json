@@ -1,0 +1,10 @@
+{
+  "name": "@mkfa/cloudflare-fit",
+  "private": true,
+  "type": "module",
+  "description": "Measures whether the backend fits Cloudflare's free plan (ADR-1055)",
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1"
+  }
+}
