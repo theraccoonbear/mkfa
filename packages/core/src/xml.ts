@@ -87,8 +87,27 @@ function dereference(reference: string, at: number): string {
 }
 
 export function readXml(input: string, handler: XmlHandler): void {
-  const invalid = input.search(INVALID_CHAR);
-  if (invalid >= 0) throw new XmlError('character not allowed in XML', invalid);
+  for (const step of readXmlInSteps(input, handler)) void step;
+}
+
+/** Characters checked, and tags read, between two steps. */
+const STEP_LENGTH = 1 << 18;
+const STEP_TAGS = 250;
+
+/**
+ * readXml for a caller that has something else to do in between: yields the
+ * offset it has come to, first of a check of all characters, then of the reading.
+ */
+export function* readXmlInSteps(input: string, handler: XmlHandler): Generator<number, void> {
+  for (let start = 0; start < input.length;) {
+    let end = Math.min(start + STEP_LENGTH, input.length);
+    // Not between the two halves of a character.
+    if (end < input.length && (input.charCodeAt(end) & 0xfc00) === 0xdc00) end++;
+    const invalid = input.slice(start, end).search(INVALID_CHAR);
+    if (invalid >= 0) throw new XmlError('character not allowed in XML', start + invalid);
+    start = end;
+    yield 0;
+  }
 
   const open: Element[] = [];
   let pos = input.charCodeAt(0) === 0xfeff ? 1 : 0;
@@ -246,7 +265,8 @@ export function readXml(input: string, handler: XmlHandler): void {
       throw new XmlError('invalid XML declaration', start);
     }
   }
-  while (pos < input.length) {
+  for (let tags = 1; pos < input.length; tags++) {
+    if (tags % STEP_TAGS === 0) yield pos;
     const next = input.indexOf('<', pos);
     readText(next < 0 ? input.length : next);
     if (next >= 0) readMarkup();

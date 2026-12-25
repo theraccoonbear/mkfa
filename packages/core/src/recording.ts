@@ -48,21 +48,23 @@ export interface FixPiece {
 
 const LATEST = Date.UTC(10_000, 0) - 1;
 /** Far beyond anything real, but some receivers report 4294967 m for "unknown". */
-const LARGEST = 1e9;
+export const LARGEST_AMOUNT = 1e9;
 
 const within = (min: number, max: number) => (value: unknown) =>
   typeof value === 'number' && value >= min && value <= max;
 const orNull = (check: (value: unknown) => boolean) => (value: unknown) =>
   value === null || check(value);
-const isTime = (value: unknown) => Number.isInteger(value) && within(0, LATEST)(value);
-const isAmount = orNull(within(0, LARGEST));
+/** Whole milliseconds from 1970 to 9999. */
+export const isRecordableTime = (value: unknown) =>
+  Number.isInteger(value) && within(0, LATEST)(value);
+const isAmount = orNull(within(0, LARGEST_AMOUNT));
 
 const FIELDS: { readonly [K in keyof FixPiece]: (value: unknown) => boolean } = {
-  time: isTime,
+  time: isRecordableTime,
   lat: within(-90, 90),
   lon: within(-180, 180),
   accuracy: isAmount,
-  altitude: orNull(within(-LARGEST, LARGEST)),
+  altitude: orNull(within(-LARGEST_AMOUNT, LARGEST_AMOUNT)),
   altitudeAccuracy: isAmount,
   speed: isAmount,
   speedAccuracy: isAmount,
@@ -81,15 +83,16 @@ function hasExactly(value: unknown, keys: readonly string[]): value is Record<st
 export function isSyncedRecording(value: unknown): value is SyncedRecording {
   if (!hasExactly(value, ['startedAt', 'endedAt', 'segments'])) return false;
   const { startedAt, endedAt, segments } = value;
-  if (!isTime(startedAt) || !isTime(endedAt) || !Array.isArray(segments)) return false;
+  if (!isRecordableTime(startedAt) || !isRecordableTime(endedAt) || !Array.isArray(segments))
+    return false;
   if (segments.length > MAX_SEGMENTS) return false;
   const valid = segments.every(
     (segment: unknown, i) =>
       hasExactly(segment, ['cause', 'startedAt', 'endedAt', 'fixes']) &&
       (SEGMENT_CAUSES as readonly unknown[]).includes(segment.cause) &&
       (segment.cause === 'START') === (i === 0) &&
-      isTime(segment.startedAt) &&
-      orNull(isTime)(segment.endedAt) &&
+      isRecordableTime(segment.startedAt) &&
+      orNull(isRecordableTime)(segment.endedAt) &&
       Number.isInteger(segment.fixes) &&
       within(0, MAX_FIXES)(segment.fixes),
   );
