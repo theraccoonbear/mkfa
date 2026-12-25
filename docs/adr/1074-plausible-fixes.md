@@ -1,0 +1,92 @@
+# ADR-1074: Fixes are judged by the cheapest explanation at the pace of the moment
+
+- **Status:** Accepted
+- **Date:** 2026-12-25
+
+## Context
+
+A flaky receiver gives a hiker 700 mph, and the app draws and counts it (#74). The errors are seldom single points: the receiver slides away over dozens of fixes, stays there, and catches up in steps that get shorter. The fixes of such a group agree with each other, so a look at the neighbours does not find them. The owner decided: foot travel only, 12 mph (5.4 m/s) as the ceiling, and below it a limit that follows the pace of the moment, from a short window and not from an average over the whole route.
+
+What others do, read on 2026-12-25:
+
+- [OsmAnd](https://github.com/osmandapp/OsmAnd/blob/732d1f6df9095bd09f872a8c8a3f6072443ba676/OsmAnd/src/net/osmand/plus/plugins/monitoring/SavingTrackHelper.java#L596) drops fixes below a distance or speed or above an accuracy that the user sets. [OpenTracks](https://github.com/OpenTracksApp/OpenTracks/blob/3c23a9f5400c7b5b914a221469d76cc019a18296/src/main/java/de/dennisguse/opentracks/services/TrackRecordingManager.java#L197) has a threshold for the accuracy and begins a new segment after a long step. Both trust what the receiver says about itself.
+- [GraphHopper](https://github.com/graphhopper/graphhopper/blob/772ddedf264eea2f11d046e94c88236af807ee1c/map-matching/src/main/java/com/graphhopper/matching/MapMatching.java#L398) thins the fixes and matches them to roads, which a hiker off the road does not have.
+- [GPSBabel's Kalman filter](https://github.com/GPSBabel/gpsbabel/blob/6b0822b81ac054c1b7792e8adbcb955d93baa662/kalman.cc) first removes what is too fast from the last accepted point, with one greatest speed for the track, chosen from its median speed. Then it smooths, which moves every fix.
+- A [Hampel filter](https://www.mathworks.com/help/signal/ref/hampel.html) compares with the median of a window, so a group longer than half of it wins. A Kalman filter with a [Rauch-Tung-Striebel smoother](https://filterpy.readthedocs.io/en/latest/kalman/KalmanFilter.html), or [several models at once](https://filterpy.readthedocs.io/en/latest/kalman/IMMEstimator.html), needs a decision about outliers before it, and moves good fixes too.
+- [Custers and others](https://doi.org/10.1145/3347146.3359363) look for the largest set of fixes in which each can be reached from the one before at a greatest speed, as a longest path. A group counts only by its size, whether it agrees with itself or not. In their experiments this beats greedy filters. [MoveTk](https://github.com/movetk/movetk) implements it.
+
+Two simple methods are the baseline, both at 8 mph plus 5 m. **Forward** keeps what can be reached from the last kept fix. **Hindsight** is the longest path of Custers and others.
+
+## Decision
+
+**The longest path, with prices** (`chain.ts`). Leaving a fix out has a price, a step between two kept ones that is hard to explain has another, and the cheapest explanation of all fixes wins. No step costs more than a jump, the price of about 60 fixes. So a wrong group goes, but a position that stays far away for longer is believed, with a jump before it that is never connected.
+
+**Two passes** (`judge.ts`). The first knows only the ceiling. What it keeps tells the pace: the median speed in a window of 120 s around each fix. The second decides again about all fixes, with a limit from that pace: twice the pace plus 0.5 m/s for a short burst, 1.4 times plus 0.5 m/s for a step of 30 s or more, never above the ceiling. What exceeds it has a price by the metre, so a sprint, which really gets somewhere, is cheaper to keep than to leave out.
+
+- Speeds are judged over 10 s where there are fixes for it, with 10 m for the error of the positions, 5 m against the pace.
+- A slide must not raise its own limit. So no speed counts towards the pace within 60 s of a wrong fix, and until enough is known again the last pace holds.
+- **Rest:** what stays within 12 m for 90 s is moved to its middle, as is what follows within 12 m of that.
+- **Altitudes** go through the same choice on their own: 12 m, 0.6 m for each metre on the ground and 0.2 m/s are allowed.
+
+**Judgement.** Each fix is `kept`, `moved` with an estimated position, or `leftOut`, with a reason. A wrong fix is moved to the line between its neighbours when they are at most 60 s or 100 m apart and the way between them fits the pace. A fix with a wrong time is left out. The stored fixes are only read.
+
+**While recording,** `Judge.add` returns the judgements that have become final, and `provisional()` the rest as it stands. Together they equal the judgement of all fixes at once, by construction: `judgeFixes` is the same code.
+
+**Accuracy** only makes a fix cheaper to leave out when it is worse than 50 m. A good one is no evidence, since bad receivers claim it for wrong fixes. **The measured speed** is not used, because GPX files have none and its own errors are unknown. Each segment is judged alone.
+
+## Result
+
+Synthetic routes from a public landmark, with the errors of #74 from a seeded generator; mean of 20 seeds that were not used to choose the constants. `scripts/dev.sh node packages/core/tools/judge-report.ts` prints this with the errors of position and climb, for a fix every 30 s, and for other windows. Distance: raw / forward / hindsight / this method. Caught: hindsight / this method.
+
+| Case | Distance off, 1 s | Wrong caught, 1 s | Distance off, 1 to 30 s | Wrong caught, 1 to 30 s |
+|---|---|---|---|---|
+| clean walk | 0.5% / 0.5% / 0.5% / 0.5% | - / - | 0.3% / 0.3% / 0.3% / 0.3% | - / - |
+| clean run | 0.1% / 0.1% / 0.1% / 0.1% | - / - | 0.4% / 0.4% / 0.4% / 0.4% | - / - |
+| clean switchbacks | 0.9% / 0.9% / 0.9% / 0.9% | - / - | 6.8% / 6.8% / 6.8% / 6.8% | - / - |
+| walk, run, walk | 0.1% / 0.1% / 0.1% / 0.1% | - / - | 0.2% / 0.2% / 0.2% / 0.2% | - / - |
+| sprint of 15 s | 0.3% / 0.3% / 0.3% / 0.3% | - / - | 0.4% / 0.4% / 0.4% / 0.4% | - / - |
+| tunnel of 2 min | 0.2% / 0.2% / 0.2% / 0.2% | - / - | 0.4% / 0.4% / 0.4% / 0.4% | - / - |
+| single jumps | 859.7% / 0.5% / 0.5% / 0.5% | 100.0% / 100.0% | 849.6% / 0.3% / 0.3% / 0.3% | 100.0% / 100.0% |
+| groups of 2 to 10 | 281.7% / 0.5% / 0.5% / 0.5% | 100.0% / 100.0% | 249.0% / 3.2% / 0.3% / 0.3% | 100.0% / 100.0% |
+| groups of 11 to 30 | 153.6% / 1.0% / 0.6% / 0.4% | 99.0% / 100.0% | 153.9% / 14.0% / 6.5% / 2.1% | 84.6% / 94.7% |
+| near groups, 20 to 50 m | 14.4% / 8.6% / 2.5% / 2.0% | 82.1% / 88.3% | 12.1% / 9.5% / 9.6% / 8.1% | 12.2% / 18.1% |
+| bad start | 81.6% / 59.8% / 0.6% / 0.6% | 100.0% / 100.0% | 77.7% / 51.7% / 4.9% / 4.9% | 95.0% / 95.0% |
+| slide, then catching up | 166.8% / 42.0% / 12.0% / 8.3% | 84.3% / 88.6% | 147.5% / 14.3% / 4.7% / 2.0% | 92.1% / 95.1% |
+| slide that gathers speed | 180.4% / 39.8% / 29.0% / 15.9% | 59.3% / 75.2% | 181.9% / 8.8% / 8.8% / 5.0% | 84.7% / 90.8% |
+| several leaps | 349.5% / 1.5% / 0.5% / 0.5% | 100.0% / 100.0% | 321.4% / 14.1% / 7.5% / 3.3% | 89.8% / 94.8% |
+| slide at 3 to 5 m/s | 12.2% / 12.2% / 12.2% / 12.2% | 0.0% / 0.0% | 11.4% / 11.1% / 11.3% / 10.9% | 3.7% / 8.2% |
+| slow slide | 3.3% / 3.3% / 3.3% / 3.3% | 0.0% / 0.0% | 2.6% / 2.6% / 2.6% / 2.6% | 0.0% / 0.0% |
+| drift at rest | 47.8% / 47.8% / 47.8% / 2.7% | 0.0% / 100.0% | 10.6% / 10.6% / 10.6% / 0.8% | 0.0% / 100.0% |
+| altitude spikes | 0.5% / 0.5% / 0.5% / 0.5% | 0.0% / 100.0% | 0.3% / 0.3% / 0.3% / 0.3% | 0.0% / 99.8% |
+| repeated times | 0.5% / 0.5% / 0.5% / 0.5% | 0.0% / 100.0% | 0.3% / 0.3% / 0.3% / 0.3% | 54.0% / 100.0% |
+| shifted times | 0.5% / 45.8% / 0.5% / 0.5% | 100.0% / 100.0% | 0.3% / 40.0% / 0.3% / 0.3% | 100.0% / 100.0% |
+
+**The window.** At 30 and 60 s a slide takes over the pace: of "slide that gathers speed" 51% are caught with a fix a second, against 75% at 120 s. 240 and 480 s are no better, so the shortest that works is used.
+
+**Real phones.** The [TU Wien dataset](https://researchdata.tuwien.ac.at/records/y6gxm-6mg51) (CC BY 4.0) has two phones carried along a reference trajectory of centimetre accuracy. `tools/judge-rtk.ts` downloads it (650 MB, pinned) and compares 40 walks, 7083 fixes and 9 km. The receivers were good: the largest error is 9.5 m, and there is nothing to catch. No fix is left out, 208 are moved as rests, the error is 2.41 m instead of 2.37 m, and the distance is 1.1% too long instead of 1.3%. This shows that good tracks survive, not that errors are found. No free dataset on foot with both a reference and gross errors was found.
+
+**Time.** 100,000 fixes take 1.2 s in Node on the development host (Core i5-7260U), and 7 s with V8's interpreter alone (`--jitless`), which is closer to Hermes. If nothing in them makes sense it is 14 s and 72 s. It has not been measured on a phone.
+
+## What it cannot do
+
+- **A slide at a walking or running speed** and back, without a leap, looks like a detour. With a fix a second none of them is found.
+- **Few fixes:** at one every 30 s nearly any place is within reach, and a wrong group of more than a few cannot be told from the route. Good fixes suffer there too.
+- **Slides are caught except for their beginning,** as long as it is no faster than the pace allows.
+- **A wrong position for longer** than about 60 fixes is believed, with a jump before and after it.
+- **A slow walk within 12 m** for 90 s is taken for a rest.
+- Between two fixes 1 s apart up to about 20 mph can remain, since a few metres are ordinary error.
+- A ride in a car or on a ferry is cut to pieces. That is the owner's decision.
+
+## Connecting it to the app, in the next change
+
+- The recorder and the store stay as they are. The track is built from `applyJudgements` instead of the stored fixes, live from `Judge`, whose provisional part is replaced at each poll.
+- Line, distance, pace, splits, climb and export take the judged route. The version of the summaries (ADR-1040) goes up, so that old recordings are calculated again.
+- The 15 s of ADR-1005 are to be measured between received fixes, not between kept ones: while fixes are left out the receiver was running, and the way across them is estimated, not lost.
+- The map marks estimated parts, shows the number of corrected fixes, and has a switch for the raw ones.
+- Rests moved to one place make the rule of ADR-1002 for moving time see less movement. It stays, for what is not moved.
+
+## Consequences
+
+- A judgement becomes final after about 340 fixes of a clean track with a fix a second, and after 1808 in the worst case measured. Until then it can change.
+- Old recordings can be judged again when the method changes, since nothing is stored.
+- `scripts/judge-gpx.sh FILE` judges a local GPX file in a container without network and prints numbers only.
