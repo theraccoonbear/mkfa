@@ -29,9 +29,11 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1043](1043-upload-and-download-of-recordings.md) | Accepted | Recordings are uploaded in numbered pieces and downloaded by a cursor per account |
 | [1058](1058-the-browser-asks-pad-us-itself.md) | Accepted; extended to the county parcels on 2026-12-25 (#69) and to the Android app by ADR-1094 | The browser build opens on a map and asks the land sources itself |
 | [1059](1059-recording-in-the-browser.md) | Accepted | The browser records while the page is open, one tab at a time, into IndexedDB |
-| [1074](1074-plausible-fixes.md) | Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25 | Fixes are judged by the cheapest explanation at the pace of the moment |
+| [1074](1074-plausible-fixes.md) | Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25; its route is smoothed by ADR-1099 | Fixes are judged by the cheapest explanation at the pace of the moment |
 | [1076](1076-raw-data-of-a-recording.md) | Accepted | Raw data leave the app as one JSON file with every stored fix unchanged |
 | [1078](1078-parcel-outlines.md) | Accepted | The browser build draws the parcel that was asked about |
 | [1083](1083-the-parcel-while-recording.md) | Accepted; extended to the Android app by ADR-1094 | While recording, the browser follows the parcel around the position, once that is switched on |
 | [1094](1094-land-in-the-app.md) | Accepted | The Android app opens on the map and asks the land services itself |
+| [1099](1099-smoothing.md) | Accepted | The judged route is smoothed by a local fit in time |
+| [1106](1106-latest-android-build-as-a-release.md) | Accepted | The latest Android build is one public release that is replaced |
 <!-- adr-index:end -->

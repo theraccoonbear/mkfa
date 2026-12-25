@@ -1,5 +1,12 @@
 import { EMPTY_TRACK, extendTrack } from '@mkfa/core';
 import { CASES, everySecond, makeTrial } from '../../../packages/core/test/flaky';
+import {
+  makeWalk,
+  PATHS,
+  WOBBLES,
+  type Path,
+  type Wobble,
+} from '../../../packages/core/test/wobble';
 import type { Fix, Recording } from '../modules/recorder';
 import { createExamples } from '../src/history/examples';
 import { summarize } from '../src/history/summary';
@@ -46,6 +53,20 @@ test.each(['groups of 2 to 10', 'several leaps', 'drift at rest'])(
     expect(summary?.distance).toBeCloseTo(shown.track.distance, 6);
   },
 );
+
+test('wobble does not make the route longer', async () => {
+  const [path] = PATHS as [Path];
+  const wobble = WOBBLES.find(({ name }) => name === 'wobbly') as Wobble;
+  const { fixes: made, metres } = makeWalk(path, wobble, 1);
+  const fixes = made.map((fix, i): Fix => ({ ...fix, id: i + 1 }));
+  const shown = await read(sourceOf(fixes, 400), recordingOf(fixes), undefined);
+  if (!shown) throw new Error('not read');
+  const off = shown.received.distance - metres;
+  expect(off).toBeGreaterThan(metres * 0.05);
+  expect(Math.abs(shown.track.distance - metres)).toBeLessThan(off / 2);
+  // It is no correction of single points.
+  expect([shown.leftOut, shown.moved]).toEqual([[], []]);
+});
 
 test('the fixes that are marked are the wrong ones', async () => {
   const { fixes, wrong } = trial('groups of 2 to 10');

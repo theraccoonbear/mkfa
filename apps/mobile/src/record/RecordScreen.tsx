@@ -12,6 +12,7 @@ import { TrackMap } from '../RouteMap';
 import { readSetting, writeSetting } from '../setting';
 import { useUnits } from '../units';
 import { blockerOf, type Blocker } from './access';
+import { AppLink } from './AppLink';
 import { elapsedMs } from './elapsed';
 import type { Shown } from './read';
 import { RecordingUnavailable } from './RecordingUnavailable';
@@ -160,6 +161,7 @@ function Recorder({ openRecordings, openMap }: Ways) {
             {message}
           </Text>
         ))}
+        {status === 'idle' && !blocked && <AppLink />}
         {!blocked && !elsewhere && (
           <ParcelLine parcel={parcel} status={status} accuracy={accuracy} />
         )}

@@ -1,6 +1,7 @@
 import { distance } from './distance.ts';
 import { Judge, type Judgement, type SegmentedFix } from './judge.ts';
 import type { LatLon } from './latlon.ts';
+import { type RoutePoint, Smoother } from './smooth.ts';
 import { MAX_GAP_MS, type SegmentedPoint } from './track.ts';
 
 /** Metres; a fix that is moved by less is not counted as moved. */
@@ -16,6 +17,10 @@ export interface JudgedPart {
   /** The fixes that are not in use as they are, as received. */
   readonly leftOut: readonly SegmentedFix[];
   readonly moved: readonly SegmentedFix[];
+}
+
+interface EditedPart extends Pick<JudgedPart, 'leftOut' | 'moved'> {
+  readonly points: readonly RoutePoint[];
 }
 
 /**
@@ -43,12 +48,12 @@ class Editor {
     return copy;
   }
 
-  edit(fixes: readonly SegmentedFix[], judgements: readonly Judgement[]): JudgedPart {
-    const points: SegmentedPoint[] = [];
+  edit(fixes: readonly SegmentedFix[], judgements: readonly Judgement[]): EditedPart {
+    const points: RoutePoint[] = [];
     const leftOut: SegmentedFix[] = [];
     const moved: SegmentedFix[] = [];
     for (const [i, fix] of fixes.entries()) {
-      const { verdict, position, jump, altitude: judged } = judgements[i] as Judgement;
+      const { verdict, reason, position, jump, altitude: judged } = judgements[i] as Judgement;
       const { time } = fix;
       if (verdict === 'leftOut') {
         leftOut.push(fix);
@@ -63,14 +68,15 @@ class Editor {
       this.#skipped = [];
       const altitude = judged === undefined ? fix.altitude : judged;
       const { lat, lon } = position ?? fix;
-      points.push({
+      const point: SegmentedPoint = {
         time,
         lat,
         lon,
         ...(verdict === 'kept' && fix.accuracy !== undefined && { accuracy: fix.accuracy }),
         ...(altitude !== undefined && altitude !== null && { altitude }),
         segment: this.#segment,
-      });
+      };
+      points.push({ point, resting: reason === 'rest' });
     }
     return { points, leftOut, moved };
   }
@@ -86,17 +92,28 @@ class Editor {
 
 const isElsewhere = (position: LatLon, fix: LatLon) => distance(position, fix) >= UNMOVED;
 
-/** The points of a whole recording by its judgements, one for each fix. */
+/** The points of a whole recording by its judgements, one for each fix, not smoothed. */
 export function applyJudgements(
   fixes: readonly SegmentedFix[],
   judgements: readonly Judgement[],
   maxGap = Infinity,
 ): readonly SegmentedPoint[] {
-  return new Editor(maxGap).edit(fixes, judgements).points;
+  return new Editor(maxGap).edit(fixes, judgements).points.map(({ point }) => point);
+}
+
+/** The same, smoothed (ADR-1099): what JudgedRoute gives for all fixes at once. */
+export function smoothedRoute(
+  fixes: readonly SegmentedFix[],
+  judgements: readonly Judgement[],
+  maxGap = Infinity,
+): readonly SegmentedPoint[] {
+  const smoother = new Smoother();
+  const final = smoother.add(new Editor(maxGap).edit(fixes, judgements).points);
+  return final.concat(smoother.end());
 }
 
 /**
- * The judged route of a recording as its fixes come (ADR-1074). All that `add`
+ * The judged route of a recording as its fixes come (ADR-1074), smoothed (ADR-1099). All that `add`
  * has returned, followed by `provisional()`, is the route of the fixes so far.
  * The gaps are found here, between received fixes, so `extendTrack` gets
  * Infinity for these points.
@@ -104,6 +121,7 @@ export function applyJudgements(
 export class JudgedRoute {
   readonly #judge = new Judge();
   readonly #editor: Editor;
+  readonly #smoother = new Smoother();
   /** Those without a final judgement. */
   #open: SegmentedFix[] = [];
 
@@ -116,11 +134,17 @@ export class JudgedRoute {
     const added = [...fixes];
     const judgements = this.#judge.add(added);
     this.#open = this.#open.concat(added);
-    return this.#editor.edit(this.#open.splice(0, judgements.length), judgements);
+    const { points, ...rest } = this.#editor.edit(
+      this.#open.splice(0, judgements.length),
+      judgements,
+    );
+    return { points: this.#smoother.add(points), ...rest };
   }
 
   /** What is still open, as it stands now. */
   provisional(): JudgedPart {
-    return this.#editor.clone().edit(this.#open, this.#judge.provisional());
+    const { points, ...rest } = this.#editor.clone().edit(this.#open, this.#judge.provisional());
+    const smoother = this.#smoother.clone();
+    return { points: smoother.add(points).concat(smoother.end()), ...rest };
   }
 }

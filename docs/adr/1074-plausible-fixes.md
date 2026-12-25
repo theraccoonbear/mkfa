@@ -1,6 +1,6 @@
 # ADR-1074: Fixes are judged by the cheapest explanation at the pace of the moment
 
-- **Status:** Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25
+- **Status:** Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25; its route is smoothed by ADR-1099
 - **Date:** 2026-12-25
 
 ## Context
@@ -86,12 +86,12 @@ Synthetic routes from a public landmark, with the errors of #74 from a seeded ge
 
 ## In the app
 
-Everything that is drawn or calculated uses the judged route: the line, distance, pace, splits, climb and profile, the list, and the preview of a GPX file (#88). `JudgedRoute` in `packages/core` turns fixes into judged points as they come.
+Everything that is drawn or calculated uses the judged route, smoothed since #99 (ADR-1099): the line, distance, pace, splits, climb and profile, the list, and the preview of a GPX file (#88). `JudgedRoute` in `packages/core` turns fixes into judged points as they come.
 
 - **Gaps.** The 15 s of ADR-1005 are measured between received fixes, also those left out, because the receiver was running then. A fix with a wrong time does not count. `JudgedRoute` begins a new segment at each gap, so `extendTrack` gets `Infinity` for its points. Within a stretch the profile ends only where a point has no altitude, not where fixes were left out.
 - **While recording,** the final part of the route grows, and the provisional rest is put on top at each poll. So the line and the distance can still change at their end.
 - **Turns.** Fixes are judged 50 at a time, and after 40 ms others get their turn, as when a file is read.
-- **The received points** are one switch away on the screen of a recording. The map then has the line as received, with hollow dots for fixes that were left out and full ones for those that were moved, and does not move itself. The numbers stay those of the judged route. The switch, and the line with the number of corrected points, are only there when something was corrected. A fix that was moved by less than 1 cm does not count.
+- **The received points** are one switch away on the screen of a recording. The map then has the line as received, with hollow dots for fixes that were left out and full ones for those that were moved, and does not move itself. The numbers stay those of the judged route. The number of corrected points is only there when something was corrected. The switch is always there, since the line is smoothed (ADR-1099). A fix that was moved by less than 1 cm does not count.
 - **The list.** Summaries are calculated anew when the list is opened, newest first (ADR-1040). Their version now contains every number that the judgement is made with, and the result for a made-up walk with errors of any size. A change of the rules that shows in neither needs the prefix raised.
 
 **Files hold the received points.** #74 names the export among what uses the judged route; this deviates from it. A file is also the copy that stays when a browser deletes its recordings (ADR-1059), and an estimate cannot be turned back into what was received. When the file is opened here again it is judged again, by the method of that day. The other way can still be added as a choice. The price is that another program shows the errors, so the app says before sharing that the points are as received.

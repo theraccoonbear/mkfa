@@ -18,6 +18,7 @@ script-test:
 	scripts/gradle-retry-test.sh
 	scripts/ios-test.sh
 	scripts/pages-test.sh
+	scripts/release-android-test.sh
 	scripts/adr-index.sh --check
 
 stack-test:

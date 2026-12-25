@@ -166,7 +166,12 @@ export async function checkRecorder({
   await becomes(labels, ['Where am I', 'Record', 'Recordings'], 'the map leads to the recorder');
   await press('Record');
   await becomes(labels, ['Start', 'Recordings', 'Map'], 'the recorder');
-  for (const text of ['only while the page is open', 'sent nowhere', 'private window']) {
+  for (const text of [
+    'only while the page is open',
+    'Get the Android app',
+    'private window',
+    'sent nowhere',
+  ]) {
     assert.equal(await page.evaluate(says(text)), true, `said before Start: ${text}`);
   }
   await look('web-test-recorder');

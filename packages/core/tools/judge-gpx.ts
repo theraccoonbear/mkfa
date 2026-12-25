@@ -1,5 +1,5 @@
 /**
- * Judges the fixes of a GPX file (ADR-1074). Run it with scripts/judge-gpx.sh.
+ * Judges and smooths the fixes of a GPX file (ADR-1074, ADR-1099). Run it with scripts/judge-gpx.sh.
  * Numbers go to stderr, without a position, a date or a name; with --write the
  * corrected file goes to stdout.
  */
@@ -13,6 +13,7 @@ import {
   MILE,
   readGpx,
   type SegmentedFix,
+  smoothedRoute,
   writeGpx,
 } from '../src/index.ts';
 
@@ -58,7 +59,8 @@ for (const [number, track] of gpx.tracks.entries()) {
     ),
   );
   const judgements = judgeFixes(fixes);
-  const route = applyJudgements(fixes, judgements);
+  // Points of a file are connected however far apart they are, as in the app (ADR-1042).
+  const route = smoothedRoute(fixes, judgements);
   const counts = new Map<string, number>();
   let [jumps, altitudes] = [0, 0];
   for (const { verdict, reason, jump, altitude } of judgements) {
@@ -72,7 +74,8 @@ for (const [number, track] of gpx.tracks.entries()) {
   console.error(`  not connected with the one before: ${jumps}`);
   console.error(`  elevation estimated or left out: ${altitudes}`);
   console.error(`  before: ${measure(fixes)}`);
-  console.error(`  after:  ${measure(route)}`);
+  console.error(`  judged: ${measure(applyJudgements(fixes, judgements))}`);
+  console.error(`  smoothed: ${measure(route)}`);
   tracks.push({
     ...(track.name !== undefined && { name: track.name }),
     segments: Array.from({ length: route.at(-1)?.segment ?? 0 }, (_, i) =>
