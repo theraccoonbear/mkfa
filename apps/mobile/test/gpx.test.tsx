@@ -182,6 +182,27 @@ describe('sharing', () => {
     expect(files()).toEqual([]);
   });
 
+  test('raw data is every stored fix, shown and shared like a GPX file', async () => {
+    await openList();
+    await fireEvent.press(rows()[0] as ReturnType<typeof rows>[number]);
+    await tick();
+    await press('Share raw data');
+    const [uri = ''] = files();
+    expect(uri).toMatch(/\/mkfa-2026-09-12-0805\.json$/);
+    const [newest] = await examples.finished();
+    const stored = await examples.fixes(newest?.id ?? 0, 0);
+    expect(JSON.parse(mockDisk.get(uri) ?? '').fixes).toEqual(stored);
+    expect(screen.getByText(new RegExp(`start and end: ${stored.length} points`))).toBeTruthy();
+    expect(screen.getByText(/accuracy, altitude and measured speed/)).toBeTruthy();
+    expect(screen.queryByText(/left out/)).toBeNull();
+    expect(mockShare).not.toHaveBeenCalled();
+    await press('Share file');
+    expect(mockShare).toHaveBeenCalledWith(
+      uri,
+      expect.objectContaining(Platform.OS === 'ios' ? {} : { mimeType: 'application/json' }),
+    );
+  });
+
   test('leaves no file when it is cancelled or the screen is left', async () => {
     await openShare();
     expect(files()).toHaveLength(1);
@@ -207,7 +228,9 @@ describe('sharing', () => {
   });
 
   test('names a file by the local time of its start', () => {
-    expect(exportName(new Date(2026, 0, 2, 3, 4).getTime())).toBe('mkfa-2026-01-02-0304.gpx');
+    expect(exportName(new Date(2026, 0, 2, 3, 4).getTime(), 'gpx')).toBe(
+      'mkfa-2026-01-02-0304.gpx',
+    );
   });
 });
 
@@ -384,6 +407,7 @@ describe('conversion', () => {
     const contents = await writeRecording(
       source,
       recording,
+      'gpx',
       async (more) => {
         text += more;
       },

@@ -7,9 +7,9 @@ export const PROBE: Recording = {
   startedAt: 0,
   endedAt: 1_600_000,
   segments: [
-    { id: 1, startedAt: 0, endedAt: 1_000_000 },
-    { id: 2, startedAt: 1_004_000 },
-    { id: 3, startedAt: 1_300_000 },
+    { id: 1, cause: 'START', startedAt: 0, endedAt: 1_000_000 },
+    { id: 2, cause: 'RESUME', startedAt: 1_004_000 },
+    { id: 3, cause: 'RESUME', startedAt: 1_300_000 },
   ],
 };
 

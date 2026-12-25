@@ -1,4 +1,5 @@
 import type { LatLon } from '../latlon.ts';
+import type { Outline } from './outline.ts';
 
 /** One party as a source names it, spelled as the source spells it. */
 export interface Party {
@@ -23,6 +24,13 @@ export interface LandRecord {
   readonly county?: string;
   /** Date of this record in the source: YYYY, YYYY-MM or YYYY-MM-DD. */
   readonly date?: string;
+  /** Where the area ends, approximately. Absent unless asked for (`ParcelOptions`). */
+  readonly outline?: Outline;
+}
+
+export interface ParcelOptions {
+  /** Ask for the outlines too. One that cannot be had does not cost the rest of the record. */
+  readonly outlines?: boolean;
 }
 
 export interface SourceAnswer {

@@ -4,33 +4,35 @@ import type { Recording, Recordings } from '../../modules/recorder';
 import { Button } from '../Button';
 import { dateAndTime } from '../format';
 import { writeRecording, type Contents } from './convert';
-import { createExport, SHARE_NOW_LABEL } from './files';
-import type { GpxExport } from './limits';
+import { createExport, SHARE_NOW_LABEL, VERSIONS } from './files';
+import type { FileExport, Format } from './limits';
 
 /** Writes the file and says what is in it, before anybody else can get it. */
 export function SharePanel({
   source,
   recording,
+  format,
   close,
 }: {
   source: Recordings;
   recording: Recording;
+  format: Format;
   close: () => void;
 }) {
   const [contents, setContents] = useState<Contents>();
   const [failed, setFailed] = useState<string>();
   const [busy, setBusy] = useState(false);
   const tapped = useRef(false);
-  const file = useRef<GpxExport>(undefined);
+  const file = useRef<FileExport>(undefined);
 
   useEffect(() => {
     let left = false;
     const prepare = async () => {
       // An error is dropped: nothing about a recording belongs in a log.
       try {
-        const created = createExport(recording.startedAt);
+        const created = createExport(recording.startedAt, format);
         file.current = created;
-        const written = await writeRecording(source, recording, created.append, () => left);
+        const written = await writeRecording(source, recording, format, created.append, () => left);
         if (left) created.discard();
         else setContents(written);
       } catch {
@@ -42,7 +44,7 @@ export function SharePanel({
       left = true;
       file.current?.discard();
     };
-  }, [source, recording]);
+  }, [source, recording, format]);
 
   const share = async () => {
     // The state is only seen by the next tap after it has been drawn.
@@ -75,12 +77,22 @@ export function SharePanel({
                 • the time of every point, from {dateAndTime(from)} to {dateAndTime(to)}
               </Text>
             )}
+            {format === 'gpx' ? (
+              <Text style={styles.text}>
+                {contents.elevations ? '• elevations above sea level' : '• no elevations'}
+              </Text>
+            ) : (
+              <>
+                <Text style={styles.text}>
+                  • accuracy, altitude and measured speed, where the device gave them
+                </Text>
+                <Text style={styles.text}>• the times of start, pauses and end</Text>
+                <Text style={styles.text}>• {VERSIONS}</Text>
+              </>
+            )}
             <Text style={styles.text}>
-              {contents.elevations ? '• elevations above sea level' : '• no elevations'}
-            </Text>
-            <Text style={styles.text}>
-              Whoever gets it can see where you were and when. Accuracy and measured speed are left
-              out.
+              Whoever gets it can see where you were and when.
+              {format === 'gpx' && ' Accuracy and measured speed are left out.'}
             </Text>
           </>
         )}

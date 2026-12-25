@@ -1,4 +1,4 @@
-import type { ImportedRecording, SegmentedPoint } from '@mkfa/core';
+import type { ImportedRecording, SEGMENT_CAUSES, SegmentedPoint } from '@mkfa/core';
 
 /** The recordings on this device. Nothing in this file is specific to one platform. */
 export interface Recordings {
@@ -98,6 +98,8 @@ export interface Summary {
 /** A stretch between start, pause, resume and interruptions. */
 export interface RecordedSegment {
   readonly id: number;
+  /** What began it. */
+  readonly cause: (typeof SEGMENT_CAUSES)[number];
   readonly startedAt: number;
   /** Missing while it runs, and when it was cut off. */
   readonly endedAt?: number;

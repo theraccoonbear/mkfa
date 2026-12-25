@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import type { Access, Fix, Recorder, RecorderState, Summary } from '../modules/recorder';
+import type { Access, Fix, Recorder, Recording, RecorderState, Summary } from '../modules/recorder';
 import { RecordScreen } from '../src/record/RecordScreen';
 import { T0, walk } from './walk';
 
@@ -49,7 +49,7 @@ const mockRecorder: jest.Mocked<Recorder> = {
   start: jest.fn(async () => {
     state = {
       status: 'recording',
-      recording: { id: 1, startedAt: T0, segments: [{ id: 1, startedAt: T0 }] },
+      recording: { id: 1, startedAt: T0, segments: [{ id: 1, cause: 'START', startedAt: T0 }] },
     };
   }),
   pause: jest.fn(async () => {
@@ -63,11 +63,11 @@ const mockRecorder: jest.Mocked<Recorder> = {
     return stored.length > 0 ? 1 : null;
   }),
   finished: jest.fn(async () => []),
-  find: jest.fn(async (id) => ({
+  find: jest.fn(async (id): Promise<Recording> => ({
     id,
     startedAt: T0,
     endedAt: T0 + 60_000,
-    segments: [{ id: 1, startedAt: T0 }],
+    segments: [{ id: 1, cause: 'START', startedAt: T0 }],
   })),
   fixes: jest.fn(async (_, after) => stored.filter(({ id }) => id > after).slice(0, 10)),
   saveSummary: jest.fn<Promise<void>, [number, Summary]>(async () => undefined),
@@ -208,7 +208,7 @@ test('an interrupted recording says so and can be resumed', async () => {
   stored = walk(0, 11);
   state = {
     status: 'interrupted',
-    recording: { id: 1, startedAt: T0, segments: [{ id: 1, startedAt: T0 }] },
+    recording: { id: 1, startedAt: T0, segments: [{ id: 1, cause: 'START', startedAt: T0 }] },
   };
   await show();
   expect(screen.getByText(/^The recording was interrupted at /)).toBeTruthy();
@@ -304,7 +304,7 @@ test('what another tab records can be watched but not stopped', async () => {
   stored = walk(0, 26);
   state = {
     status: 'recording',
-    recording: { id: 1, startedAt: T0, segments: [{ id: 1, startedAt: T0 }] },
+    recording: { id: 1, startedAt: T0, segments: [{ id: 1, cause: 'START', startedAt: T0 }] },
     elsewhere: true,
   };
   await show();

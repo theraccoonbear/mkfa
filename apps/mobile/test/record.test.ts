@@ -39,6 +39,7 @@ describe('elapsed time', () => {
     ...(endedAt !== undefined && { endedAt }),
     segments: segments.map(([startedAt, end], id) => ({
       id,
+      cause: id === 0 ? 'START' : 'RESUME',
       startedAt,
       ...(end !== undefined && { endedAt: end }),
     })),

@@ -14,7 +14,7 @@ const trial = (name: string) => {
 };
 const recordingOf = (fixes: readonly Fix[]): Recording => {
   const [startedAt = 0, endedAt = 0] = [fixes[0]?.time, fixes.at(-1)?.time];
-  return { id: 1, startedAt, endedAt, segments: [{ id: 1, startedAt, endedAt }] };
+  return { id: 1, startedAt, endedAt, segments: [{ id: 1, cause: 'START', startedAt, endedAt }] };
 };
 /** Has only the first `count()` fixes yet, and gives so many at a time. */
 const sourceOf = (fixes: readonly Fix[], page: number, count = () => fixes.length) => ({

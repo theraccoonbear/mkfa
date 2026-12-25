@@ -4,6 +4,7 @@ import geodesic from 'geographiclib-geodesic';
 import { circle } from '../src/geo';
 import { describeCategory, headline as headlineOf } from '../src/land/describe';
 import { LandPanel } from '../src/land/LandPanel';
+import { changeFor, outlinesOf, type Pixel } from '../src/land/parcelView';
 import { useLandLookup, type Answer } from '../src/land/useLandLookup';
 import recordings from '../../../server/test/land/recordings/pad-us.json';
 import parcelsAt from '../../../server/test/land/recordings/wi-parcels.json';
@@ -186,6 +187,51 @@ test('the panel shows each area, the source with its date, and that boundaries a
     expect(screen.getAllByText(part).length).toBeGreaterThan(0);
   }
   expect(screen.getAllByText('Public access: not known')).toHaveLength(2);
+});
+
+test('parcels on top of each other with the same outline are drawn once', () => {
+  const outline = (lon: number) =>
+    [
+      [
+        [
+          [lon, 0],
+          [lon, 1],
+          [1, 1],
+          [lon, 0],
+        ],
+      ],
+    ] as const;
+  const units = [outline(0), outline(0), undefined, outline(0.5)].map((shape) => ({
+    kind: 'parcel' as const,
+    ...(shape && { outline: shape }),
+  }));
+  const answers = [asking, { ...county, status: 'match' as const, records: units }];
+  expect(outlinesOf({ status: 'asked', answers })).toEqual([outline(0), outline(0.5)]);
+  expect(outlinesOf({ status: 'none' })).toEqual([]);
+});
+
+test('the map keeps its view while the parcel can be seen on it', () => {
+  const size = { width: 400, height: 200 };
+  const place = { x: 200, y: 100 };
+  const box = (left: number, top: number, right: number, bottom: number): Pixel[] => [
+    { x: left, y: top },
+    { x: right, y: top },
+    { x: right, y: bottom },
+    { x: left, y: bottom },
+    { x: left, y: top },
+  ];
+  expect(changeFor([box(150, 50, 250, 150)], place, size)).toBe('none');
+  // Much larger than the map, but one side is on it.
+  expect(changeFor([box(150, -5000, 9000, 5000)], place, size)).toBe('none');
+  expect(changeFor([box(190, 95, 210, 105)], place, size)).toBe('closer');
+  // The nearest side is 800 pixels below the middle, eight times as far as the edge of the map.
+  expect(changeFor([box(-5000, -5000, 5000, 900)], place, size)).toEqual({
+    zoomOut: expect.closeTo(Math.log2(8 / 0.8), 5),
+  });
+  // A hole is a boundary too.
+  expect(changeFor([box(-5000, -5000, 5000, 5000), box(220, 90, 260, 120)], place, size)).toBe(
+    'none',
+  );
 });
 
 test('the circle has the radius that GeographicLib measures, within 1 %', () => {

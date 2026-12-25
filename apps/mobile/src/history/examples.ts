@@ -1,5 +1,5 @@
 import type { ImportedRecording, LatLon } from '@mkfa/core';
-import type { Fix, Recording, Recordings, Summary } from '../../modules/recorder';
+import type { Fix, RecordedSegment, Recording, Recordings, Summary } from '../../modules/recorder';
 import { syntheticRoute } from '../syntheticRoute';
 
 const MINUTE = 60_000;
@@ -42,13 +42,19 @@ function positionAt(fraction: number): LatLon {
 }
 
 function example(id: number, startedAt: number, walks: readonly Walk[]) {
-  const segments: { id: number; startedAt: number; endedAt: number }[] = [];
+  const segments: (RecordedSegment & { endedAt: number })[] = [];
   const fixes: Fix[] = [];
   for (const { from, to, start, end, sameSegment, noAltitude } of walks) {
     const endedAt = startedAt + end * MINUTE;
     const current = segments.at(-1);
     if (sameSegment && current) current.endedAt = endedAt;
-    else segments.push({ id: segments.length + 1, startedAt: startedAt + start * MINUTE, endedAt });
+    else
+      segments.push({
+        id: segments.length + 1,
+        cause: current ? 'RESUME' : 'START',
+        startedAt: startedAt + start * MINUTE,
+        endedAt,
+      });
     const duration = (end - start) * MINUTE;
     for (let time = 0; time <= duration; time += FIX_INTERVAL) {
       const fraction = from + ((to - from) * time) / duration;
@@ -78,6 +84,7 @@ function fromFile(id: number, { startedAt, endedAt, segments, fixes }: ImportedR
     imported: true,
     segments: segments.map((segment, i) => ({
       id: i + 1,
+      cause: segment.cause,
       startedAt: segment.startedAt,
       endedAt: segment.endedAt ?? endedAt,
     })),

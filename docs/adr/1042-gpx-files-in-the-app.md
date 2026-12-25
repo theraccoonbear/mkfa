@@ -13,7 +13,7 @@ A finished recording is to leave the app as a GPX file, and a GPX file from anot
 
 **The points are as received,** not as judged, and the app says so before sharing. ADR-1074 has the reason.
 
-**What it does not keep.** GPX 1.1 has no element for accuracy or speed. Extensions of our own would be read by nobody else, and `hdop` is not a distance, so both are left out, and the app says so before sharing. Also lost are the time before the first and after the last fix of a segment, why a segment began, and the sign of longitude 180.
+**What it does not keep.** GPX 1.1 has no element for accuracy or speed. Extensions of our own would be read by nobody else, and `hdop` is not a distance, so both are left out, and the app says so before sharing. A file of raw data has them (ADR-1076). Also lost are the time before the first and after the last fix of a segment, why a segment began, and the sign of longitude 180.
 
 **Gaps.** The recorder's fixes are not connected across more than 15 s (ADR-1005). In a file a gap like that begins a new track segment, or another program would draw a line there. In the other direction, many programs write a point only every 30 s or where the route bends, and a GPX track segment is by definition [connected](https://www.topografix.com/GPX/1/1/#type_trksegType). The rule of 15 s would leave such a route without a line and without a length. So imported segments have the cause `IMPORT`, and within them only a time that goes back separates. The cause is a value in a column that exists, so there is no migration. A recording has either only such segments or none.
 

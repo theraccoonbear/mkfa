@@ -9,7 +9,8 @@ import { Header } from '../Header';
 import { Numbers } from '../Numbers';
 import { elapsedMs } from '../record/elapsed';
 import { read, type Shown } from '../record/read';
-import { SHARE_LABEL } from '../gpx/files';
+import { SHARE_LABELS } from '../gpx/files';
+import type { Format } from '../gpx/limits';
 import { SharePanel } from '../gpx/SharePanel';
 import { TrackMap } from '../RouteMap';
 import { UnitsSwitch } from '../UnitsSwitch';
@@ -35,7 +36,7 @@ export function RecordingScreen({
   const [shown, setShown] = useState<Shown>();
   const [message, setMessage] = useState<string | undefined>('Reading the recording…');
   const [asking, setAsking] = useState(false);
-  const [sharing, setSharing] = useState(false);
+  const [sharing, setSharing] = useState<Format>();
   const [asReceived, setAsReceived] = useState(false);
   const statistics = useStatistics(shown);
   const duration = shown ? elapsedMs(shown.recording, shown.recording.endedAt ?? 0) : 0;
@@ -134,7 +135,8 @@ export function RecordingScreen({
             <SharePanel
               source={source}
               recording={shown.recording}
-              close={() => setSharing(false)}
+              format={sharing}
+              close={() => setSharing(undefined)}
             />
           )}
           {shown && !sharing && (
@@ -146,7 +148,8 @@ export function RecordingScreen({
                 </>
               ) : (
                 <>
-                  <Button label={SHARE_LABEL} onPress={() => setSharing(true)} plain />
+                  <Button label={SHARE_LABELS.gpx} onPress={() => setSharing('gpx')} plain />
+                  <Button label={SHARE_LABELS.json} onPress={() => setSharing('json')} plain />
                   <Button label="Delete recording" onPress={() => setAsking(true)} plain />
                 </>
               )}
