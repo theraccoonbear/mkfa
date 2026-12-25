@@ -183,7 +183,7 @@ export async function checkRecorder({
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   assert.equal(await other.evaluate(`${labels}.join()`), 'Recordings,Map');
-  await other.send('Page.close');
+  await other.close();
   await page.send('Page.bringToFront');
   await becomes('document.visibilityState', 'visible', 'the first tab is in front again');
 

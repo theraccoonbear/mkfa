@@ -4,7 +4,8 @@
 # still run some time later. Then a stand-in for the server starts, and the map
 # must appear under the same route. Writes build/ios/screenshot-offline.png and
 # build/ios/screenshot.png, the latter also when the check fails; the app's log
-# then goes to build/ios-logs/app.log.
+# then goes to build/ios-logs/app.log. A picture in which the label could not be
+# read, although it was there before, is kept as build/ios/screenshot-unread-N.png.
 #
 # Usage: scripts/ios.sh scripts/ios-smoke.sh APP.zip
 #   MKFA_SMOKE_LIMIT=N  seconds until the label, and later the map, must show (default 120)
@@ -21,7 +22,7 @@ shot=${MKFA_SMOKE_OUT:-$ROOT/build/ios}/screenshot.png
 logs=${MKFA_SMOKE_LOGS:-$ROOT/build/ios-logs}
 mkdir -p "${shot%/*}" "$logs"
 offline=${shot%.png}-offline.png
-rm -f "$shot" "$offline"
+rm -f "$shot" "$offline" "${shot%.png}"-unread-*.png
 
 T=$(mktemp -d)
 udid=
@@ -36,6 +37,17 @@ say() { echo "ios-smoke: $SECONDS s: $*"; }
 running() { kill -0 "$pid" 2>/dev/null; }
 shoot() { xcrun simctl io "$udid" screenshot "$shot" >/dev/null 2>&1; }
 label() { "$T/ocr" "$shot" >"$T/text" && grep -E "$LABEL" "$T/text"; }
+# Text recognition can miss the label in one picture: only three in a row count.
+still_labelled() {
+    local try
+    for try in 1 2 3; do
+        if shoot && label; then return 0; fi
+        cp "$shot" "${shot%.png}-unread-$try.png" || true
+        say "the distance label is not read, picture $try: $(cat "$T/text" 2>/dev/null)" >&2
+        sleep 2
+    done
+    return 1
+}
 says() { grep -q "$1" "$T/text"; }
 # The box around the route in the last screenshot, if there is a line of some length
 route() { awk '$1 == "route" && $2 > 2000 && $6 - $4 > 300 { print $3, $4, $5, $6; ok = 1 } END { exit !ok }' "$T/text"; }
@@ -78,7 +90,7 @@ while [ $((SECONDS - start)) -lt "$STAY" ]; do
     running || die "the app stopped after it showed the distance"
     sleep 1
 done
-{ shoot && label; } || die "the distance label is gone"
+still_labelled || die "the distance label is gone"
 running || die "the app stopped after it showed the distance"
 say "still running after $((SECONDS - start)) s"
 cp "$shot" "$offline"
