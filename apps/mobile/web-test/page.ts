@@ -337,7 +337,7 @@ try {
   await becomes(rows, 3, 'the list has the examples again');
 
   await press('1 hour 24 minutes');
-  await becomes(`${labels}.length`, 3, 'the list cannot be reached under the recording');
+  await becomes(`${labels}.length`, 4, 'the list cannot be reached under the recording');
   await press('Delete recording');
   await becomes(labels, ['Back', 'Delete', 'Keep'], 'deleting asks first');
   await press('Delete');
@@ -349,7 +349,7 @@ try {
   await page.evaluate("location.replace('#/recordings/2')");
   await becomes(
     labels,
-    ['Back', 'Download as GPX', 'Delete recording'],
+    ['Back', 'Download as GPX', 'Download raw data', 'Delete recording'],
     'a link opens the recording',
   );
   await press('Back');

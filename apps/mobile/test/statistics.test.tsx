@@ -1,7 +1,7 @@
 import type { Geoid } from '@mkfa/core';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { Fix, Recording } from '../modules/recorder';
-import { SHARE_LABEL } from '../src/gpx/files';
+import { SHARE_LABELS } from '../src/gpx/files';
 import { createExamples } from '../src/history/examples';
 import { RecordingScreen } from '../src/history/RecordingScreen';
 import { setUnits } from '../src/units';
@@ -63,7 +63,7 @@ async function open(fixes: readonly Fix[], seconds: number, from: Partial<Record
     id: 1,
     startedAt: T0,
     endedAt: T0 + seconds * 1000,
-    segments: [{ id: 1, startedAt: T0, endedAt: T0 + seconds * 1000 }],
+    segments: [{ id: 1, cause: 'START', startedAt: T0, endedAt: T0 + seconds * 1000 }],
     ...from,
   };
   const source = {
@@ -195,7 +195,7 @@ test('a file with a fix every 40 seconds has a whole profile', async () => {
 
 test('the statistics and the units make room for sharing', async () => {
   await open(climb, 420);
-  await fireEvent.press(screen.getByRole('button', { name: SHARE_LABEL }));
+  await fireEvent.press(screen.getByRole('button', { name: SHARE_LABELS.gpx }));
   expect(screen.queryByText('Splits per kilometre')).toBeNull();
   expect(screen.queryByText('Miles')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: /^(Cancel|Close)$/ }));
