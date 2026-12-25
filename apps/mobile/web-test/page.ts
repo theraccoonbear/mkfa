@@ -81,6 +81,8 @@ page.on(
   },
 );
 for (const domain of ['Runtime', 'Log', 'Page', 'Fetch']) await page.send(`${domain}.enable`);
+// As when the page has cancelled a request before it is answered.
+await page.send('Fetch.continueRequest', { requestId: 'cancelled' });
 const width = 800;
 const height = 600;
 await page.send('Emulation.setDeviceMetricsOverride', {

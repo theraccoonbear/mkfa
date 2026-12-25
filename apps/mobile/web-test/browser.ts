@@ -26,7 +26,9 @@ export async function openPage(endpoint: string): Promise<Page> {
     if (message.id === undefined) return listeners.get(message.method)?.(message.params as never);
     const reply = waiting.get(message.id);
     waiting.delete(message.id);
-    if (message.error) reply?.reject(new Error(message.error.message));
+    // The page has cancelled a paused request, so there is nothing left to answer.
+    if (message.error?.message === 'Invalid InterceptionId.') reply?.resolve({});
+    else if (message.error) reply?.reject(new Error(message.error.message));
     else reply?.resolve(message.result);
   };
   socket.onclose = () => {
