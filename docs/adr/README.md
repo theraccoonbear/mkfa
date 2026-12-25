@@ -25,4 +25,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1036](1036-egm2008-on-a-20-minute-grid.md) | Accepted | Sea level from EGM2008 on a 20' grid that ships with the app |
 | [1040](1040-history-of-recordings.md) | Accepted | The list reads stored summaries, TypeScript calculates them, and screens have parents instead of a navigation library |
 | [1043](1043-upload-and-download-of-recordings.md) | Accepted | Recordings are uploaded in numbered pieces and downloaded by a cursor per account |
+| [1059](1059-recording-in-the-browser.md) | Accepted | The browser records while the page is open, one tab at a time, into IndexedDB |
 <!-- adr-index:end -->
