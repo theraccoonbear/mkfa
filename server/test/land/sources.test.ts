@@ -1,7 +1,6 @@
-import { padUs, type LandSource } from '@mkfa/core/land';
+import { minnesotaParcels, padUs, wisconsinParcels, type LandSource } from '@mkfa/core/land';
 import { expect, test } from 'vitest';
 import { LAND_SOURCES } from '../../src/land/sources.ts';
-import { wisconsinParcels } from '../../src/land/wisconsin-parcels.ts';
 import { LANDMARKS, PLACES } from './landmarks.ts';
 import { fetchFrom, replay } from './replay.ts';
 
@@ -44,7 +43,9 @@ test.each([
   ['devilsLake', 'SAUK', 'WIS DEPT NATL RESOURCES'],
 ] as const)('Wisconsin names the owner at %s in %s County', async (place, county, owner) => {
   const { records, date, attribution } = await at(wisconsinParcels(await replay()), place);
-  expect(records).toMatchObject([{ kind: 'parcel', county, owner: { names: [owner] } }]);
+  expect(records).toMatchObject([
+    { kind: 'parcel', county, owner: { names: [owner], public: true } },
+  ]);
   expect(date).toBe('2026-12-23');
   expect(attribution).toContain('Wisconsin Land Information Program');
 });
@@ -78,7 +79,9 @@ test('a web page can ask: the requests need no permission that the service does 
     return good(input, init);
   };
   await at(padUs(fetcher), 'arches');
-  expect(sent).toHaveLength(2);
+  await at(wisconsinParcels(fetcher), 'capitol');
+  await at(minnesotaParcels(fetcher), 'minnesotaCapitol');
+  expect(sent).toHaveLength(6);
   for (const { method, headers } of sent) {
     expect(method).toBe('POST');
     expect([...headers]).toEqual([
@@ -110,7 +113,9 @@ const parcel = {
   PARCELID: '1',
   OWNERNME1: 'CITY',
   OWNERNME2: null,
+  AUXCLASS: null,
   CONAME: 'DANE',
+  PLACENAME: 'CITY OF MADISON',
   LOADDATE: '3/09/2026',
 };
 const parcels = (...changes: object[]) => ({
@@ -129,6 +134,62 @@ test('redacted, blank and padded values are absent or trimmed', async () => {
     { kind: 'parcel', parcelId: '1', county: 'DANE' },
     { kind: 'parcel', owner: { names: ['COUNTY OF DANE'] }, date: '2026-03-09' },
   ]);
+});
+
+/** Which of the parcels the adapter calls public. */
+async function publicOnes(...changes: object[]) {
+  const answer = parcels(...changes);
+  const { records } = await at(wisconsinParcels(await answering(answer)), 'capitol');
+  return records.map(({ owner }) => owner?.public ?? false);
+}
+
+// spellings and classes that the service held on 2026-12-25
+test.each([
+  ['UNITED STATES OF AMERICA', null],
+  ['WISCONSIN, STATE OF', null],
+  ['BOARD OF REGENTS OF THE UNIVERSITY OF WI SYSTEM', null],
+  ['DANE COUNTY', null],
+  ['DANE, COUNTY OF', 'X3'],
+  ['DANE COUNTY PARKS', null],
+  ['MADISON, CITY OF', 'X3'],
+  ['CITY OF MADISON', 'X4'],
+  ['WIS DEPT NATL RESOURCES', 'X2'],
+  ['WI DNR', 'X3'],
+  ['STATE OF WISCONSIN DEPARTMENT OF TRANSPORTATION - NC REGION', 'X2'],
+  ['UNITED STATES OF AMERICA NATIONAL PARK SERVICE', 'X1'],
+  ["U S GOV'T", 'X1'],
+  ['DANE COUNTY HIGHWAY & TRANSPORTATION', 'X3'],
+])('%s in class %s is public', async (OWNERNME1, AUXCLASS) => {
+  expect(await publicOnes({ OWNERNME1, AUXCLASS })).toEqual([true]);
+});
+
+test.each([
+  ['EXAMPLE LLC', 'X1'],
+  ['EXAMPLE LLC', 'X2'],
+  ['EXAMPLE LLC', 'X3'],
+  ['EXAMPLE CONGREGATION', 'X4'],
+  ['DANE COUNTY CREDIT UNION', null],
+  ['DANE COUNTY STONE LLC', 'X3'],
+  ['COLUMBIA COUNTY HISTORICAL SOCIETY INC', 'X3'],
+  ['WISCONSIN POWER & LIGHT CO', 'X2'],
+  ['U S A IN TRUST FOR HO-CHUNK NATION OF WISCONSIN', 'X1'],
+  ['CITY OF REFUGE CHURCH INC', null],
+  // public, but not surely so by the rule: the flag may be missing, never wrong
+  ['WI DNR', null],
+  ['MIDDLETON, CITY OF', 'X2'],
+])('%s in class %s is not called public', async (OWNERNME1, AUXCLASS) => {
+  expect(await publicOnes({ OWNERNME1, AUXCLASS })).toEqual([false]);
+});
+
+test('a second owner in Wisconsin must be public too, and no name is not public', async () => {
+  const OWNERNME1 = 'STATE OF WISCONSIN';
+  expect(
+    await publicOnes(
+      { OWNERNME1, OWNERNME2: 'DANE COUNTY' },
+      { OWNERNME1, OWNERNME2: 'EXAMPLE LLC' },
+      { OWNERNME1: null, AUXCLASS: 'X2' },
+    ),
+  ).toEqual([true, false, false]);
 });
 
 test.each([

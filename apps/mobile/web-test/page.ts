@@ -12,7 +12,7 @@ import { MAP_STYLE_URL, plainColour } from '../src/mapStyle.ts';
 import { syntheticRoute } from '../src/syntheticRoute.ts';
 import { openPage } from './browser.ts';
 import { checkGpx } from './gpx.ts';
-import { answerLand, checkLand, LAND_SERVICE } from './land.ts';
+import { answerLand, checkLand, LAND_SERVICES } from './land.ts';
 import { answer, ground, land, SERVICE, STYLE_URL } from '../e2e/stand-in.mts';
 
 const [root, base] = process.argv.slice(2);
@@ -51,7 +51,7 @@ page.on('Runtime.consoleAPICalled', (event: { type: string }) => {
 });
 page.on('Log.entryAdded', ({ entry }: { entry: { level: string; text: string; url?: string } }) => {
   // The browser itself reports the requests that are made to fail here.
-  const outside = [SERVICE, LAND_SERVICE].some((service) => entry.url?.startsWith(service));
+  const outside = [SERVICE, ...LAND_SERVICES].some((service) => entry.url?.startsWith(service));
   if (outside && entry.text.includes('ERR_INTERNET_DISCONNECTED')) return;
   if (entry.level === 'error') errors.push(JSON.stringify(entry));
 });

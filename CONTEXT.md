@@ -7,10 +7,10 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | Path | What |
 |---|---|
 | `packages/core` | Route logic shared by app and backend; no I/O |
-| `packages/core/src/land` | PAD-US adapter and lookup for backend and browser, with `fetch` passed in (ADR-1058) |
+| `packages/core/src/land` | Adapters of the land sources and the lookup, for backend and browser, with `fetch` passed in (ADR-1058) |
 | `apps/mobile` | The app: Expo, React Native, MapLibre (ADR-1004), and its browser build (ADR-1010) |
 | `apps/mobile/modules/recorder` | The recorder: Kotlin module, its TypeScript interface and the stand-in for platforms without one (ADR-1005) |
-| `apps/mobile/src/land` | First screen of the browser build: the map and what PAD-US says about a place (ADR-1058) |
+| `apps/mobile/src/land` | First screen of the browser build: the map, and whether a place is public land and who owns it (ADR-1058) |
 | `apps/mobile/src/history` | List of recordings, their summaries, and the made-up ones where nothing can be recorded (ADR-1040) |
 | `apps/mobile/src/gpx` | Sharing a recording as a GPX file and opening one (ADR-1042) |
 | `apps/mobile/e2e` | Tests of the recorder, the history, GPX files and the map on an emulator, and the stand-in for the tile server that the tests of all platforms use |
@@ -34,7 +34,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Piece**: up to 1000 consecutive fixes of a recording, the unit of upload and download (ADR-1043).
 - **Account**: what recordings belong to. Has one or more identities, and nothing else about the person (ADR-1014).
 - **Identity**: a sign-in provider and its id for the user. Belongs to one account.
-- **Source**: an outside GIS service, reached only through its adapter: PAD-US in `packages/core/src/land`, parcels in `server/src/land` (ADR-0002, ADR-1008). Only the browser build asks one directly, PAD-US (ADR-1058).
+- **Source**: an outside GIS service, reached only through its adapter in `packages/core/src/land`: PAD-US and the parcels of Wisconsin and of three Minnesota counties (ADR-0002, ADR-1008, ADR-1019). Only the browser build asks them directly (ADR-1058).
 
 ## Milestones
 

@@ -1,6 +1,6 @@
-# ADR-1008: PAD-US is on by default, Wisconsin parcels are built but off
+# ADR-1008: PAD-US and the Wisconsin parcels are the first land sources
 
-- **Status:** Accepted
+- **Status:** Accepted; the Wisconsin parcels were turned on by the owner on 2026-12-25
 - **Date:** 2026-12-24
 
 ## Context
@@ -25,13 +25,15 @@ The service first tried, `Manager_Name`, holds version 3.0. `Manager_Name_PADUS`
 
 ## Decision
 
-**Sources.** `LAND_SOURCES` lists the sources to ask; the default is `pad-us`. Turning on `wi-parcels` on a public server needs, first, a confirmation from the State Cartographer's Office that this use is allowed, and a decision on the opt-out process.
+**Sources.** `LAND_SOURCES` lists the sources to ask; the default is all of them. The Wisconsin parcels were off at first because of the terms above. On 2026-12-25 the owner of the project decided that they are on and that owner names are shown.
 
 **Interface.** An adapter says where it can have data and answers a point with the source's date, its attribution and all records there (`packages/core/src/land/source.ts`). It may ask several layers. Date and attribution come from the service itself, so they follow a new release.
 
 **Endpoint.** `POST /land/lookup` with `{"lat", "lon"}`, because proxies log URLs. The sources are asked by POST as well. Per covering source the answer is `match` with every overlapping record, `unknown`, or `failed`. No covering source gives an empty list, which also means unknown.
 
 **Records.** Names stay as the source spells them. Empty, padded and redacted values ("NOT AVAILABLE" in Wisconsin) are absent; so are PAD-US's "Unknown", and "Designation" in place of an owner. PAD-US's free-text local names and Wisconsin's mailing addresses are not used. `category` must be shown: an easement or a proclamation boundary can cover private land.
+
+**Public owners in Wisconsin.** The [V12 schema documentation](https://www.sco.wisc.edu/parcels/data/assets/V12/V12_Wisconsin_Statewide_Parcels_Schema_Documentation.pdf) defines `AUXCLASS` X1 as federal, X2 as state and X3 as county exempt land, W4 as county forest crop land and X4 as "Other exempt". `PROPCLASS` holds only the classes of taxable land. On 2026-12-25 the live data did not bear the definitions out: in Dane, Columbia and Sauk Counties X1 to X3 also stood on parcels of companies and private persons, and the State Capitol had none of them. So a class alone never sets `public: true`. A name does, when every owner's name is on a list of whole names, or is the county or municipality that the parcel lies in. In the classes X1, X2, X3 and W4 the beginning of a government name is enough, such as "WIS DEPT", unless the name also has a word such as "LLC", "TRUST" or "SOCIETY". Absent means not known, never private.
 
 **Failures.** 6 s per source, 512 kB per response, no redirects. An answer that is malformed, incomplete or an error is a failure, never "unknown": the Wisconsin service sends errors with HTTP 200 and an empty message.
 
@@ -41,7 +43,7 @@ The service first tried, `Manager_Name`, holds version 3.0. `Manager_Name_PADUS`
 
 ## Consequences
 
-- By default only PAD-US answers, so "who owns this?" is mostly unanswered until the Wisconsin question is settled.
+- Many public owners in Wisconsin lack the flag, for example a city's land outside the city, or school districts. They are shown by name. The lists can grow.
 - Counts and cache belong to one process: a restart clears them and each further instance adds its own.
 - The limit does not stop someone with many addresses, and people behind one shared address share it.
 - The sources see the rounded position and our server's address, not the user's.
