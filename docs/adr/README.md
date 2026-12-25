@@ -34,4 +34,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1078](1078-parcel-outlines.md) | Accepted | The browser build draws the parcel that was asked about |
 | [1083](1083-the-parcel-while-recording.md) | Accepted; extended to the Android app by ADR-1094 | While recording, the browser follows the parcel around the position, once that is switched on |
 | [1094](1094-land-in-the-app.md) | Accepted | The Android app opens on the map and asks the land services itself |
+| [1106](1106-latest-android-build-as-a-release.md) | Accepted | The latest Android build is one public release that is replaced |
 <!-- adr-index:end -->
