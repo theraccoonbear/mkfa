@@ -24,8 +24,10 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1032](1032-the-route-without-the-map.md) | Accepted | Without the tile server the route is drawn on a style of the app's own |
 | [1036](1036-egm2008-on-a-20-minute-grid.md) | Accepted | Sea level from EGM2008 on a 20' grid that ships with the app |
 | [1040](1040-history-of-recordings.md) | Accepted | The list reads stored summaries, TypeScript calculates them, and screens have parents instead of a navigation library |
+| [1041](1041-statistics-of-a-recording.md) | Accepted | Statistics are calculated when a recording is opened, and the profile is drawn with plain views |
 | [1042](1042-gpx-files-in-the-app.md) | Accepted | GPX files are shown before they are shared or added, and an imported recording has a segment cause of its own |
 | [1043](1043-upload-and-download-of-recordings.md) | Accepted | Recordings are uploaded in numbered pieces and downloaded by a cursor per account |
 | [1058](1058-the-browser-asks-pad-us-itself.md) | Accepted; extended to the county parcels on 2026-12-25 (#69) | The browser build opens on a map and asks the land sources itself |
+| [1059](1059-recording-in-the-browser.md) | Accepted | The browser records while the page is open, one tab at a time, into IndexedDB |
 | [1074](1074-plausible-fixes.md) | Accepted | Fixes are judged by the cheapest explanation at the pace of the moment |
 <!-- adr-index:end -->

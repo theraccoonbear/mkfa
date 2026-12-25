@@ -12,6 +12,7 @@ import { MAP_STYLE_URL, plainColour } from '../src/mapStyle.ts';
 import { syntheticRoute } from '../src/syntheticRoute.ts';
 import { openPage } from './browser.ts';
 import { checkGpx } from './gpx.ts';
+import { checkRecorder } from './record.ts';
 import { answerLand, checkLand, LAND_SERVICES } from './land.ts';
 import { answer, ground, land, SERVICE, STYLE_URL } from '../e2e/stand-in.mts';
 
@@ -24,8 +25,10 @@ const types: Record<string, string> = {
   '.js': 'text/javascript',
   '.mjs': 'text/javascript',
 };
+const requested: string[] = [];
 const server = createServer(async (request, response) => {
   const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+  requested.push(pathname);
   try {
     if (!pathname.startsWith(`${base}/`)) throw new Error('outside the base path');
     const path = normalize(pathname.slice(base.length)).replace(/\/$/, '/index.html');
@@ -97,6 +100,10 @@ await page.send('Emulation.setDeviceMetricsOverride', {
   height,
   deviceScaleFactor: 1,
   mobile: false,
+});
+// Without locks nothing can be recorded, so that the list has the examples.
+const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', {
+  source: 'delete Navigator.prototype.locks',
 });
 async function open(state: typeof down, path = '') {
   down = state;
@@ -170,15 +177,19 @@ async function wait(
   colour: keyof typeof colours,
   { routeStays = false, area = width * height, name = 'web-test' } = {},
 ): Promise<Seen> {
+  // The route is drawn tile by tile, so it counts once two looks give the same.
+  let before = '';
   if (routeStays) {
     frames = [];
     await page.send('Page.startScreencast', { format: 'png' });
   }
   for (let tries = 0; ; tries++) {
     const seen = await look(name);
+    const settled = before === JSON.stringify(where(seen));
+    before = JSON.stringify(where(seen));
     const drawn = seen.route > 500;
     if (routeStays) assert.ok(drawn, 'the route stays while the map changes');
-    if (seen[colour] > area / 2 && drawn) {
+    if (seen[colour] > area / 2 && drawn && settled) {
       if (routeStays) await checkFrames(name);
       return seen;
     }
@@ -206,6 +217,8 @@ const notice = () =>
     const a = line.getBoundingClientRect();
     const covered = [...document.querySelectorAll('#root *')].filter((element) => {
       if (element === line || element.childElementCount || !element.textContent.trim()) return false;
+      // A covered screen.
+      if (getComputedStyle(element).visibility !== 'visible') return false;
       const b = element.getBoundingClientRect();
       return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     });
@@ -249,6 +262,11 @@ try {
 
   await open('nothing');
   await becomes('document.querySelectorAll("canvas").length', 1, 'the map is there');
+  // The canvas is there before the request arrives here, so the map is drawn first.
+  for (let tries = 0; (await look('web-test-first')).land < 100_000; tries++) {
+    assert.ok(tries < 60, 'the first map is drawn');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
   assert.equal(styleRequests.length, 1, 'the map asks for its style once');
 
   let metres = 0;
@@ -261,6 +279,8 @@ try {
   const credit = ['OpenFreeMap', '© OpenMapTiles', 'Data from OpenStreetMap'];
   assert.deepEqual(await readable(credit), credit, 'the credit is readable');
 
+  const models = () => requested.filter((path) => path.includes('geoid')).length;
+  assert.equal(models(), 0, 'the first screen does not load the model of sea level');
   await press('Recordings');
   await becomes(rows, 3, 'the list shows the examples with their numbers');
   await look('web-test-list');
@@ -280,6 +300,22 @@ try {
   const small = { area: Number(await page.evaluate(canvasArea)), name: 'web-test-recording' };
   const recording = await wait('land', small);
   assert.equal(await page.evaluate(examplesNotice), true, 'it is marked as an example');
+  const profile = `document.querySelector('[role=img][aria-label^="Elevation profile"]')`;
+  const inUnits = (length: number, unit: string) =>
+    becomes(
+      `${profile}?.ariaLabel.startsWith('Elevation profile over ${(metres / length).toFixed(2)} ${unit}')`,
+      true,
+      `the elevation profile is there, in ${unit}`,
+    );
+  await inUnits(1000, 'kilometres');
+  await page.evaluate(`${profile}.scrollIntoView()`);
+  await look('web-test-profile');
+  const choose = (units: string) =>
+    page.evaluate(`[...document.querySelectorAll('[role=radio]')].findLast((radio) =>
+      radio.textContent === '${units}').click()`);
+  await choose('Miles');
+  await inUnits(1609.344, 'miles');
+  await choose('Kilometres');
   await page.evaluate('history.back()');
   await becomes(rows, 3, 'the back button of the browser leads to the list');
 
@@ -304,16 +340,19 @@ try {
   );
   await press('Back');
   await becomes(rows, 2, 'and back leads to the list');
+  assert.equal(models(), 1, 'the model of sea level is loaded once');
 
   // Without a network, which comes back later.
   const missing = { text: 'The map is not available.', covered: [] };
   await open('everything', '#/recordings/3');
-  // On this small map the notice may lie on the lower end of the route.
-  assert.deepEqual(
-    { ...where(await wait('plain', small)), bottom: 0 },
-    { ...where(recording), bottom: 0 },
-  );
+  const drawnAlone = await wait('plain', small);
+  assert.deepEqual(where(drawnAlone), where(recording));
   assert.deepEqual(await notice(), missing);
+  const noticeEnd = `document.querySelector('#root [aria-live=polite]').getBoundingClientRect().bottom`;
+  assert.ok(
+    Number(await page.evaluate(noticeEnd)) < drawnAlone.top,
+    'the notice is above the route',
+  );
   assert.deepEqual(await readable(credit), [], 'no credit where there is no map');
   while (styleRequests.length < 3) await new Promise((resolve) => setTimeout(resolve, 100));
   const [first = 0, second = 0, third = 0] = styleRequests;
@@ -340,11 +379,15 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 1000));
   assert.equal(await notice(), null);
   assert.deepEqual(errors, [], 'the page logged errors');
+
+  await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+  await checkRecorder({ page, url: `${origin}${base}/`, press, labels, becomes, look });
+  assert.deepEqual(errors, [], 'the page logged errors');
 } catch (error) {
   console.error(`FAIL ${base}/`, error, errors);
   process.exit(1);
 }
 console.log(
-  `ok   ${base}/ shows the map, answers from PAD-US, the credit and the recordings, with a network and without`,
+  `ok   ${base}/ shows the map, answers from PAD-US, the credit and the recordings, with a network and without, and records`,
 );
 process.exit(0);
