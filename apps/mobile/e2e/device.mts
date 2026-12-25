@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { hasPosition } from './log.mts';
 import { HOST, land } from './stand-in.mts';
 
 const run = promisify(execFile);
@@ -204,11 +205,11 @@ async function serveTiles(directory: string): Promise<() => void> {
   return () => void server.kill();
 }
 
-/** Lines of the log with a position of the walks, which all are at Devil's Lake. */
+/** Lines of the log with a position of the walks. */
 export async function positionsInLog(): Promise<string[]> {
   const log = await adb('logcat', '-d', '-b', 'main,system,crash,events');
   if (!log.includes(APP)) throw new Error('the log does not cover the app');
-  return log.split('\n').filter((line) => /43\.4\d{4}|89\.7\d{4}/.test(line));
+  return log.split('\n').filter(hasPosition);
 }
 
 export const notifications = () => shell('dumpsys notification --noredact');
