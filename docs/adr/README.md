@@ -6,7 +6,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | ADR | Status | Decision |
 |---|---|---|
 | [0001](0001-typescript-with-a-native-recorder.md) | Accepted | TypeScript everywhere except a native GPS recorder |
-| [0002](0002-land-lookup-through-the-backend.md) | Accepted | Land and owner lookups go through the backend, and no match is "unknown" |
+| [0002](0002-land-lookup-through-the-backend.md) | Accepted, with an exception for the browser build in ADR-1058 | Land and owner lookups go through the backend, and no match is "unknown" |
 | [0003](0003-merge-gate-in-the-script.md) | Accepted | The merge gate lives in the merge script, not in repository settings |
 | [0004](0004-containers-for-development-and-deployment.md) | Accepted | Containers for development and deployment |
 | [1002](1002-moving-time-and-elevation-noise.md) | Accepted | Moving time from a 15 s window, elevation gain between turning points |
@@ -27,4 +27,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1041](1041-statistics-of-a-recording.md) | Accepted | Statistics are calculated when a recording is opened, and the profile is drawn with plain views |
 | [1042](1042-gpx-files-in-the-app.md) | Accepted | GPX files are shown before they are shared or added, and an imported recording has a segment cause of its own |
 | [1043](1043-upload-and-download-of-recordings.md) | Accepted | Recordings are uploaded in numbered pieces and downloaded by a cursor per account |
+| [1058](1058-the-browser-asks-pad-us-itself.md) | Accepted | The browser build opens on a map and asks PAD-US itself |
 <!-- adr-index:end -->

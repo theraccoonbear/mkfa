@@ -10,7 +10,7 @@ import {
   readTrustedProxies,
   requireDatabaseEnv,
 } from './config.ts';
-import { DEFAULT_LAND_SOURCES, LAND_SOURCES } from './land/sources.ts';
+import { DEFAULT_LAND_SOURCES, LAND_SOURCES, landFetch } from './land/sources.ts';
 import { createLogger, SafeError } from './log.ts';
 import { appliedMigrations, loadMigrations, migrate } from './migrations.ts';
 import { checkReadiness } from './readiness.ts';
@@ -29,7 +29,7 @@ async function serve(): Promise<void> {
     process.env,
     Object.keys(LAND_SOURCES),
     DEFAULT_LAND_SOURCES,
-  ).flatMap((id) => LAND_SOURCES[id]?.(fetch) ?? []);
+  ).flatMap((id) => LAND_SOURCES[id]?.(landFetch) ?? []);
   const authConfig = readAuthConfig(process.env);
   requireDatabaseEnv(process.env);
   const migrations = await loadMigrations();

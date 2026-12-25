@@ -27,7 +27,7 @@ The service first tried, `Manager_Name`, holds version 3.0. `Manager_Name_PADUS`
 
 **Sources.** `LAND_SOURCES` lists the sources to ask; the default is `pad-us`. Turning on `wi-parcels` on a public server needs, first, a confirmation from the State Cartographer's Office that this use is allowed, and a decision on the opt-out process.
 
-**Interface.** An adapter says where it can have data and answers a point with the source's date, its attribution and all records there (`server/src/land/source.ts`). It may ask several layers. Date and attribution come from the service itself, so they follow a new release.
+**Interface.** An adapter says where it can have data and answers a point with the source's date, its attribution and all records there (`packages/core/src/land/source.ts`). It may ask several layers. Date and attribution come from the service itself, so they follow a new release.
 
 **Endpoint.** `POST /land/lookup` with `{"lat", "lon"}`, because proxies log URLs. The sources are asked by POST as well. Per covering source the answer is `match` with every overlapping record, `unknown`, or `failed`. No covering source gives an empty list, which also means unknown.
 

@@ -8,10 +8,11 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import geodesic from 'geographiclib-geodesic';
-import { MAP_STYLE_URL, examplePadding, plainColour } from '../src/mapStyle.ts';
+import { MAP_STYLE_URL, plainColour } from '../src/mapStyle.ts';
 import { syntheticRoute } from '../src/syntheticRoute.ts';
 import { openPage } from './browser.ts';
 import { checkGpx } from './gpx.ts';
+import { answerLand, checkLand, LAND_SERVICE } from './land.ts';
 import { answer, ground, land, SERVICE, STYLE_URL } from '../e2e/stand-in.mts';
 
 const [root, base] = process.argv.slice(2);
@@ -44,6 +45,7 @@ const page = await openPage('http://127.0.0.1:9222');
 const errors: string[] = [];
 /** When the style was asked for, in milliseconds. */
 let styleRequests: number[] = [];
+const landAsked: string[] = [];
 let down: 'nothing' | 'everything' | 'answers' | 'tiles' = 'nothing';
 page.on('Runtime.exceptionThrown', (event) => errors.push(JSON.stringify(event)));
 page.on('Runtime.consoleAPICalled', (event: { type: string }) => {
@@ -51,15 +53,21 @@ page.on('Runtime.consoleAPICalled', (event: { type: string }) => {
 });
 page.on('Log.entryAdded', ({ entry }: { entry: { level: string; text: string; url?: string } }) => {
   // The browser itself reports the requests that are made to fail here.
-  if (entry.url?.startsWith(SERVICE) && entry.text.includes('ERR_INTERNET_DISCONNECTED')) return;
+  const outside = [SERVICE, LAND_SERVICE].some((service) => entry.url?.startsWith(service));
+  if (outside && entry.text.includes('ERR_INTERNET_DISCONNECTED')) return;
   if (entry.level === 'error') errors.push(JSON.stringify(entry));
 });
 page.on(
   'Fetch.requestPaused',
-  ({ requestId, request }: { requestId: string; request: { url: string } }) => {
+  ({ requestId, request }: { requestId: string; request: { url: string; postData?: string } }) => {
     const isStyle = request.url === MAP_STYLE_URL;
     if (isStyle) styleRequests.push(Date.now());
-    const answered = answer(request.url);
+    const form = request.postData ?? '';
+    const found = answerLand(request.url, form);
+    if (found) landAsked.push(form);
+    const answered = found
+      ? { type: 'application/json', body: Buffer.from(JSON.stringify(found)) }
+      : answer(request.url);
     if (answered && down === 'answers') return;
     if (answered && (down === 'everything' || (down === 'tiles' && !isStyle))) {
       void page.send('Fetch.failRequest', { requestId, errorReason: 'InternetDisconnected' });
@@ -92,17 +100,20 @@ await page.send('Emulation.setDeviceMetricsOverride', {
   deviceScaleFactor: 1,
   mobile: false,
 });
-async function open(state: typeof down) {
+async function open(state: typeof down, path = '') {
   down = state;
   styleRequests = [];
-  // A screenshot during the navigation fails.
-  const loaded = new Promise<void>((resolve) => page.on('Page.loadEventFired', () => resolve()));
-  await page.send('Page.navigate', { url: `${origin}${base}/` });
-  await loaded;
+  // By way of an empty page, because another fragment alone does not load the page again.
+  for (const url of ['about:blank', `${origin}${base}/${path}`]) {
+    // A screenshot during the navigation fails.
+    const loaded = new Promise<void>((resolve) => page.on('Page.loadEventFired', () => resolve()));
+    await page.send('Page.navigate', { url });
+    await loaded;
+  }
 }
 
 const hex = (colour: string) => [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16));
-const colours = { ground, land, plain: hex(plainColour) };
+const colours = { ground, land, plain: hex(plainColour), position: hex('#1864ab') };
 type Seen = Record<keyof typeof colours | 'route' | 'left' | 'top' | 'right' | 'bottom', number>;
 
 /** Pixels per colour in a screenshot, and the box around those of the route. */
@@ -119,7 +130,7 @@ async function look(name = 'web-test') {
     context.drawImage(image, 0, 0);
     const { data } = context.getImageData(0, 0, image.width, image.height);
     const near = (i, colour) => colour.every((c, k) => Math.abs(data[i + k] - c) < 8);
-    const seen = { ground: 0, land: 0, plain: 0, route: 0, left: image.width, top: image.height, right: 0, bottom: 0 };
+    const seen = { ground: 0, land: 0, plain: 0, position: 0, route: 0, left: image.width, top: image.height, right: 0, bottom: 0 };
     for (let i = 0; i < data.length; i += 4) {
       for (const [name, colour] of colours) if (near(i, colour)) seen[name]++;
       if (!near(i, [0xd6, 0x33, 0x6c])) continue;
@@ -162,7 +173,7 @@ const readable = (texts: string[]) =>
 /** The line about the map: what a screen reader is told, and which other texts it covers. */
 const notice = () =>
   page.evaluate(`(() => {
-    const live = document.querySelectorAll('#root [aria-live=polite]');
+    const live = document.querySelectorAll('#root [aria-live=polite]:not([role=status])');
     if (live.length !== 1) return live.length + ' live regions';
     const line = live[0].firstElementChild;
     if (!line) return null;
@@ -200,9 +211,20 @@ const rows = `${labels}.filter((label) => label.includes('kilometres')).length`;
 const examplesNotice = `document.body.innerText.includes('Examples: these recordings are made up')`;
 
 try {
-  await open('nothing');
-  const seen = await wait('land');
+  await checkLand({
+    page,
+    press,
+    becomes,
+    look,
+    labels,
+    asked: landAsked,
+    open,
+    restore: () => (down = 'nothing'),
+  });
   assert.deepEqual(errors, [], 'the page logged errors');
+
+  await open('nothing');
+  await becomes('document.querySelectorAll("canvas").length', 1, 'the map is there');
   assert.equal(styleRequests.length, 1, 'the map asks for its style once');
 
   let metres = 0;
@@ -212,27 +234,8 @@ try {
     if (s12 === undefined) throw new Error('GeographicLib returned no distance');
     metres += s12;
   });
-  const distance = `${(metres / 1000).toFixed(2)} km`;
   const credit = ['OpenFreeMap', '© OpenMapTiles', 'Data from OpenStreetMap'];
-  const texts = [distance, ...credit];
-  assert.deepEqual(await readable(texts), texts, 'the distance and the credit are readable');
-
-  const canvas = await page.evaluate(`(() => {
-    const { x, y, width, height } = document.querySelector('canvas').getBoundingClientRect();
-    return [x, y, width, height];
-  })()`);
-  assert.deepEqual(canvas, [0, 0, width, height], 'the map fills the window');
-
-  // The camera fits the route's bounds inside the padding; the line is 5 px wide.
-  const { left, top, right, bottom } = examplePadding;
-  const gaps = [
-    seen.left - left,
-    seen.top - top,
-    width - right - 1 - seen.right,
-    height - bottom - 1 - seen.bottom,
-  ];
-  assert.ok(Math.min(...gaps) >= -4, `the route stays inside the padding: ${gaps}`);
-  assert.ok(Math.min(...gaps) <= 4, `the route fills the window: ${gaps}`);
+  assert.deepEqual(await readable(credit), credit, 'the credit is readable');
 
   const models = () => requested.filter((path) => path.includes('geoid')).length;
   assert.equal(models(), 0, 'the first screen does not load the model of sea level');
@@ -298,27 +301,8 @@ try {
   assert.equal(models(), 1, 'the model of sea level is loaded once');
 
   // Without a network, which comes back later.
-  await open('everything');
-  const alone = await wait('plain');
-  assert.deepEqual(where(alone), where(seen), 'the route is where it is on the map');
-  assert.deepEqual(await readable(texts), [distance], 'no credit where there is no map');
   const missing = { text: 'The map is not available.', covered: [] };
-  assert.deepEqual(await notice(), missing);
-  while (styleRequests.length < 3) await new Promise((resolve) => setTimeout(resolve, 100));
-  const [first = 0, second = 0, third = 0] = styleRequests;
-  assert.ok(second - first > 1900 && third - second > 3900, `growing pauses: ${styleRequests}`);
-  down = 'nothing';
-  const back = await wait('land', { routeStays: true });
-  assert.deepEqual(where(back), where(seen), 'the route has not moved');
-  assert.deepEqual(await readable(texts), texts, 'the credit is back');
-  assert.equal(await notice(), null);
-
-  // The map of a recording.
-  await open('everything');
-  await becomes(labels, ['Recordings'], 'the page is there');
-  await press('Recordings');
-  await becomes(rows, 3, 'the list needs no network');
-  await press('1 hour 24 minutes');
+  await open('everything', '#/recordings/3');
   const drawnAlone = await wait('plain', small);
   assert.deepEqual(where(drawnAlone), where(recording));
   assert.deepEqual(await notice(), missing);
@@ -327,26 +311,29 @@ try {
     Number(await page.evaluate(noticeEnd)) < drawnAlone.top,
     'the notice is above the route',
   );
-  assert.deepEqual(await readable(credit), []);
+  assert.deepEqual(await readable(credit), [], 'no credit where there is no map');
+  while (styleRequests.length < 3) await new Promise((resolve) => setTimeout(resolve, 100));
+  const [first = 0, second = 0, third = 0] = styleRequests;
+  assert.ok(second - first > 1900 && third - second > 3900, `growing pauses: ${styleRequests}`);
   down = 'nothing';
   const mapped = await wait('land', { ...small, routeStays: true });
-  assert.deepEqual(where(mapped), where(recording));
-  assert.deepEqual(await readable(credit), credit);
+  assert.deepEqual(where(mapped), where(recording), 'the route has not moved');
+  assert.deepEqual(await readable(credit), credit, 'the credit is back');
   assert.equal(await notice(), null);
 
   // With a server that takes the request and says nothing.
-  await open('answers');
-  assert.deepEqual(where(await wait('plain')), where(seen));
+  await open('answers', '#/recordings/3');
+  await wait('plain', small);
   down = 'nothing';
-  assert.deepEqual(where(await wait('land', { routeStays: true })), where(seen));
+  assert.deepEqual(where(await wait('land', { ...small, routeStays: true })), where(recording));
 
   // With the style, but without its tiles.
-  await open('tiles');
-  assert.deepEqual(where(await wait('ground')), where(seen));
+  await open('tiles', '#/recordings/3');
+  await wait('ground', small);
   assert.deepEqual(await notice(), { text: 'Parts of the map are not available.', covered: [] });
-  assert.deepEqual(await readable(texts), texts, 'a map with gaps keeps its credit');
+  assert.deepEqual(await readable(credit), credit, 'a map with gaps keeps its credit');
   down = 'nothing';
-  assert.deepEqual(where(await wait('land', { routeStays: true })), where(seen));
+  await wait('land', { ...small, routeStays: true });
   await new Promise((resolve) => setTimeout(resolve, 1000));
   assert.equal(await notice(), null);
   assert.deepEqual(errors, [], 'the page logged errors');
@@ -355,6 +342,6 @@ try {
   process.exit(1);
 }
 console.log(
-  `ok   ${base}/ shows the distance, the credit, the route and the recordings, with the map and without it`,
+  `ok   ${base}/ shows the map, answers from PAD-US, the credit and the recordings, with a network and without`,
 );
 process.exit(0);

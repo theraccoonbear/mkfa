@@ -1,6 +1,12 @@
-import { ArcgisLayer, type Attributes } from './arcgis.ts';
-import { isoDate, present, text } from './fields.ts';
-import type { LandRecord, LandSource } from './source.ts';
+import {
+  ArcgisLayer,
+  isoDate,
+  present,
+  text,
+  type Attributes,
+  type LandRecord,
+  type LandSource,
+} from '@mkfa/core/land';
 
 const LAYER =
   'https://services3.arcgis.com/n6uYoouQZW75n5WI/arcgis/rest/services/Wisconsin_Statewide_Parcels_DB/FeatureServer/0';

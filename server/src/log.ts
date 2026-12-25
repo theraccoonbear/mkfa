@@ -1,7 +1,7 @@
+import { SafeError } from '@mkfa/core';
 import { pino, type DestinationStream, type Logger } from 'pino';
 
-/** An error whose message we wrote ourselves, without data, so it may be logged. */
-export class SafeError extends Error {}
+export { SafeError };
 
 /**
  * Messages of other errors can quote request bodies or row values, which may be

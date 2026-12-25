@@ -7,6 +7,7 @@ export * from './latlon.ts';
 export * from './point.ts';
 export * from './profile.ts';
 export * from './recording.ts';
+export { SafeError } from './safe-error.ts';
 export { REST_SPEED } from './segments.ts';
 export * from './stats.ts';
 export * from './track.ts';
