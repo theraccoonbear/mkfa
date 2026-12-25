@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { LANDMARKS } from '../../../server/test/land/landmarks.ts';
 import {
   adb,
@@ -54,6 +54,8 @@ await open();
 test('"Where am I" asks for the location, and says at once that there is no connection', async () => {
   await see('Tap the map or press .*');
   await tap('Where am I');
+  // Android offers what was chosen last, which in recorder.e2e.mts is the approximate one.
+  await tap('Precise');
   await tap('(?i)while using the app');
   await see('Waiting for the position.*');
   await stand(LANDMARKS.devilsLake, 3);
@@ -66,6 +68,8 @@ test('"Where am I" asks for the location, and says at once that there is no conn
 });
 
 let stop = () => {};
+// Also after a failure: this process would wait for the stand-in.
+after(() => stop());
 test('with a connection the owner and the outline of the parcel are shown', async () => {
   stop = await serve();
   await airplane(false);
@@ -106,7 +110,6 @@ test('while recording, the parcel follows the position once that is switched on'
   await see('Start');
   await back();
   await see('Where am I');
-  stop();
 });
 
 test('no position is in the log', async () => assert.deepEqual(await positionsInLog(), []));
