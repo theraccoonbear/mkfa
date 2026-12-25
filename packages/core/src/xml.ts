@@ -31,6 +31,8 @@ export interface XmlHandler {
 const MAX_DEPTH = 100;
 const MAX_ATTRIBUTES = 1000;
 const MAX_NAME = 1000;
+/** Of one tag, with all its attributes and spaces. It is read in one go. */
+const MAX_TAG = 100_000;
 const MAX_DECLARATION = 1000;
 const MAX_REFERENCE = 32;
 
@@ -90,9 +92,20 @@ export function readXml(input: string, handler: XmlHandler): void {
   for (const step of readXmlInSteps(input, handler)) void step;
 }
 
+/** Where a step through a text with references ends: not inside a reference. */
+function stepEnd(text: string, from: number): number {
+  const end = from + STEP_TEXT;
+  if (end >= text.length) return text.length;
+  const reference = text.lastIndexOf('&', end - 1);
+  // A longer one is an error, which decode finds wherever the step ends.
+  return reference >= end - MAX_REFERENCE && reference > from ? reference : end;
+}
+
 /** Characters checked, and tags read, between two steps. */
 const STEP_LENGTH = 1 << 18;
 const STEP_TAGS = 250;
+/** Characters of a text with references that are replaced between two steps. */
+const STEP_TEXT = 1 << 14;
 
 /**
  * readXml for a caller that has something else to do in between: yields the
@@ -115,7 +128,10 @@ export function* readXmlInSteps(input: string, handler: XmlHandler): Generator<n
 
   function skipSpace(): boolean {
     const start = pos;
-    while (isSpace(input.charCodeAt(pos))) pos++;
+    while (isSpace(input.charCodeAt(pos))) {
+      if (++pos - start > MAX_TAG)
+        throw new XmlError(`a tag is longer than ${MAX_TAG} characters`, start);
+    }
     return pos > start;
   }
 
@@ -130,26 +146,30 @@ export function* readXmlInSteps(input: string, handler: XmlHandler): Generator<n
 
   function readName(what: string): string {
     const start = pos;
-    while (pos < input.length && !NAME_END.has(input.charCodeAt(pos))) pos++;
+    while (pos < input.length && pos - start <= MAX_NAME && !NAME_END.has(input.charCodeAt(pos))) {
+      pos++;
+    }
     const name = pos - start <= MAX_NAME ? input.slice(start, pos) : '';
     if (!NAME.test(name)) throw new XmlError(`invalid ${what} name`, start);
     return name;
   }
 
-  function readText(end: number): void {
+  /** The text up to an offset, with its references as they are. */
+  function readText(end: number): string {
     const start = pos;
     const raw = input.slice(start, end).replace(/\r\n?/g, '\n');
     pos = end;
     if (open.length === 0) {
       if (/[^ \t\n]/.test(raw)) throw new XmlError('text outside the root element', start);
-      return;
+      return '';
     }
     if (raw.includes(']]>')) throw new XmlError('"]]>" is not allowed in text', start);
-    if (raw) handler.text(decode(raw, start));
+    return raw;
   }
 
   function readAttributes(): Map<string, string> {
     const attributes = new Map<string, string>();
+    const start = pos;
     for (;;) {
       const spaced = skipSpace();
       const at = pos;
@@ -168,6 +188,9 @@ export function* readXmlInSteps(input: string, handler: XmlHandler): Generator<n
       }
       pos++;
       const raw = until(quote, `attribute "${name}"`);
+      if (pos - start > MAX_TAG) {
+        throw new XmlError(`a tag is longer than ${MAX_TAG} characters`, at);
+      }
       if (raw.includes('<')) throw new XmlError(`"<" in the value of attribute "${name}"`, at);
       if (attributes.has(name)) throw new XmlError(`attribute "${name}" is repeated`, at);
       if (attributes.size >= MAX_ATTRIBUTES) {
@@ -268,7 +291,18 @@ export function* readXmlInSteps(input: string, handler: XmlHandler): Generator<n
   for (let tags = 1; pos < input.length; tags++) {
     if (tags % STEP_TAGS === 0) yield pos;
     const next = input.indexOf('<', pos);
-    readText(next < 0 ? input.length : next);
+    const start = pos;
+    const text = readText(next < 0 ? input.length : next);
+    if (!text.includes('&')) {
+      if (text) handler.text(text);
+    } else {
+      for (let from = 0; from < text.length;) {
+        const end = stepEnd(text, from);
+        handler.text(decode(text.slice(from, end), start));
+        from = end;
+        if (from < text.length) yield pos;
+      }
+    }
     if (next >= 0) readMarkup();
   }
   const unclosed = open.at(-1);
