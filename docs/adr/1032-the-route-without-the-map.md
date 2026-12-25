@@ -20,7 +20,7 @@ MapLibre Native reports failed tiles only in its log.
 ## Decision
 
 - The map starts with the remote style, so a cached one is used. If it fails, or has not loaded after 5 s, the map gets a style with a background and nothing else, and draws the route on it.
-- The app then asks for the remote style itself after 2, 4, 8 … 60 s, and gives the answer to the map as text. The change takes no request, so the route is not gone while one runs, and the camera is not touched.
+- The app then asks for the remote style itself after 2, 4, 8 … 30 s, counted from the start of the request before, and gives the answer to the map as text. The change takes no request, so the route is not gone while one runs, and the camera is not touched.
 - After a failed tile or tile description the map keeps what it has. The style is asked for in the same way and set again with new names for its sources, because MapLibre keeps the tiles, also the failed ones, of a source whose name and description are unchanged.
 - In the browser the change from one style to the next applies only the differences (`setStyle` in `browserMap.ts`). A style that is built anew loads the route again too, and the map was shown without it for some 30 to 120 ms at each change.
 - In the background nothing is asked for. On return to the app the first request follows at once. On Android `setConnected` tells MapLibre the same; it also replaces MapLibre's own view of the network, so that requests fail and are reported when the phone is offline.
@@ -33,9 +33,9 @@ Rejected: starting with the plain style and changing to the remote URL, which lo
 
 ## Consequences
 
-- After the signal returns, the map can take up to a minute to appear; opening the app again is quicker.
+- After the signal returns, the map can take up to half a minute to appear, and as much again if an answer takes longer than 20 s; opening the app again is quicker.
 - MapLibre keeps the style for later only when it has loaded it itself, at the start of the app. After a start without a signal, the next start without one shows the plain style again, even if the map appeared in between.
-- When the style answers but tiles keep failing, the tiles that are there are drawn anew at each attempt, at most once a minute.
+- When the style answers but tiles keep failing, the tiles that are there are drawn anew at each attempt, at most every 30 s.
 - On Android a style that replaces one that never loaded makes the library lose the layers. The map view is created anew in that case, before anything was visible.
 - Recognising failed tiles depends on the wording of MapLibre's log. An update that changes it takes away the notice and the new attempt for tiles, not the route.
 - iOS may answer the request from its own cache without a network. The app then sets the style again to no effect.
