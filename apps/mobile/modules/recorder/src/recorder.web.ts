@@ -19,3 +19,5 @@ const able =
 export const recorder: Recorder = able
   ? createBrowserRecorder(createStore(indexedDB, name), name, navigator, document)
   : unavailable;
+
+export const readForeignText = undefined;

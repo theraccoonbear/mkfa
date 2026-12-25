@@ -236,6 +236,41 @@ test('an unfinished recording cannot be removed; a finished one goes with its fi
   expect(await recorder.finished()).toEqual([]);
 });
 
+test('adds recordings from a file, all or none, beside one that is running', async () => {
+  const tab = openTab();
+  const { recorder } = tab;
+  await recorder.start();
+  await go(tab, 0, 2);
+  const fixes = walk(0, 3).map(({ time, lat, lon }, i) => ({
+    time: time - 86_400_000,
+    lat,
+    lon,
+    ...(i === 1 && { altitude: 250 }),
+  }));
+  const day = T0 - 86_400_000;
+  const imported = {
+    startedAt: day,
+    endedAt: day + 2000,
+    segments: [
+      { cause: 'IMPORT' as const, startedAt: day, endedAt: day + 1000, fixes: 2 },
+      { cause: 'IMPORT' as const, startedAt: day + 2000, endedAt: day + 2000, fixes: 1 },
+    ],
+    fixes,
+  };
+  expect(await recorder.add([imported, imported])).toEqual([2, 3]);
+  expect(await recorder.find(2)).toMatchObject({ imported: true, endedAt: day + 2000 });
+  expect(await allFixes(recorder, 3)).toEqual(
+    fixes.map((fix, i) => ({ ...fix, id: i + 1, segment: i < 2 ? 1 : 2 })),
+  );
+  await expect(
+    recorder.add([imported, { ...imported, startedAt: (() => 0) as unknown as number }]),
+  ).rejects.toThrow();
+  expect(await recorder.finished()).toHaveLength(2);
+  await go(tab, 2, 3);
+  expect(await allFixes(recorder, 1)).toHaveLength(3);
+  expect(await recorder.find(1)).not.toHaveProperty('imported');
+});
+
 test('says when no position arrives, and asks again', async () => {
   const tab = openTab();
   const { recorder } = tab;

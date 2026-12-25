@@ -237,6 +237,7 @@ export function createBrowserRecorder(
     find: store.find,
     fixes: store.fixes,
     saveSummary: store.saveSummary,
+    add: store.import,
     remove: store.remove,
   };
 }

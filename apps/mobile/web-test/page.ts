@@ -11,6 +11,7 @@ import geodesic from 'geographiclib-geodesic';
 import { MAP_STYLE_URL, examplePadding, plainColour } from '../src/mapStyle.ts';
 import { syntheticRoute } from '../src/syntheticRoute.ts';
 import { openPage } from './browser.ts';
+import { checkGpx } from './gpx.ts';
 import { checkRecorder } from './record.ts';
 import { answer, ground, land, SERVICE, STYLE_URL } from '../e2e/stand-in.mts';
 
@@ -142,11 +143,15 @@ async function wait(
   colour: keyof typeof colours,
   { routeStays = false, area = width * height, name = 'web-test' } = {},
 ): Promise<Seen> {
+  // The route is drawn tile by tile, so it counts once two looks give the same.
+  let before = '';
   for (let tries = 0; ; tries++) {
     const seen = await look(name);
+    const settled = before === JSON.stringify(where(seen));
+    before = JSON.stringify(where(seen));
     const drawn = seen.route > 500;
     if (routeStays) assert.ok(drawn, 'the route stays while the map changes');
-    if (seen[colour] > area / 2 && drawn) return seen;
+    if (seen[colour] > area / 2 && drawn && settled) return seen;
     assert.ok(tries < 60, `the map shows ${colour} and the route: ${JSON.stringify(seen)}`);
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
@@ -238,7 +243,9 @@ try {
   await becomes(rows, 3, 'the list shows the examples with their numbers');
   await look('web-test-list');
   assert.equal(await page.evaluate(examplesNotice), true, 'the list says that they are examples');
-  const [, newest] = (await page.evaluate(labels)) as string[];
+  const newest = ((await page.evaluate(labels)) as string[]).find((label) =>
+    label.includes('kilometres'),
+  );
   assert.ok(
     newest?.endsWith(`${(metres / 1000).toFixed(2)} kilometres, 1 hour 24 minutes`),
     `the newest example is one lap: ${newest}`,
@@ -254,8 +261,11 @@ try {
   await page.evaluate('history.back()');
   await becomes(rows, 3, 'the back button of the browser leads to the list');
 
+  await checkGpx({ page, press, becomes, look });
+  await becomes(rows, 3, 'the list has the examples again');
+
   await press('1 hour 24 minutes');
-  await becomes(`${labels}.length`, 2, 'the list cannot be reached under the recording');
+  await becomes(`${labels}.length`, 3, 'the list cannot be reached under the recording');
   await press('Delete recording');
   await becomes(labels, ['Back', 'Delete', 'Keep'], 'deleting asks first');
   await press('Delete');
@@ -265,7 +275,11 @@ try {
 
   // A link to a recording has no history of this page behind it.
   await page.evaluate("location.replace('#/recordings/2')");
-  await becomes(labels, ['Back', 'Delete recording'], 'a link opens the recording');
+  await becomes(
+    labels,
+    ['Back', 'Download as GPX', 'Delete recording'],
+    'a link opens the recording',
+  );
   await press('Back');
   await becomes(rows, 2, 'and back leads to the list');
 

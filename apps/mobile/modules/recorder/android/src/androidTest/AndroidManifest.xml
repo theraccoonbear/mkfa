@@ -3,4 +3,21 @@
   <uses-permission
     android:name="android.permission.ACCESS_MOCK_LOCATION"
     tools:ignore="MockLocation,ProtectedPermissions" />
+  <application>
+    <provider
+      android:name="io.github.theraccoonbear.mkfa.recorder.OfferedFile"
+      android:authorities="io.github.theraccoonbear.mkfa.recorder.test.offered"
+      android:exported="false"
+      android:grantUriPermissions="true" />
+    <activity
+      android:name="io.github.theraccoonbear.mkfa.recorder.Receiver"
+      android:exported="true"
+      android:label="Receiver">
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="application/gpx+xml" />
+      </intent-filter>
+    </activity>
+  </application>
 </manifest>

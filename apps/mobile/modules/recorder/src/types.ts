@@ -1,4 +1,4 @@
-import type { SegmentedPoint } from '@mkfa/core';
+import type { ImportedRecording, SegmentedPoint } from '@mkfa/core';
 
 /** The recordings on this device. Nothing in this file is specific to one platform. */
 export interface Recordings {
@@ -15,6 +15,11 @@ export interface Recordings {
    * Has no effect when the recording is gone.
    */
   saveSummary(recording: number, summary: Summary): Promise<void>;
+  /**
+   * Adds finished recordings from a file, all of them or nothing, also when the
+   * app ends. Does not disturb a recording that is running. The new ids, in order.
+   */
+  add(recordings: readonly ImportedRecording[]): Promise<number[]>;
   /** Removes a recording with all its fixes for good. Fails when it is unfinished. */
   remove(recording: number): Promise<void>;
 }
@@ -68,9 +73,10 @@ export interface Recording {
   /** Unix time in milliseconds, like every time here. */
   readonly startedAt: number;
   readonly endedAt?: number;
+  /** It comes from a file, so nothing is known about its sampling. */
+  readonly imported?: boolean;
   readonly segments: readonly RecordedSegment[];
 }
-
 export interface FinishedRecording {
   readonly id: number;
   readonly startedAt: number;

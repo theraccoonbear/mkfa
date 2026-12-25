@@ -81,7 +81,9 @@ await adb('push', trackFile, DEVICE_TRACK);
 await shell(`chmod 644 ${DEVICE_TRACK}`);
 await adb('logcat', '-G', '16M');
 
-test('the store on the SQLite of the device', () => instrument('RecordingStoreTest'));
+test('the store on the SQLite of the device', async () => {
+  await instrument('RecordingStoreTest');
+});
 
 test('only the permissions that the app uses are requested', async () => {
   const dump = await shell(`dumpsys package ${APP}`);

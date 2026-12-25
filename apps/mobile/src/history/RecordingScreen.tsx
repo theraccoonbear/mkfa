@@ -9,6 +9,8 @@ import { Header } from '../Header';
 import { Numbers } from '../Numbers';
 import { elapsedMs } from '../record/elapsed';
 import { read, type Shown } from '../record/read';
+import { SHARE_LABEL } from '../gpx/files';
+import { SharePanel } from '../gpx/SharePanel';
 import { TrackMap } from '../RouteMap';
 import { ExamplesNotice } from './ExamplesNotice';
 
@@ -29,6 +31,7 @@ export function RecordingScreen({
   const [shown, setShown] = useState<Shown>();
   const [message, setMessage] = useState<string | undefined>('Reading the recording…');
   const [asking, setAsking] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     let left = false;
@@ -94,7 +97,7 @@ export function RecordingScreen({
           ]}
         >
           {/* They make room for the question, so that its buttons are seen with large text too. */}
-          {shown && !(asking && beside) && (
+          {shown && !((asking || sharing) && beside) && (
             <Numbers
               distance={shown.track.distance}
               duration={elapsedMs(shown.recording, shown.recording.endedAt ?? 0)}
@@ -106,7 +109,14 @@ export function RecordingScreen({
               Delete this recording for good?
             </Text>
           )}
-          {shown && (
+          {shown && sharing && (
+            <SharePanel
+              source={source}
+              recording={shown.recording}
+              close={() => setSharing(false)}
+            />
+          )}
+          {shown && !sharing && (
             <View style={styles.buttons}>
               {asking ? (
                 <>
@@ -114,7 +124,10 @@ export function RecordingScreen({
                   <Button label="Keep" onPress={() => setAsking(false)} plain />
                 </>
               ) : (
-                <Button label="Delete recording" onPress={() => setAsking(true)} plain />
+                <>
+                  <Button label={SHARE_LABEL} onPress={() => setSharing(true)} plain />
+                  <Button label="Delete recording" onPress={() => setAsking(true)} plain />
+                </>
               )}
             </View>
           )}

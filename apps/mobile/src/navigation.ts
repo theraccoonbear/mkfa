@@ -5,13 +5,17 @@ export type Screen =
   | { readonly name: 'recording'; readonly id: number }
   /** The made-up recordings, apart from the real ones. */
   | { readonly name: 'examples' }
-  | { readonly name: 'example'; readonly id: number };
+  | { readonly name: 'example'; readonly id: number }
+  /** A GPX file that has been opened, before it is added. */
+  | { readonly name: 'import' };
 
 export const HOME: Screen = { name: 'record' };
 
 export interface Navigation {
   readonly screen: Screen;
   readonly open: (screen: Screen) => void;
+  /** Opens it in the place of the current screen, which "back" then does not lead to. */
+  readonly replace: (screen: Screen) => void;
   /** To the parent. */
   readonly back: () => void;
 }
@@ -24,6 +28,7 @@ export function parentOf(screen: Screen): Screen | undefined {
       return HOME;
     case 'recording':
     case 'examples':
+    case 'import':
       return { name: 'recordings' };
     case 'example':
       return { name: 'examples' };
@@ -48,12 +53,15 @@ export function pathOf(screen: Screen): string {
       return 'examples';
     case 'example':
       return `examples/${screen.id}`;
+    case 'import':
+      return 'recordings/import';
   }
 }
 
 /** The first screen for a path that means nothing. */
 export function screenAt(path: string): Screen {
   if (path === 'recordings') return { name: 'recordings' };
+  if (path === 'recordings/import') return { name: 'import' };
   if (path === 'examples') return { name: 'examples' };
   const [, list, id] = /^(recordings|examples)\/(\d{1,15})$/.exec(path) ?? [];
   if (id === undefined) return HOME;

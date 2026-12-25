@@ -15,6 +15,7 @@ export function RecordingsScreen({
   covered,
   open,
   openExamples,
+  openFile,
   back,
 }: {
   source: Recordings;
@@ -22,6 +23,8 @@ export function RecordingsScreen({
   open: (id: number) => void;
   /** Offered while there are no recordings. */
   openExamples?: (() => void) | undefined;
+  /** Lets the user choose a GPX file. */
+  openFile?: (() => void) | undefined;
   back: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -38,14 +41,21 @@ export function RecordingsScreen({
           renderItem={({ item }) => <Row recording={item} open={open} />}
           ItemSeparatorComponent={Separator}
           ListHeaderComponent={
-            unfinished ? (
-              <View style={styles.unfinished}>
-                <Text style={styles.text}>
-                  One recording is not finished. It is listed here once it is stopped.
-                </Text>
-                <Button label="Show it" onPress={back} plain />
-              </View>
-            ) : undefined
+            <>
+              {openFile && (
+                <View style={styles.actions}>
+                  <Button label="Open GPX file" onPress={openFile} plain />
+                </View>
+              )}
+              {unfinished && (
+                <View style={styles.unfinished}>
+                  <Text style={styles.text}>
+                    One recording is not finished. It is listed here once it is stopped.
+                  </Text>
+                  <Button label="Show it" onPress={back} plain />
+                </View>
+              )}
+            </>
           }
           ListEmptyComponent={
             <>
@@ -111,6 +121,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   message: { padding: 16, color: 'black', fontSize: 16 },
   examples: { flexDirection: 'row', paddingHorizontal: 16 },
+  actions: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 8 },
   unfinished: { gap: 12, padding: 16, backgroundColor: '#f1f3f5' },
   row: {
     minHeight: 64,

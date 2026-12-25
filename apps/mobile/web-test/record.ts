@@ -95,7 +95,7 @@ export async function checkRecorder({
 
   // The examples are apart from the recordings.
   await press('Recordings');
-  await becomes(labels, ['Back', 'Show made-up examples'], 'the history is empty');
+  await becomes(labels, ['Back', 'Open GPX file', 'Show made-up examples'], 'the history is empty');
   await press('Show made-up examples');
   await becomes(`${labels}.length`, 4, 'the examples');
   assert.equal(await page.evaluate(says('Examples: these recordings are made up')), true);
@@ -172,7 +172,7 @@ export async function checkRecorder({
   await becomes(labels, ['Start', 'Recordings'], 'stopped');
   await look('web-test-recorder-stopped');
   await press('Recordings');
-  await becomes(`${labels}.length`, 2, 'one recording, without examples');
+  await becomes(`${labels}.length`, 3, 'one recording, without examples');
   await look('web-test-recorder-list');
   const distance = `${(expected / 1000).toFixed(2)} km`;
   await becomes(says(distance), true, `the list has the distance of GeographicLib, ${distance}`);
@@ -185,7 +185,7 @@ export async function checkRecorder({
     `the list has the duration: ${shown} s, by the clock of the test ${recorded / 1000} s`,
   );
   await press('kilometres');
-  await becomes(labels, ['Back', 'Delete recording'], 'the recording');
+  await becomes(labels, ['Back', 'Download as GPX', 'Delete recording'], 'the recording');
   await size(1280, 800);
   await new Promise((resolve) => setTimeout(resolve, 2000));
   await look('web-test-recorder-recording');

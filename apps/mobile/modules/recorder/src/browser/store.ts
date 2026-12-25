@@ -1,4 +1,4 @@
-import type { SEGMENT_CAUSES } from '@mkfa/core';
+import type { ImportedRecording, SEGMENT_CAUSES } from '@mkfa/core';
 import type { Fix, FinishedRecording, RecordedSegment, Recording, Summary } from '../types';
 
 /** Changes the schema from version N to N + 1. Append only, as in RecordingStore.kt. */
@@ -53,6 +53,7 @@ const toRecording = ({ id, startedAt, endedAt, segments }: StoredRecording): Rec
   id,
   startedAt,
   ...(endedAt !== undefined && { endedAt }),
+  ...(segments[0]?.cause === 'IMPORT' && { imported: true }),
   segments,
 });
 
@@ -195,6 +196,47 @@ export function createStore(factory: IDBFactory, name: string) {
         const before = await result(fixes.openKeyCursor(after(recording, 0), 'prev'));
         const id = before ? (before.primaryKey as [number, number])[1] + 1 : 1;
         await result(fixes.add({ ...fix, id, segment } satisfies Fix, [recording, id]));
+      }),
+
+    /** Adds finished recordings, all of them or none. The fixes of a running one wait meanwhile. */
+    import: (added: readonly ImportedRecording[]): Promise<number[]> =>
+      run('readwrite', async (recordings, fixes) => {
+        const ids: number[] = [];
+        for (const { startedAt, endedAt, segments, fixes: points } of added) {
+          const id = Number(
+            await result(
+              recordings.add({
+                startedAt,
+                endedAt,
+                segments: segments.map((segment, i) => ({
+                  id: i + 1,
+                  cause: 'IMPORT',
+                  startedAt: segment.startedAt,
+                  endedAt: segment.endedAt ?? endedAt,
+                })),
+              }),
+            ),
+          );
+          let next = 0;
+          segments.forEach((segment, i) => {
+            for (const { time, lat, lon, altitude } of points.slice(next, next + segment.fixes)) {
+              // Not awaited one by one: the first that fails undoes the transaction.
+              fixes.add(
+                {
+                  id: ++next,
+                  segment: i + 1,
+                  time,
+                  lat,
+                  lon,
+                  ...(altitude !== undefined && { altitude }),
+                } satisfies Fix,
+                [id, next],
+              );
+            }
+          });
+          ids.push(id);
+        }
+        return ids;
       }),
 
     unfinished: (): Promise<Recording | undefined> =>

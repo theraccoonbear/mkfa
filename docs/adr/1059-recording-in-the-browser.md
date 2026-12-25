@@ -54,6 +54,6 @@ For the last two the height of the geoid (ADR-1036) is added before storing. The
 ## Consequences
 
 - When a pull request is closed its preview goes, but recordings made there stay in the browser, out of reach. The live page is the one to use.
-- Safari may delete recordings after 7 days without a visit, and there is no copy until GPX export (#42) or sync reaches the browser.
+- Safari may delete recordings after 7 days without a visit. A copy is one download as GPX (ADR-1042) per recording, until recordings are synced (#44).
 - A browser that reports a position only when it changes leaves gaps while standing still.
 - In a new version of the browsers the table can be wrong. An altitude off by the height of the geoid, 35 m in Wisconsin, is the sign.
