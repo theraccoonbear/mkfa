@@ -1,0 +1,16 @@
+name: Measure (temporary)
+on:
+  push:
+    branches: [docs/cloudflare-free-plan-55]
+    paths: [.github/workflows/measure-tmp.yml]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: lscpu; make cloudflare-fit
+      - if: always()
+        run: make cloudflare-fit

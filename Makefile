@@ -2,7 +2,7 @@
 DEV := scripts/dev.sh
 DEPS := node_modules/.package-lock.json
 
-.PHONY: check test script-test stack-test format apk recorder-test web web-test
+.PHONY: check test script-test stack-test format apk recorder-test web web-test cloudflare-fit
 check: $(DEPS)
 	$(DEV) npm run check
 
@@ -44,6 +44,15 @@ web: $(DEPS)
 
 web-test: web
 	scripts/web-test.sh $(MKFA_WEB_BASE)
+
+# CPU time and storage of the backend's work in Cloudflare's runtime (ADR-1055).
+FIT := tools/cloudflare-fit
+cloudflare-fit: $(DEPS) $(FIT)/node_modules/.package-lock.json
+	MKFA_DEV_TIMEOUT=3600 $(DEV) env PROCESSES=$(PROCESSES) ONLY="$(ONLY)" node $(FIT)/measure.ts
+
+$(FIT)/node_modules/.package-lock.json: $(FIT)/package-lock.json
+	MKFA_DEV_NET=1 $(DEV) npm ci --prefix $(FIT) --no-audit --no-fund
+	touch $@
 
 $(DEPS): package-lock.json
 	MKFA_DEV_NET=1 $(DEV) npm ci --no-audit --no-fund
