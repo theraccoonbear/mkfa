@@ -258,6 +258,11 @@ try {
 
   await open('nothing');
   await becomes('document.querySelectorAll("canvas").length', 1, 'the map is there');
+  // The canvas is there before the request arrives here, so the map is drawn first.
+  for (let tries = 0; (await look('web-test-first')).land < 100_000; tries++) {
+    assert.ok(tries < 60, 'the first map is drawn');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
   assert.equal(styleRequests.length, 1, 'the map asks for its style once');
 
   let metres = 0;
