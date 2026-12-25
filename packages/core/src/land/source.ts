@@ -1,4 +1,4 @@
-import type { LatLon } from '@mkfa/core';
+import type { LatLon } from '../latlon.ts';
 
 /** One party as a source names it, spelled as the source spells it. */
 export interface Party {

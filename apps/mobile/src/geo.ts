@@ -15,3 +15,17 @@ export function bounds(route: readonly LatLon[]): [number, number, number, numbe
   }
   return [west, south, east, north];
 }
+
+/** Metres in a degree of latitude, near enough for drawing. */
+const DEGREE = 111_200;
+
+/** A circle for drawing, up to some tens of kilometres wide. */
+export function circle({ lat, lon }: LatLon, metres: number): GeoJSON.Polygon {
+  const height = metres / DEGREE;
+  const width = height / Math.cos((lat * Math.PI) / 180);
+  const ring = Array.from({ length: 65 }, (_, i) => {
+    const angle = ((i % 64) / 32) * Math.PI;
+    return [lon + width * Math.sin(angle), lat + height * Math.cos(angle)];
+  });
+  return { type: 'Polygon', coordinates: [ring] };
+}
