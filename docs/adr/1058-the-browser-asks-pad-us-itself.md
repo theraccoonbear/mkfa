@@ -1,6 +1,6 @@
 # ADR-1058: The browser build opens on a map and asks the land sources itself
 
-- **Status:** Accepted; extended to the county parcels on 2026-12-25 (#69)
+- **Status:** Accepted; extended to the county parcels on 2026-12-25 (#69) and to the Android app by ADR-1094
 - **Date:** 2026-12-24
 
 ## Context

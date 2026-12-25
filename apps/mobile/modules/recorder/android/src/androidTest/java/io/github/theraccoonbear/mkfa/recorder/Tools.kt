@@ -7,6 +7,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.database.Cursor
+import android.graphics.Rect
 import android.location.Location
 import android.location.LocationManager
 import android.location.provider.ProviderProperties
@@ -38,9 +39,14 @@ class Feed {
       .setHasSpeedSupport(true)
       .setAccuracy(ProviderProperties.ACCURACY_FINE)
       .build()
-    // Stays after this process ends, or the emulator's own positions would come through.
-    manager.addTestProvider(LocationManager.GPS_PROVIDER, properties)
-    manager.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true)
+    // Stays after this process ends, or the emulator's own positions would come through. One that
+    // is there is kept: to replace it ends a request for one position without an answer.
+    try {
+      manager.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true)
+    } catch (_: IllegalArgumentException) {
+      manager.addTestProvider(LocationManager.GPS_PROVIDER, properties)
+      manager.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true)
+    }
     val from = arguments.getString("from")!!.toInt()
     val to = arguments.getString("to")!!.toInt()
     for (line in File(arguments.getString("track")!!).readLines().subList(from, to)) {
@@ -146,7 +152,10 @@ class Offer {
   }
 }
 
-/** Waits until a text is on the screen, and taps it when told to. */
+/**
+ * Waits until a text is on the screen, and taps it when told to. With "readable" it also has to
+ * have a size and be in view, which the tree of views does not ask of it.
+ */
 class Screen {
   @Test
   fun find() {
@@ -157,11 +166,12 @@ class Screen {
 
   fun await(text: Regex, tap: Boolean) {
     val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    val readable = arguments.getString("readable") != null
     val until = SystemClock.uptimeMillis() + 30_000
     while (SystemClock.uptimeMillis() < until) {
       val root = automation.rootInActiveWindow
       val node = root?.let { search(it, text) }
-      if (node != null && (!tap || tap(node))) return
+      if (node != null && (!readable || isReadable(node)) && (!tap || tap(node))) return
       // On a slow machine the system's own dialog about itself can cover the app.
       if (root != null && search(root, Regex(".* isn.t responding")) != null) {
         search(root, Regex("Wait"))?.let(::tap)
@@ -170,6 +180,11 @@ class Screen {
     }
     val seen = automation.rootInActiveWindow?.let(::texts)
     fail("no $text on the screen, only $seen")
+  }
+
+  private fun isReadable(node: AccessibilityNodeInfo): Boolean {
+    val bounds = Rect().also(node::getBoundsInScreen)
+    return node.isVisibleToUser && !bounds.isEmpty
   }
 
   private fun label(node: AccessibilityNodeInfo) = (node.text ?: node.contentDescription)?.toString()

@@ -1,6 +1,6 @@
 # ADR-1040: The list reads stored summaries, TypeScript calculates them, and screens have parents instead of a navigation library
 
-- **Status:** Accepted
+- **Status:** Accepted; the first screen on Android changed by ADR-1094
 - **Date:** 2026-12-24
 
 ## Context

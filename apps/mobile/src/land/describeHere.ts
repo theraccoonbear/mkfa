@@ -14,6 +14,8 @@ export function describeHere(here: Here, accuracy: number, units: Units): string
       return 'Looking up whose land this is…';
     case 'failed':
       return 'The parcel service did not answer. It is asked again further on.';
+    case 'offline':
+      return 'No connection, so the parcel is not known. It is asked for again further on.';
     case 'none':
       return 'No parcel is known here.';
     case 'parcel': {

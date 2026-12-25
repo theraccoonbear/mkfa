@@ -13,7 +13,8 @@ import { syntheticRoute } from '../src/syntheticRoute.ts';
 import { openPage } from './browser.ts';
 import { checkGpx } from './gpx.ts';
 import { checkRecorder } from './record.ts';
-import { answerLand, checkLand, LAND_SERVICES } from './land.ts';
+import { checkLand } from './land.ts';
+import { answerLand, LAND_SERVICES } from '../e2e/land-stand-in.mts';
 import { answer, ground, land, SERVICE, STYLE_URL } from '../e2e/stand-in.mts';
 
 const [root, base] = process.argv.slice(2);

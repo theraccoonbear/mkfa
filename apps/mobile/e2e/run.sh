@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Boot an emulator without a window and run recorder.e2e.mts, history.e2e.mts
-# and gpx.e2e.mts against it. Runs in the emulator container, after the APKs of "build-apk.sh test" are built:
+# Boot an emulator without a window and run recorder.e2e.mts, history.e2e.mts,
+# gpx.e2e.mts and land.e2e.mts against it. Runs in the emulator container, after the APKs of "build-apk.sh test" are built:
 # make recorder-test.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd -P)
@@ -37,3 +37,4 @@ done
 node "$root/apps/mobile/e2e/recorder.e2e.mts"
 node "$root/apps/mobile/e2e/history.e2e.mts"
 node "$root/apps/mobile/e2e/gpx.e2e.mts"
+node "$root/apps/mobile/e2e/land.e2e.mts"

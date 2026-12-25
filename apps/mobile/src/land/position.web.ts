@@ -1,9 +1,8 @@
-import type { LatLon } from '@mkfa/core';
+import type { Position } from './position';
 
-export interface Position extends LatLon {
-  /** Radius in metres. */
-  readonly accuracy: number;
-}
+export type { Position };
+
+export const ASKING = 'Asking the browser for the position…';
 
 const TIMEOUT_MS = 20_000;
 

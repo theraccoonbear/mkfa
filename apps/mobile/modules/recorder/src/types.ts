@@ -44,6 +44,15 @@ export interface Recorder extends Recordings {
   stop(): Promise<number | null>;
 }
 
+/** One position at a time, apart from any recording. */
+export interface Receiver {
+  access(): Promise<Access>;
+  /** Shows the system's question about the location alone, as far as it still shows it. */
+  requestLocation(): Promise<Access>;
+  /** Needs the precise location. Null when none arrives within about half a minute. */
+  position(): Promise<{ lat: number; lon: number; accuracy: number } | null>;
+}
+
 export interface Access {
   readonly location: 'precise' | 'approximate' | 'none';
   /** False when the system no longer shows its question, so that only its settings help. */

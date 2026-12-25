@@ -1,64 +1,8 @@
 /** The part of page.ts that looks at the first screen: the map and the lookups of a place. */
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { LANDMARKS } from '../../../server/test/land/landmarks.ts';
-import type { Recording } from '../../../server/test/land/replay.ts';
+import { MADE_UP, pointOf } from '../e2e/land-stand-in.mts';
 import type { Page } from './browser.ts';
-
-const recorded = async (id: string): Promise<Recording[]> =>
-  JSON.parse(
-    await readFile(
-      new URL(`../../../server/test/land/recordings/${id}.json`, import.meta.url),
-      'utf8',
-    ),
-  );
-const recordings = (
-  await Promise.all(['pad-us', 'wi-parcels', 'mn-metro-parcels'].map(recorded))
-).flat();
-export const LAND_SERVICES = [
-  'https://services.arcgis.com/',
-  'https://services3.arcgis.com/',
-  'https://arcgis.metc.state.mn.us/',
-];
-
-/** A place where the services answer as at the Capitol, but with a made-up private owner. */
-const MADE_UP = { lat: 43.2, lon: -89.6 };
-const isMadeUp = ({ x, y }: { x: number; y: number }) =>
-  Math.hypot(x - MADE_UP.lon, y - MADE_UP.lat) < 0.001;
-
-/** Moved with the owner, so that the outline is around the made-up place. */
-const moved = (_: string, lon: string, lat: string) =>
-  `[${Number(lon) + MADE_UP.lon - LANDMARKS.capitol.lon},${Number(lat) + MADE_UP.lat - LANDMARKS.capitol.lat}]`;
-
-/** What is asked for apart from the point: the attributes alone, or outlines too. */
-const kindOf = (form: string) => {
-  const asked = new URLSearchParams(form);
-  return `${asked.get('f')} ${asked.get('returnGeometry')}`;
-};
-
-const pointOf = (form: string) => {
-  const geometry = new URLSearchParams(form).get('geometry');
-  return geometry === null ? undefined : (JSON.parse(geometry) as { x: number; y: number });
-};
-
-/** What the service answered at the landmark nearby, or undefined for a request it was never sent. */
-export function answerLand(url: string, form: string): unknown {
-  const asked = pointOf(form);
-  const madeUp = asked !== undefined && isMadeUp(asked);
-  const point = madeUp ? { x: LANDMARKS.capitol.lon, y: LANDMARKS.capitol.lat } : asked;
-  const response = recordings.find((recorded) => {
-    if (recorded.url !== url || kindOf(recorded.form) !== kindOf(form)) return false;
-    const at = pointOf(recorded.form);
-    if (!point || !at) return !point && !at && recorded.form === form;
-    return Math.hypot(point.x - at.x, point.y - at.y) < 0.001;
-  })?.response;
-  if (!madeUp) return response;
-  return JSON.parse(
-    JSON.stringify(response)
-      .replace('STATE OF WISCONSIN', 'EXAMPLE OWNER')
-      .replace(/\[(-[\d.]+),([\d.]+)\]/g, moved),
-  );
-}
 
 interface Tools {
   readonly page: Page;
@@ -260,7 +204,7 @@ export async function checkLand(tools: Tools): Promise<void> {
   await until('plain', 100_000, 'web-test-land-offline');
   await shows('The map is not available.');
   await tapMiddle();
-  await shows('The lookup failed, so there is no answer for this place.');
+  await shows('No connection, so there is no answer for this place.');
   assert.equal(await page.evaluate(text('Unknown')), false, 'a failure is not "unknown"');
   await look('web-test-land-offline');
   restore();

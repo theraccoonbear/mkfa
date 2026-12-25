@@ -1,6 +1,6 @@
 # ADR-1083: While recording, the browser follows the parcel around the position, once that is switched on
 
-- **Status:** Accepted
+- **Status:** Accepted; extended to the Android app by ADR-1094
 - **Date:** 2026-12-25
 
 ## Context

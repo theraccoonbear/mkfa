@@ -50,6 +50,9 @@ export function headline(answers: readonly Answer[]): string {
   if (parcels.length > 0) return 'The county parcel data has this parcel, but names no owner.';
   const failed = answers.filter(({ status }) => status === 'failed');
   if (failed.length > 0) {
+    if (failed.every((answer) => answer.status === 'failed' && answer.offline)) {
+      return 'No connection, so there is no answer for this place.';
+    }
     return failed.length === answers.length
       ? 'The lookup failed, so there is no answer for this place.'
       : `No answer for this place: the lookup in ${list(failed.map(nameOf))} failed.`;

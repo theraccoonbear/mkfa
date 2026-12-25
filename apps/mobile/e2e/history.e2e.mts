@@ -127,7 +127,7 @@ test('the numbers are complete after the app was killed in between', async () =>
   }
 });
 
-test('a recording opens on the map, and the back button leads to the list and the recorder', async () => {
+test('a recording opens on the map, and the back button leads to the list and the map', async () => {
   await tap('.*, 21\\.60 kilometres, 4 hours');
   await see('21\\.60 km|Distance 21\\.60 kilometres');
   await see('Delete recording');
@@ -142,7 +142,7 @@ test('a recording opens on the map, and the back button leads to the list and th
   await back();
   await see('.*, 21\\.60 kilometres, 4 hours');
   await back();
-  await see('Resume');
+  await see('Where am I');
   await back();
   await until(
     'the app to be left',
@@ -166,7 +166,7 @@ test('miles are chosen for every screen, and kept when the app ends', async () =
   await back();
   await see('.*, 21\\.60 kilometres, 4 hours');
   await back();
-  await see('Resume');
+  await see('Where am I');
 });
 
 test('deleting asks first and takes the fixes of that recording only', async () => {

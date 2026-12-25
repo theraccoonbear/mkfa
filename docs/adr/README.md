@@ -6,7 +6,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | ADR | Status | Decision |
 |---|---|---|
 | [0001](0001-typescript-with-a-native-recorder.md) | Accepted | TypeScript everywhere except a native GPS recorder |
-| [0002](0002-land-lookup-through-the-backend.md) | Accepted, with an exception for the browser build in ADR-1058 | Land and owner lookups go through the backend, and no match is "unknown" |
+| [0002](0002-land-lookup-through-the-backend.md) | Accepted, with an exception for the browser build in ADR-1058 and for the Android app in ADR-1094 | Land and owner lookups go through the backend, and no match is "unknown" |
 | [0003](0003-merge-gate-in-the-script.md) | Accepted | The merge gate lives in the merge script, not in repository settings |
 | [0004](0004-containers-for-development-and-deployment.md) | Accepted | Containers for development and deployment |
 | [1002](1002-moving-time-and-elevation-noise.md) | Accepted | Moving time from a 15 s window, elevation gain between turning points |
@@ -23,14 +23,15 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1024](1024-images-from-the-first-registry-that-answers.md) | Accepted | Images come by digest from the first registry that answers |
 | [1032](1032-the-route-without-the-map.md) | Accepted | Without the tile server the route is drawn on a style of the app's own |
 | [1036](1036-egm2008-on-a-20-minute-grid.md) | Accepted | Sea level from EGM2008 on a 20' grid that ships with the app |
-| [1040](1040-history-of-recordings.md) | Accepted | The list reads stored summaries, TypeScript calculates them, and screens have parents instead of a navigation library |
+| [1040](1040-history-of-recordings.md) | Accepted; the first screen on Android changed by ADR-1094 | The list reads stored summaries, TypeScript calculates them, and screens have parents instead of a navigation library |
 | [1041](1041-statistics-of-a-recording.md) | Accepted | Statistics are calculated when a recording is opened, and the profile is drawn with plain views |
 | [1042](1042-gpx-files-in-the-app.md) | Accepted | GPX files are shown before they are shared or added, and an imported recording has a segment cause of its own |
 | [1043](1043-upload-and-download-of-recordings.md) | Accepted | Recordings are uploaded in numbered pieces and downloaded by a cursor per account |
-| [1058](1058-the-browser-asks-pad-us-itself.md) | Accepted; extended to the county parcels on 2026-12-25 (#69) | The browser build opens on a map and asks the land sources itself |
+| [1058](1058-the-browser-asks-pad-us-itself.md) | Accepted; extended to the county parcels on 2026-12-25 (#69) and to the Android app by ADR-1094 | The browser build opens on a map and asks the land sources itself |
 | [1059](1059-recording-in-the-browser.md) | Accepted | The browser records while the page is open, one tab at a time, into IndexedDB |
 | [1074](1074-plausible-fixes.md) | Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25 | Fixes are judged by the cheapest explanation at the pace of the moment |
 | [1076](1076-raw-data-of-a-recording.md) | Accepted | Raw data leave the app as one JSON file with every stored fix unchanged |
 | [1078](1078-parcel-outlines.md) | Accepted | The browser build draws the parcel that was asked about |
-| [1083](1083-the-parcel-while-recording.md) | Accepted | While recording, the browser follows the parcel around the position, once that is switched on |
+| [1083](1083-the-parcel-while-recording.md) | Accepted; extended to the Android app by ADR-1094 | While recording, the browser follows the parcel around the position, once that is switched on |
+| [1094](1094-land-in-the-app.md) | Accepted | The Android app opens on the map and asks the land services itself |
 <!-- adr-index:end -->
