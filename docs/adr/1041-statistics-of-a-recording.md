@@ -43,6 +43,7 @@ Axis labels have units and grow with the text size of the system; there are fewe
 ## Consequences
 
 - For 14,400 fixes, on the development host (Core i5-7260U) with V8's interpreter alone (`--jitless`), which is closer to Hermes: times 45 to 63 ms, model of sea level 113 ms, elevations 43 to 54 ms, columns 9 to 17 ms, splits 49 to 70 ms. With the compiler all of it takes about 150 ms the first time. The map and the distance do not wait for it.
+- In Chromium on the same host, busy at the time, a recording of 14,400 fixes shows its distance after 0.03 to 0.05 s and the profile after 0.24 to 0.26 s, or 1.2 s the first time, with the model to load. The longest task blocked the page for 0.25 s then, and for 0.06 s later. Slowed down four times it was 0.33 to 0.42 s, with tasks of up to 0.16 s.
 - The average is lower than in apps that leave out rests or lost signal.
 - The altitudes of phones are noisy. Whether the threshold of ADR-1002 suits them is still not checked against a device track.
 - The statistics are calculated again each time a recording is opened, and the splits when the unit changes.
