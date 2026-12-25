@@ -1,6 +1,7 @@
 package io.github.theraccoonbear.mkfa.recorder
 
 import android.database.sqlite.SQLiteConstraintException
+import android.database.sqlite.SQLiteDatabase
 import android.location.Location
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -87,8 +88,7 @@ class RecordingStoreTest {
     store.add(running(), fix(50))
     val id = store.finish(100, cutOff = false)
     assertNull(store.unfinished())
-    val finished = store.lastFinished()!!
-    assertEquals(id, finished.id)
+    val finished = store.find(id!!)!!
     assertEquals(100L, finished.endedAt)
     assertEquals(100L, finished.segments.single().endedAt)
   }
@@ -97,8 +97,7 @@ class RecordingStoreTest {
   fun aRecordingThatWasCutOffEndsWithItsLastFix() {
     store.start(0)
     store.add(running(), fix(50))
-    store.finish(9999, cutOff = true)
-    val finished = store.lastFinished()!!
+    val finished = store.find(store.finish(9999, cutOff = true)!!)!!
     assertEquals(50L, finished.endedAt)
     assertNull(finished.segments.single().endedAt)
   }
@@ -111,7 +110,72 @@ class RecordingStoreTest {
     store.start(20)
     assertNull(store.finish(30, cutOff = false))
     assertNull(store.unfinished())
-    assertEquals(kept, store.lastFinished()!!.id)
+    assertEquals(listOf(kept), store.finished().map { it.id })
+  }
+
+  private fun record(startedAt: Long, fixes: Int = 1): Long {
+    store.start(startedAt)
+    repeat(fixes) { store.add(running(), fix(startedAt + it)) }
+    return store.finish(startedAt + 1000, cutOff = false)!!
+  }
+
+  private fun count(table: String, db: SQLiteDatabase = store.writableDatabase): Int =
+    db.rawQuery("SELECT count(*) FROM $table", null).use {
+      it.moveToFirst()
+      it.getInt(0)
+    }
+
+  @Test
+  fun finishedRecordingsAreListedByTheirStartNewestFirst() {
+    val ids = listOf(5000L, 90_000L, 20_000L).map(::record)
+    store.start(100_000)
+    assertEquals(listOf(ids[1], ids[2], ids[0]), store.finished().map { it.id })
+    assertEquals(FinishedRecording(ids[1], 90_000, 91_000, null), store.finished().first())
+  }
+
+  @Test
+  fun aSummaryIsKeptAndReplaced() {
+    val id = record(0)
+    store.saveSummary(id, Summary("a", 12.5, 1000))
+    assertEquals(Summary("a", 12.5, 1000), store.finished().single().summary)
+    store.saveSummary(id, Summary("b", 13.25, 1001))
+    assertEquals(Summary("b", 13.25, 1001), store.finished().single().summary)
+  }
+
+  @Test
+  fun aSummaryOfARemovedOrUnfinishedRecordingIsIgnored() {
+    val removed = record(0)
+    store.remove(removed)
+    store.saveSummary(removed, Summary("a", 1.0, 1))
+    assertEquals(0, count("recording"))
+    store.start(5000)
+    store.add(running(), fix(5001))
+    store.saveSummary(store.unfinished()!!.id, Summary("a", 1.0, 1))
+    store.finish(6000, cutOff = false)
+    assertNull(store.finished().single().summary)
+  }
+
+  @Test
+  fun removingTakesTheFixesOfThatRecordingOnly() {
+    val removed = record(0, fixes = 5)
+    val kept = record(10_000, fixes = 3)
+    store.remove(removed)
+    assertNull(store.find(removed))
+    assertEquals(listOf(kept), store.finished().map { it.id })
+    assertEquals(1, count("segment"))
+    assertEquals(3, count("fix"))
+    store.remove(removed)
+  }
+
+  @Test
+  fun anUnfinishedRecordingCannotBeRemoved() {
+    store.start(0)
+    store.add(running(), fix(1))
+    val id = store.unfinished()!!.id
+    assertThrows(IllegalStateException::class.java) { store.remove(id) }
+    store.pause(2)
+    assertThrows(IllegalStateException::class.java) { store.remove(id) }
+    assertEquals(1, store.fixes(id, 0, 10).size)
   }
 
   @Test
@@ -127,6 +191,26 @@ class RecordingStoreTest {
     } finally {
       db.endTransaction()
     }
+  }
+
+  @Test
+  fun theFirstReleasedSchemaIsUpgradedWithItsRecordings() {
+    store.close()
+    context.deleteDatabase("test.db")
+    store = open(MIGRATIONS.take(1))
+    store.writableDatabase.run {
+      execSQL("INSERT INTO recording VALUES (1, 1000, 2000), (2, 5000, NULL)")
+      execSQL("INSERT INTO segment VALUES (1, 1, 'START', 1000, 2000), (2, 2, 'START', 5000, NULL)")
+      execSQL("INSERT INTO fix (segment_id, time, lat, lon) VALUES (1, 1500, 43.418, -89.745)")
+      assertEquals(1, version)
+    }
+    store.close()
+    store = open()
+    assertEquals(listOf(FinishedRecording(1, 1000, 2000, null)), store.finished())
+    assertEquals(listOf(Fix(1500, 43.418, -89.745)), store.fixes(1, 0, 10).map { it.fix })
+    assertEquals(2L, store.unfinished()!!.id)
+    store.saveSummary(1, Summary("a", 1.5, 1000))
+    assertEquals(Summary("a", 1.5, 1000), store.finished().single().summary)
   }
 
   @Test

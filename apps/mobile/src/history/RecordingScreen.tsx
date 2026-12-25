@@ -1,0 +1,138 @@
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { Recordings } from '../../modules/recorder';
+import { Attribution } from '../Attribution';
+import { Button } from '../Button';
+import { dateAndTime } from '../format';
+import { Header } from '../Header';
+import { Numbers } from '../Numbers';
+import { elapsedMs } from '../record/elapsed';
+import { read, type Shown } from '../record/read';
+import { TrackMap } from '../RouteMap';
+import { ExamplesNotice } from './ExamplesNotice';
+
+/** One finished recording on the map. */
+export function RecordingScreen({
+  source,
+  id,
+  back,
+}: {
+  source: Recordings;
+  id: number;
+  back: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { width, height, fontScale } = useWindowDimensions();
+  // Beside the map instead of below it, or a turned phone has no height left for the route.
+  const beside = width > height;
+  const [shown, setShown] = useState<Shown>();
+  const [message, setMessage] = useState<string | undefined>('Reading the recording…');
+  const [asking, setAsking] = useState(false);
+
+  useEffect(() => {
+    let left = false;
+    const load = async () => {
+      // An error is dropped: nothing about a recording belongs in a log.
+      try {
+        const recording = await source.find(id);
+        const all = recording && (await read(source, recording, undefined));
+        if (left) return;
+        setShown(all ?? undefined);
+        setMessage(all ? undefined : 'This recording does not exist.');
+      } catch {
+        if (!left) setMessage('The recording cannot be read.');
+      }
+    };
+    void load();
+    return () => {
+      left = true;
+    };
+  }, [source, id]);
+
+  const remove = async () => {
+    try {
+      await source.remove(id);
+      back();
+    } catch {
+      setAsking(false);
+      setMessage('The recording could not be deleted.');
+    }
+  };
+
+  return (
+    <View style={styles.screen}>
+      <Header title={shown ? dateAndTime(shown.recording.startedAt) : 'Recording'} back={back} />
+      <ExamplesNotice />
+      <View style={[styles.content, beside && styles.row]}>
+        <View style={styles.map}>
+          {shown && (
+            <>
+              <TrackMap
+                // Fits the route again when the screen is turned.
+                key={String(beside)}
+                stretches={shown.track.stretches}
+                live={false}
+                id={id}
+                padding={{ top: 24, right: 24, bottom: 24 + 24 * fontScale, left: 24 }}
+              />
+              <View style={[styles.attribution, { bottom: beside ? insets.bottom : 0 }]}>
+                <Attribution />
+              </View>
+            </>
+          )}
+        </View>
+        <ScrollView
+          style={beside ? styles.side : styles.below}
+          contentContainerStyle={[
+            styles.panel,
+            {
+              paddingLeft: beside ? 12 : insets.left + 12,
+              paddingRight: insets.right + 12,
+              paddingBottom: insets.bottom + 12,
+            },
+          ]}
+        >
+          {/* They make room for the question, so that its buttons are seen with large text too. */}
+          {shown && !(asking && beside) && (
+            <Numbers
+              distance={shown.track.distance}
+              duration={elapsedMs(shown.recording, shown.recording.endedAt ?? 0)}
+            />
+          )}
+          {message !== undefined && <Text style={styles.message}>{message}</Text>}
+          {asking && (
+            <Text accessibilityLiveRegion="polite" style={styles.message}>
+              Delete this recording for good?
+            </Text>
+          )}
+          {shown && (
+            <View style={styles.buttons}>
+              {asking ? (
+                <>
+                  <Button label="Delete" onPress={remove} />
+                  <Button label="Keep" onPress={() => setAsking(false)} plain />
+                </>
+              ) : (
+                <Button label="Delete recording" onPress={() => setAsking(true)} plain />
+              )}
+            </View>
+          )}
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { flex: 1 },
+  row: { flexDirection: 'row' },
+  map: { flex: 1 },
+  attribution: { position: 'absolute', right: 0 },
+  side: { flexGrow: 0, width: '42%', maxWidth: 400 },
+  below: { flexGrow: 0, maxHeight: '60%' },
+  panel: { gap: 12, paddingTop: 12 },
+  message: { color: 'black', fontSize: 15 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+});

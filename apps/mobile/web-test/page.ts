@@ -8,7 +8,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import geodesic from 'geographiclib-geodesic';
-import { MAP_STYLE_URL, plainColour, routePadding } from '../src/mapStyle.ts';
+import { MAP_STYLE_URL, examplePadding, plainColour } from '../src/mapStyle.ts';
 import { syntheticRoute } from '../src/syntheticRoute.ts';
 import { openPage } from './browser.ts';
 import { answer, ground, land, SERVICE, STYLE_URL } from '../e2e/stand-in.mts';
@@ -101,9 +101,9 @@ const colours = { ground, land, plain: hex(plainColour) };
 type Seen = Record<keyof typeof colours | 'route' | 'left' | 'top' | 'right' | 'bottom', number>;
 
 /** Pixels per colour in a screenshot, and the box around those of the route. */
-async function look() {
+async function look(name = 'web-test') {
   const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
-  await writeFile('build/web-test.png', Buffer.from(String(data), 'base64'));
+  await writeFile(`build/${name}.png`, Buffer.from(String(data), 'base64'));
   return (await page.evaluate(`(async () => {
     const colours = Object.entries(${JSON.stringify(colours)});
     const image = new Image();
@@ -127,12 +127,19 @@ async function look() {
   })()`)) as Seen;
 }
 
-/** Looks until most of the page has a colour, with the route on it. */
-async function wait(colour: keyof typeof colours, routeStays = false): Promise<Seen> {
+/**
+ * Looks until most of the page, or of the map if it is smaller, has a colour,
+ * with the route on it.
+ */
+async function wait(
+  colour: keyof typeof colours,
+  { routeStays = false, area = width * height, name = 'web-test' } = {},
+): Promise<Seen> {
   for (let tries = 0; ; tries++) {
-    const seen = await look();
-    if (routeStays) assert.ok(seen.route > 1000, 'the route stays while the map changes');
-    if (seen[colour] > (width * height) / 2 && seen.route > 1000) return seen;
+    const seen = await look(name);
+    const drawn = seen.route > 500;
+    if (routeStays) assert.ok(drawn, 'the route stays while the map changes');
+    if (seen[colour] > area / 2 && drawn) return seen;
     assert.ok(tries < 60, `the map shows ${colour} and the route: ${JSON.stringify(seen)}`);
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
@@ -165,6 +172,26 @@ const notice = () =>
 
 const where = ({ left, top, right, bottom }: Seen) => ({ left, top, right, bottom });
 
+/** Repeats an expression in the page until it gives what is expected. */
+async function becomes(expression: string, expected: unknown, what: string) {
+  let value = await page.evaluate(expression);
+  for (let tries = 0; tries < 20 && JSON.stringify(value) !== JSON.stringify(expected); tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    value = await page.evaluate(expression);
+  }
+  assert.deepEqual(value, expected, what);
+}
+
+/** The labels of the buttons that can be reached: those of a covered screen cannot. */
+const buttons = `[...document.querySelectorAll('[role=button]')]
+  .filter((button) => getComputedStyle(button).visibility === 'visible')`;
+const labels = `${buttons}.map((button) => button.ariaLabel ?? button.textContent)`;
+const press = (label: string) =>
+  page.evaluate(`${buttons}.find((button) => 
+    (button.ariaLabel ?? button.textContent).includes(${JSON.stringify(label)})).click()`);
+const rows = `${labels}.filter((label) => label.includes('kilometres')).length`;
+const examplesNotice = `document.body.innerText.includes('Examples: these recordings are made up')`;
+
 try {
   await open('nothing');
   const seen = await wait('land');
@@ -190,7 +217,7 @@ try {
   assert.deepEqual(canvas, [0, 0, width, height], 'the map fills the window');
 
   // The camera fits the route's bounds inside the padding; the line is 5 px wide.
-  const { left, top, right, bottom } = routePadding;
+  const { left, top, right, bottom } = examplePadding;
   const gaps = [
     seen.left - left,
     seen.top - top,
@@ -199,6 +226,41 @@ try {
   ];
   assert.ok(Math.min(...gaps) >= -4, `the route stays inside the padding: ${gaps}`);
   assert.ok(Math.min(...gaps) <= 4, `the route fills the window: ${gaps}`);
+
+  await press('Recordings');
+  await becomes(rows, 3, 'the list shows the examples with their numbers');
+  await look('web-test-list');
+  assert.equal(await page.evaluate(examplesNotice), true, 'the list says that they are examples');
+  const [, newest] = (await page.evaluate(labels)) as string[];
+  assert.ok(
+    newest?.endsWith(`${(metres / 1000).toFixed(2)} kilometres, 1 hour 24 minutes`),
+    `the newest example is one lap: ${newest}`,
+  );
+
+  await press('1 hour 24 minutes');
+  await becomes('location.hash', '#/recordings/3', 'the address names the recording');
+  const canvasArea = `(({ width, height }) => width * height)(
+    document.querySelector('canvas').getBoundingClientRect())`;
+  const small = { area: Number(await page.evaluate(canvasArea)), name: 'web-test-recording' };
+  const recording = await wait('land', small);
+  assert.equal(await page.evaluate(examplesNotice), true, 'it is marked as an example');
+  await page.evaluate('history.back()');
+  await becomes(rows, 3, 'the back button of the browser leads to the list');
+
+  await press('1 hour 24 minutes');
+  await becomes(`${labels}.length`, 2, 'the list cannot be reached under the recording');
+  await press('Delete recording');
+  await becomes(labels, ['Back', 'Delete', 'Keep'], 'deleting asks first');
+  await press('Delete');
+  await becomes(rows, 2, 'the deleted recording is not in the list');
+  await press('Back');
+  await becomes('location.hash', '', 'back at the start');
+
+  // A link to a recording has no history of this page behind it.
+  await page.evaluate("location.replace('#/recordings/2')");
+  await becomes(labels, ['Back', 'Delete recording'], 'a link opens the recording');
+  await press('Back');
+  await becomes(rows, 2, 'and back leads to the list');
 
   // Without a network, which comes back later.
   await open('everything');
@@ -211,16 +273,35 @@ try {
   const [first = 0, second = 0, third = 0] = styleRequests;
   assert.ok(second - first > 1900 && third - second > 3900, `growing pauses: ${styleRequests}`);
   down = 'nothing';
-  const back = await wait('land', true);
+  const back = await wait('land', { routeStays: true });
   assert.deepEqual(where(back), where(seen), 'the route has not moved');
   assert.deepEqual(await readable(texts), texts, 'the credit is back');
+  assert.equal(await notice(), null);
+
+  // The map of a recording.
+  await open('everything');
+  await becomes(labels, ['Recordings'], 'the page is there');
+  await press('Recordings');
+  await becomes(rows, 3, 'the list needs no network');
+  await press('1 hour 24 minutes');
+  // On this small map the notice may lie on the lower end of the route.
+  assert.deepEqual(
+    { ...where(await wait('plain', small)), bottom: 0 },
+    { ...where(recording), bottom: 0 },
+  );
+  assert.deepEqual(await notice(), missing);
+  assert.deepEqual(await readable(credit), []);
+  down = 'nothing';
+  const mapped = await wait('land', { ...small, routeStays: true });
+  assert.deepEqual(where(mapped), where(recording));
+  assert.deepEqual(await readable(credit), credit);
   assert.equal(await notice(), null);
 
   // With a server that takes the request and says nothing.
   await open('answers');
   assert.deepEqual(where(await wait('plain')), where(seen));
   down = 'nothing';
-  assert.deepEqual(where(await wait('land', true)), where(seen));
+  assert.deepEqual(where(await wait('land', { routeStays: true })), where(seen));
 
   // With the style, but without its tiles.
   await open('tiles');
@@ -228,7 +309,7 @@ try {
   assert.deepEqual(await notice(), { text: 'Parts of the map are not available.', covered: [] });
   assert.deepEqual(await readable(texts), texts, 'a map with gaps keeps its credit');
   down = 'nothing';
-  assert.deepEqual(where(await wait('land', true)), where(seen));
+  assert.deepEqual(where(await wait('land', { routeStays: true })), where(seen));
   await new Promise((resolve) => setTimeout(resolve, 1000));
   assert.equal(await notice(), null);
   assert.deepEqual(errors, [], 'the page logged errors');
@@ -237,6 +318,6 @@ try {
   process.exit(1);
 }
 console.log(
-  `ok   ${base}/ shows the distance, the credit and the route, with the map and without it`,
+  `ok   ${base}/ shows the distance, the credit, the route and the recordings, with the map and without it`,
 );
 process.exit(0);

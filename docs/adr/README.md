@@ -23,5 +23,6 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1024](1024-images-from-the-first-registry-that-answers.md) | Accepted | Images come by digest from the first registry that answers |
 | [1032](1032-the-route-without-the-map.md) | Accepted | Without the tile server the route is drawn on a style of the app's own |
 | [1036](1036-egm2008-on-a-20-minute-grid.md) | Accepted | Sea level from EGM2008 on a 20' grid that ships with the app |
+| [1040](1040-history-of-recordings.md) | Accepted | The list reads stored summaries, TypeScript calculates them, and screens have parents instead of a navigation library |
 | [1043](1043-upload-and-download-of-recordings.md) | Accepted | Recordings are uploaded in numbered pieces and downloaded by a cursor per account |
 <!-- adr-index:end -->

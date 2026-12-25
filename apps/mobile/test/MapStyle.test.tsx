@@ -1,8 +1,10 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { useEffect } from 'react';
 import { AccessibilityInfo, AppState, type AppStateStatus } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { toLineString } from '../src/geo';
 import { MAP_STYLE_URL } from '../src/mapStyle';
+import { TrackMap } from '../src/RouteMap';
 import { RouteScreen } from '../src/RouteScreen';
 import { syntheticRoute } from '../src/syntheticRoute';
 
@@ -111,6 +113,18 @@ test('the style is asked for with growing pauses, and announced once', async () 
     if (fetchStyle.mock.calls.length > before) asked.push(second);
   }
   expect(asked).toEqual([2, 6, 14, 30, 62, 122, 182, 242]);
+  expect(announce.mock.calls).toEqual([[MISSING]]);
+});
+
+test('a second map without the style is not announced again', async () => {
+  await tell('onDidFailLoadingMap');
+  await render(
+    <SafeAreaProvider>
+      <TrackMap stretches={[syntheticRoute]} live={false} id={1} />
+    </SafeAreaProvider>,
+  );
+  await tell('onDidFailLoadingMap');
+  expect(screen.getByText(MISSING)).toBeTruthy();
   expect(announce.mock.calls).toEqual([[MISSING]]);
 });
 

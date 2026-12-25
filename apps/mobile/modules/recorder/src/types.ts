@@ -1,7 +1,26 @@
 import type { SegmentedPoint } from '@mkfa/core';
 
-/** What a platform says about recording a route. Nothing here is specific to one platform. */
-export interface Recorder {
+/** The recordings on this device. Nothing in this file is specific to one platform. */
+export interface Recordings {
+  /** All that are finished, newest first, without reading their fixes. */
+  finished(): Promise<FinishedRecording[]>;
+  find(recording: number): Promise<Recording | null>;
+  /**
+   * The next fixes of a recording after the fix with this id, in the order they
+   * came. May return only some of them: read on until there are none.
+   */
+  fixes(recording: number, after: number): Promise<Fix[]>;
+  /**
+   * Keeps what was calculated for a finished recording, all of it or nothing.
+   * Has no effect when the recording is gone.
+   */
+  saveSummary(recording: number, summary: Summary): Promise<void>;
+  /** Removes a recording with all its fixes for good. Fails when it is unfinished. */
+  remove(recording: number): Promise<void>;
+}
+
+/** What a platform says about recording a route. */
+export interface Recorder extends Recordings {
   /** False where nothing can be recorded; every other member then fails. */
   readonly available: boolean;
   access(): Promise<Access>;
@@ -18,13 +37,6 @@ export interface Recorder {
   resume(): Promise<void>;
   /** The id of the finished recording; nothing when it had no fix and was dropped. */
   stop(): Promise<number | null>;
-
-  lastFinished(): Promise<Recording | null>;
-  /**
-   * The next fixes of a recording after the fix with this id, in the order they
-   * came. May return only some of them: read on until there are none.
-   */
-  fixes(recording: number, after: number): Promise<Fix[]>;
 }
 
 export interface Access {
@@ -53,6 +65,24 @@ export interface Recording {
   readonly startedAt: number;
   readonly endedAt?: number;
   readonly segments: readonly RecordedSegment[];
+}
+
+export interface FinishedRecording {
+  readonly id: number;
+  readonly startedAt: number;
+  readonly endedAt: number;
+  /** Missing until `saveSummary`. */
+  readonly summary?: Summary;
+}
+
+/** Calculated in TypeScript; the platform only stores it. */
+export interface Summary {
+  /** Tells which calculation it came from. */
+  readonly version: string;
+  /** Metres. */
+  readonly distance: number;
+  /** Whole milliseconds, pauses left out. */
+  readonly duration: number;
 }
 
 /** A stretch between start, pause, resume and interruptions. */

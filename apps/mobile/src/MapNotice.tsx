@@ -9,18 +9,31 @@ const notices = {
   plain: 'The map is not available.',
 };
 
+/** What the maps say now: several screens can have one, and a loss is announced once. */
+const said = new Map<object, string>();
+
 /** Says that map data is missing, above the credit and away from the numbers. */
-export function MapNotice({ state }: { state: MapState }) {
+export function MapNotice({
+  state,
+  bottom = 36,
+}: {
+  state: MapState;
+  bottom?: number | undefined;
+}) {
   const insets = useSafeAreaInsets();
   const notice = notices[state];
   useEffect(() => {
+    if (!notice) return;
     // Does nothing in a browser, which reads the live region instead.
-    if (notice) AccessibilityInfo.announceForAccessibility(notice);
+    if (![...said.values()].includes(notice)) AccessibilityInfo.announceForAccessibility(notice);
+    const map = {};
+    said.set(map, notice);
+    return () => void said.delete(map);
   }, [notice]);
   return (
     <View
       pointerEvents="none"
-      style={[styles.place, { bottom: insets.bottom + 36 }]}
+      style={[styles.place, { bottom: insets.bottom + bottom }]}
       {...(Platform.OS === 'web' && { 'aria-live': 'polite' })}
     >
       {notice && <Text style={styles.notice}>{notice}</Text>}

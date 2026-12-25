@@ -9,9 +9,16 @@ import {
 import type { LatLon } from '@mkfa/core';
 import { memo, useEffect, useState, type ReactNode } from 'react';
 import { AppState, Pressable, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { bounds, toLineString } from './geo';
 import { MapNotice } from './MapNotice';
-import { routeLine, routePadding } from './mapStyle';
+import {
+  EXAMPLE_NOTICE_BOTTOM,
+  examplePadding,
+  routeLine,
+  routePadding,
+  type Padding,
+} from './mapStyle';
 import { useMapStyle } from './useMapStyle';
 
 /** Points per source: only the source that grows is sent to the map again. */
@@ -33,9 +40,11 @@ function readLog({ message }: { message: string }): boolean {
  * RouteMap.web.tsx instead. The credit is drawn by Attribution.
  */
 export function RouteMap({ route }: { route: readonly LatLon[] }) {
+  const insets = useSafeAreaInsets();
+  const padding = { ...examplePadding, bottom: examplePadding.bottom + insets.bottom };
   return (
-    <BaseMap>
-      <Camera initialViewState={{ bounds: bounds(route), padding: routePadding }} />
+    <BaseMap noticeBottom={EXAMPLE_NOTICE_BOTTOM}>
+      <Camera initialViewState={{ bounds: bounds(route), padding }} />
       <Line id="route" points={route} />
     </BaseMap>
   );
@@ -44,16 +53,18 @@ export function RouteMap({ route }: { route: readonly LatLon[] }) {
 /**
  * A recording, with nothing drawn between its stretches. While `live` the map
  * follows the last point until it is moved by hand; otherwise it shows the
- * whole recording. `id` tells recordings apart.
+ * whole recording, with `padding` around it. `id` tells recordings apart.
  */
 export function TrackMap({
   stretches,
   live,
   id,
+  padding = routePadding,
 }: {
   stretches: readonly (readonly LatLon[])[];
   live: boolean;
   id: number | undefined;
+  padding?: Padding;
 }) {
   const [moved, setMoved] = useState(false);
   const last = stretches.at(-1)?.at(-1);
@@ -71,7 +82,7 @@ export function TrackMap({
           ) : (
             <Camera
               key={`whole-${id}`}
-              initialViewState={{ bounds: bounds(stretches.flat()), padding: routePadding }}
+              initialViewState={{ bounds: bounds(stretches.flat()), padding }}
             />
           ))}
         {chunks(stretches).map(({ key, points }) => (
@@ -114,7 +125,15 @@ function useConnection() {
   }, []);
 }
 
-function BaseMap({ children, onMove }: { children: ReactNode; onMove?: () => void }) {
+function BaseMap({
+  children,
+  onMove,
+  noticeBottom,
+}: {
+  children: ReactNode;
+  onMove?: () => void;
+  noticeBottom?: number;
+}) {
   const { style, state, givenUp, reports } = useMapStyle(uncached);
   useConnection();
   useEffect(() => {
@@ -143,7 +162,7 @@ function BaseMap({ children, onMove }: { children: ReactNode; onMove?: () => voi
       >
         {children}
       </Map>
-      <MapNotice state={state} />
+      <MapNotice state={state} bottom={noticeBottom} />
     </>
   );
 }

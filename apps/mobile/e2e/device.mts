@@ -9,7 +9,6 @@ import { HOST, land } from './stand-in.mts';
 
 const run = promisify(execFile);
 export const APP = 'io.github.theraccoonbear.mkfa';
-const WORK = join(import.meta.dirname, '../../../build/emulator');
 const TESTS = `${APP}.recorder.test`;
 const DATABASE = `/data/data/${APP}/no_backup/recordings.db`;
 
@@ -44,12 +43,9 @@ export async function booted(): Promise<void> {
     async () => (await shell('getprop sys.boot_completed')) === '1',
     300,
   );
-  // The device drops connections for a while after it has booted.
-  await until('root', async () => {
-    await adb('root');
-    await adb('wait-for-device');
-    return (await shell('id -u')) === '0';
-  });
+  await adb('root');
+  await adb('wait-for-device');
+  await until('root', async () => (await shell('id -u')) === '0');
   // A slow machine makes the system itself miss its deadlines; the dialog would cover the app.
   await shell('settings put global hide_error_dialogs 1');
   await shell('wm dismiss-keyguard');
@@ -68,7 +64,18 @@ export async function instrument(name: string, args: Record<string, string> = {}
 export const see = (text: string) => instrument('Screen', { text });
 export const tap = (text: string) => instrument('Screen', { text, tap: '1' });
 
+export const back = () => shell('input keyevent BACK');
+
 export const open = () => shell(`am start -W -n ${APP}/.MainActivity`);
+
+/** Leaves a picture of the screen in build/emulator. */
+export async function screenshot(name: string): Promise<void> {
+  const { stdout } = await run('adb', ['exec-out', 'screencap', '-p'], {
+    encoding: 'buffer',
+    maxBuffer: 1 << 28,
+  });
+  await writeFile(join(import.meta.dirname, `../../../build/emulator/${name}.png`), stdout);
+}
 
 /** Calls `visit` for the pixels in a rectangle of the screen, with their red, green and blue. */
 async function pixels(
@@ -119,23 +126,23 @@ export async function map() {
   return { box, tiles: tiles / ((MAP[2] - MAP[0]) * (MAP[3] - MAP[1])) };
 }
 
-/** Waits for a route line that is longer than the dot at its end, and returns its box. */
-export async function drawn(what: string, tiles = false, seconds = 60) {
+/**
+ * Waits for a route line that is longer than the dot at its end, on tiles or on
+ * none, and returns its box.
+ */
+export async function drawn(what: string, tiles: boolean | 'any' = false, seconds = 60) {
   try {
     return await until(
       what,
       async () => {
         const { box, tiles: share } = await map();
         const length = Math.max(box.right - box.left, box.bottom - box.top);
-        return length > 60 && share > 0.5 === tiles && box;
+        return length > 60 && (tiles === 'any' || share > 0.5 === tiles) && box;
       },
       seconds,
     );
   } finally {
-    // CI keeps it.
-    const name = `${what.replaceAll(' ', '-')}.png`;
-    await shell('screencap -p /data/local/tmp/screen.png');
-    await adb('pull', '/data/local/tmp/screen.png', join(WORK, name));
+    await screenshot(what.replaceAll(' ', '-'));
   }
 }
 
@@ -192,9 +199,29 @@ async function serveTiles(directory: string): Promise<() => void> {
   return () => void server.kill();
 }
 
+/** Lines of the log with a position of the walks, which all are at Devil's Lake. */
+export async function positionsInLog(): Promise<string[]> {
+  const log = await adb('logcat', '-d', '-b', 'main,system,crash,events');
+  if (!log.includes(APP)) throw new Error('the log does not cover the app');
+  return log.split('\n').filter((line) => /43\.4\d{4}|89\.7\d{4}/.test(line));
+}
+
 export const notifications = () => shell('dumpsys notification --noredact');
 
 export const appPid = () => shell(`pidof ${APP} || true`);
+
+/**
+ * Ends the app's process as a crash would, and waits until Android has removed
+ * its screen: an app that is opened before that goes to the screen that is
+ * about to be removed, and then is gone.
+ */
+export async function kill(): Promise<void> {
+  await shell(`kill -9 ${await appPid()}`);
+  await until(
+    'Android to notice that the app has died',
+    async () => !(await shell('dumpsys activity activities')).includes(`${APP}/.MainActivity`),
+  );
+}
 
 export interface Row {
   readonly segment: number;
@@ -206,6 +233,16 @@ export interface Row {
   readonly altitude_accuracy: number | null;
   readonly speed: number | null;
   readonly speed_accuracy: number | null;
+}
+
+/** Gives the app another database, as if it had been there before an update. */
+export async function replaceDatabase(file: string): Promise<void> {
+  await shell(`am force-stop ${APP}`);
+  await shell(`rm -f ${DATABASE} ${DATABASE}-wal ${DATABASE}-shm ${DATABASE}-journal`);
+  await adb('push', file, DATABASE);
+  await shell(`chown $(stat -c %u:%g /data/data/${APP}) ${DATABASE}`);
+  await shell(`chmod 660 ${DATABASE}`);
+  await shell(`restorecon ${DATABASE}`);
 }
 
 /** Reads a copy of the app's database, with its write-ahead log. */
