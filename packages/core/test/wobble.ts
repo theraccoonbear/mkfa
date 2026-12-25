@@ -145,7 +145,7 @@ export interface Wobble {
 }
 
 /**
- * `steady` changes from one second to the next like the better of the phones of
+ * `steady` changes from one second to the next like the wobblier of the phones of
  * tools/judge-rtk.ts. `wobbly` and `rough` lie on both sides of a recording
  * from a third phone, by how much shorter it gets when fixes are left out.
  */

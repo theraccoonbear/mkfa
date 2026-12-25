@@ -34,7 +34,7 @@ The received fixes, the GPX export and the raw data stay as they are.
 
 ## Result
 
-Synthetic walks from a public landmark. Their errors are sums of Gauss-Markov processes. `steady` changes from one second to the next like the better phones of the TU Wien dataset. `wobbly` and `rough` lie on both sides of the walk of #99, by how much shorter it gets when fixes are left out. The numbers above were chosen with five other paths and other seeds. `scripts/dev.sh node packages/core/tools/smooth-report.ts` prints this with the error of positions, and for a fix every 5 s.
+Synthetic walks from a public landmark. Their errors are sums of Gauss-Markov processes. `steady` changes from one second to the next like the wobblier of the two phones of the TU Wien dataset. `wobbly` and `rough` lie on both sides of the walk of #99, by how much shorter it gets when fixes are left out. The numbers above were chosen with five other paths and other seeds. `scripts/dev.sh node packages/core/tools/smooth-report.ts` prints this with the error of positions, and for a fix every 5 s.
 
 Distance off in %, mean of 20 seeds, judged only / Kalman smoother / **this method**:
 
@@ -71,7 +71,7 @@ Climb off in m, judged only / **this method**:
 
 - **Errors that change slowly** stay. The position is hardly better, only the line is calmer.
 - **Climb** is still too large with a bad receiver: its altitude drifts by more than 10 m over minutes, like a hill. A longer window would lose real hills: with 30 s, a third of those that rise 30 m in two minutes.
-- **Tight switchbacks** lose about 1 m at each turn. With fixes 5 s apart that are also inaccurate, they come out up to 11% short, worse than without smoothing.
+- **Tight switchbacks** lose 1 to 2 m at each turn. With fixes 5 s apart that are also inaccurate, they come out up to 11% short, worse than without smoothing.
 - **Stops of less than 90 s,** which are no rest for the judgement, still add distance.
 - How accuracy goes with the wobble is an assumption of the synthetic walks. Only the two phones of the TU Wien dataset support it.
 
