@@ -6,6 +6,7 @@ import {
   type StyleSpecification,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import type { Outline } from '@mkfa/core/land';
 import type { useMapStyle } from './useMapStyle';
 
 export const uncached: RequestInit = { cache: 'no-cache' };
@@ -50,6 +51,16 @@ export function parcelLayers(source: string): Overlay['layers'] {
     },
   ];
 }
+
+export const parcelFeatures = (parcels: readonly Outline[]): GeoJSON.Feature[] =>
+  parcels.map((parcel) => ({
+    type: 'Feature',
+    properties: { kind: 'parcel' },
+    geometry: {
+      type: 'MultiPolygon',
+      coordinates: parcel.map((part) => part.map((ring) => ring.map((corner) => [...corner]))),
+    },
+  }));
 
 /** A map in the browser, still without a style. */
 export function createMap(

@@ -1,9 +1,12 @@
 /** Records a computed walk in the built page, with positions from the browser's own emulation. */
 import assert from 'node:assert/strict';
 import geodesic from 'geographiclib-geodesic';
+import { LANDMARKS } from '../../../server/test/land/landmarks.ts';
 import { openPage, type Page } from './browser.ts';
 
 const { WGS84 } = geodesic.Geodesic;
+/** In a parcel of the state, by GeographicLib 26.5 m from its southern boundary. */
+const BLUFF = LANDMARKS.devilsLakeBluff;
 /** Height of the geoid at the start of the walk, by GeoidEval of GeographicLib with egm2008-1. */
 const GEOID_HEIGHT = -35.3829;
 
@@ -21,13 +24,16 @@ export async function checkRecorder({
   labels,
   becomes,
   look,
+  asked,
 }: {
   page: Page;
   url: string;
   press: (label: string) => Promise<unknown>;
   labels: string;
   becomes: (expression: string, expected: unknown, what: string) => Promise<void>;
-  look: (name: string) => Promise<{ route: number }>;
+  look: (name: string, mapOnly?: boolean) => Promise<{ route: number; parcel: number }>;
+  /** The form of every request to the land services. */
+  asked: readonly string[];
 }) {
   const says = (text: string) => `!!document.body?.innerText.includes(${JSON.stringify(text)})`;
   const size = (width: number, height: number) =>
@@ -58,6 +64,7 @@ export async function checkRecorder({
     };
   })`;
 
+  const askedBefore = asked.length;
   let expected = 0;
   const place = (metres: number, more = {}) =>
     page.send('Emulation.setGeolocationOverride', { ...at(metres), accuracy: 5, ...more });
@@ -282,4 +289,46 @@ export async function checkRecorder({
     await becomes(says(`${label}\n300 m`), true, `${label} is the height of the browser`);
   }
   await look('web-test-recorder-statistics');
+
+  // Whose land it is, only once that has been switched on.
+  assert.equal(asked.length, askedBefore, 'recording sends no position');
+  await press('Back');
+  await press('Back');
+  await size(390, 844);
+  const bluff = (north: number, accuracy: number) => {
+    const { lat2, lon2 } = WGS84.Direct(BLUFF.lat, BLUFF.lon, 0, north);
+    return page.send('Emulation.setGeolocationOverride', {
+      latitude: lat2,
+      longitude: lon2,
+      accuracy,
+    });
+  };
+  const flip = () => page.evaluate(`document.querySelector('[role=switch]').click()`);
+  await bluff(0, 5);
+  await load();
+  await becomes(labels, ['Start', 'Recordings', 'Map'], 'the recorder once more');
+  await flip();
+  await becomes(says('your position is sent now and then'), true, 'it says what is sent');
+  await look('web-test-parcel-explained');
+  await press('Show owners');
+  await load();
+  await becomes(says('Shows whose land you are on.'), true, 'the choice is remembered');
+  assert.equal(asked.length, askedBefore, 'nothing is sent before Start');
+  await press('Start');
+  await becomes(says('WIS DEPT NATL RESOURCES, boundary in 20 m'), true, 'the owner');
+  const once = asked.length;
+  for (let tries = 0; (await look('web-test-parcel-here', true)).parcel < 100; tries++) {
+    assert.ok(tries < 40, 'the parcel is on the map');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  await look('web-test-parcel-here');
+  await bluff(50, 5);
+  await becomes(says('WIS DEPT NATL RESOURCES, boundary in 70 m'), true, 'further from it');
+  await bluff(51, 80);
+  await becomes(says('at or near the boundary: the position is known to 80 m'), true, 'too rough');
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+  assert.equal(asked.length, once, 'one parcel is asked about once');
+  await flip();
+  await becomes(says('WIS DEPT NATL RESOURCES'), false, 'switched off');
+  await press('Stop');
 }

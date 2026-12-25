@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { recorder, type Access } from '../../modules/recorder';
+import { recorder, type Access, type Fix } from '../../modules/recorder';
 import { Attribution } from '../Attribution';
 import { Button } from '../Button';
 import { formatRadius } from '../format';
 import { summarize } from '../history/summary';
+import { ParcelLine, useParcelHere } from '../land/ParcelHere';
 import { Numbers } from '../Numbers';
 import { TrackMap } from '../RouteMap';
 import { useUnits } from '../units';
 import { blockerOf, type Blocker } from './access';
 import { elapsedMs } from './elapsed';
+import type { Shown } from './read';
 import { RecordingUnavailable } from './RecordingUnavailable';
 import { beforeStart, cutOffBy, explanations, failure } from './texts';
 import { useRecording } from './useRecording';
@@ -36,6 +38,11 @@ function Recorder({ openRecordings, openMap }: Ways) {
   const [blocked, setBlocked] = useState<{ by: Blocker; canAskAgain: boolean }>();
   const [notice, setNotice] = useState<string>();
   const [access, setAccess] = useState<Access>();
+
+  const parcel = useParcelHere(
+    state?.status === 'recording' && !state.elsewhere ? recent(shown) : undefined,
+    now,
+  );
 
   /** Starts or resumes, once nothing is in the way. */
   const begin = (asked: boolean) =>
@@ -118,6 +125,7 @@ function Recorder({ openRecordings, openMap }: Ways) {
           stretches={shown?.track.stretches ?? []}
           live={status !== 'idle'}
           id={shown?.recording.id}
+          parcels={parcel?.outlines}
         />
         {shown && (
           <Numbers
@@ -148,6 +156,9 @@ function Recorder({ openRecordings, openMap }: Ways) {
             {message}
           </Text>
         ))}
+        {!blocked && !elsewhere && (
+          <ParcelLine parcel={parcel} status={status} accuracy={accuracy} />
+        )}
         <View style={styles.buttons}>
           {blocked && <Remedy {...blocked} ask={() => begin(true)} />}
           {status === 'idle' && !blocked && <Button label="Start" onPress={() => begin(false)} />}
@@ -165,6 +176,12 @@ function Recorder({ openRecordings, openMap }: Ways) {
       </View>
     </View>
   );
+}
+
+/** The last fix, unless it is from long before the recording was started or resumed. */
+function recent(shown: Shown | undefined): Fix | undefined {
+  const since = shown?.recording.segments.at(-1)?.startedAt ?? 0;
+  return shown?.last && shown.last.time > since - 60_000 ? shown.last : undefined;
 }
 
 /** Metres from which on an accuracy is worth a warning. */

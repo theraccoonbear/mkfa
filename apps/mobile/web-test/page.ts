@@ -395,7 +395,15 @@ try {
   assert.deepEqual(errors, [], 'the page logged errors');
 
   await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
-  await checkRecorder({ page, url: `${origin}${base}/`, press, labels, becomes, look });
+  await checkRecorder({
+    page,
+    url: `${origin}${base}/`,
+    press,
+    labels,
+    becomes,
+    look,
+    asked: landAsked,
+  });
   assert.deepEqual(errors, [], 'the page logged errors');
 } catch (error) {
   console.error(`FAIL ${base}/`, error, errors);

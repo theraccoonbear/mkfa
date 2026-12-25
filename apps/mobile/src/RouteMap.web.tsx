@@ -1,8 +1,16 @@
 import type { LatLon } from '@mkfa/core';
+import type { Outline } from '@mkfa/core/land';
 import type { GeoJSONSource, Map } from 'maplibre-gl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { createMap, setStyle, uncached, type Overlay } from './browserMap';
+import {
+  createMap,
+  parcelFeatures,
+  parcelLayers,
+  setStyle,
+  uncached,
+  type Overlay,
+} from './browserMap';
 import { bounds, toLineString } from './geo';
 import { MapNotice } from './MapNotice';
 import {
@@ -30,12 +38,15 @@ export function TrackMap({
   id,
   padding = routePadding,
   noticeTop,
+  parcels,
 }: {
   stretches: readonly (readonly LatLon[])[];
   live: boolean;
   id: number | undefined;
   padding?: Padding;
   noticeTop?: number;
+  /** The parcels around the last point. */
+  parcels?: readonly Outline[] | undefined;
 }) {
   // A new map also has to ask for its style anew.
   return (
@@ -47,9 +58,17 @@ export function TrackMap({
       live={live}
       id={id}
       markLast
+      parcels={parcels}
     />
   );
 }
+
+const NONE: readonly Outline[] = [];
+
+const areas = (parcels: readonly Outline[]): GeoJSON.FeatureCollection => ({
+  type: 'FeatureCollection',
+  features: parcelFeatures(parcels),
+});
 
 /** Close enough to see the path that is walked, as on Android. */
 const LIVE_ZOOM = 15;
@@ -81,6 +100,7 @@ function LineMap({
   live = false,
   id,
   markLast = false,
+  parcels = NONE,
 }: {
   lines: readonly (readonly LatLon[])[];
   padding: Padding;
@@ -89,10 +109,12 @@ function LineMap({
   live?: boolean;
   id?: number | undefined;
   markLast?: boolean;
+  parcels?: readonly Outline[] | undefined;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<Map>(null);
   const data = useRef(shapes(lines, markLast));
+  const land = useRef(areas(parcels));
   const { style, state, reports } = useMapStyle(uncached);
   const [moved, setMoved] = useState(false);
   const last = lines.at(-1)?.at(-1);
@@ -102,9 +124,10 @@ function LineMap({
     if (!container.current) return;
     const created = createMap({ container: container.current }, reports);
     // What has been recorded while the first style was loading.
-    created.once('style.load', () =>
-      created.getSource<GeoJSONSource>('route')?.setData(data.current),
-    );
+    created.once('style.load', () => {
+      created.getSource<GeoJSONSource>('route')?.setData(data.current);
+      created.getSource<GeoJSONSource>('parcels')?.setData(land.current);
+    });
     // Only a movement by hand comes from an event of the browser.
     created.on('movestart', ({ originalEvent }) => originalEvent && setMoved(true));
     map.current = created;
@@ -112,13 +135,18 @@ function LineMap({
   }, [reports]);
 
   useEffect(() => {
-    if (map.current) setStyle(map.current, style, drawing(data.current));
+    if (map.current) setStyle(map.current, style, drawing(data.current, land.current));
   }, [style]);
 
   useEffect(() => {
     data.current = shapes(lines, markLast);
     map.current?.getSource<GeoJSONSource>('route')?.setData(data.current);
   }, [lines, markLast]);
+
+  useEffect(() => {
+    land.current = areas(parcels);
+    map.current?.getSource<GeoJSONSource>('parcels')?.setData(land.current);
+  }, [parcels]);
 
   // Where the map begins, for each recording and again when it is finished.
   const newest = useRef(lines);
@@ -155,9 +183,10 @@ function LineMap({
   );
 }
 
-const drawing = (data: GeoJSON.GeoJSON): Overlay => ({
-  sources: { route: { type: 'geojson', data } },
+const drawing = (data: GeoJSON.GeoJSON, land: GeoJSON.GeoJSON): Overlay => ({
+  sources: { parcels: { type: 'geojson', data: land }, route: { type: 'geojson', data } },
   layers: [
+    ...parcelLayers('parcels'),
     { id: 'route-line', type: 'line', source: 'route', ...routeLine },
     {
       id: 'last-point',

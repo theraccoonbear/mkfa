@@ -30,4 +30,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1058](1058-the-browser-asks-pad-us-itself.md) | Accepted; extended to the county parcels on 2026-12-25 (#69) | The browser build opens on a map and asks the land sources itself |
 | [1059](1059-recording-in-the-browser.md) | Accepted | The browser records while the page is open, one tab at a time, into IndexedDB |
 | [1078](1078-parcel-outlines.md) | Accepted | The browser build draws the parcel that was asked about |
+| [1083](1083-the-parcel-while-recording.md) | Accepted | While recording, the browser follows the parcel around the position, once that is switched on |
 <!-- adr-index:end -->

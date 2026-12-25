@@ -1,3 +1,6 @@
+import { distance } from '../distance.ts';
+import type { LatLon } from '../latlon.ts';
+
 /** Longitude and latitude in WGS 84, in the order of GeoJSON. */
 export type Position = readonly [lon: number, lat: number];
 type Ring = readonly Position[];
@@ -68,4 +71,33 @@ function isInside([x, y]: Position, ring: Ring): boolean {
     if (y1 > y !== y2 > y && x < x1 + ((y - y1) / (y2 - y1)) * (x2 - x1)) inside = !inside;
   }
   return inside;
+}
+
+export interface Boundary {
+  readonly inside: boolean;
+  /** Metres to the nearest point of the boundary, holes included. */
+  readonly metres: number;
+}
+
+/** Where a point is in relation to an outline. Not meant for outlines across the antimeridian. */
+export function boundaryFrom({ lat, lon }: LatLon, outline: Outline): Boundary {
+  const point: Position = [lon, lat];
+  // Near enough to find the nearest point, whose distance is then measured properly.
+  const width = Math.cos((lat * Math.PI) / 180);
+  let inside = false;
+  let least = Infinity;
+  let nearest = point;
+  for (const ring of outline.flat()) {
+    if (isInside(point, ring)) inside = !inside;
+    for (const [[x1, y1], [x2, y2]] of sides(ring)) {
+      const [ax, ay] = [(x1 - lon) * width, y1 - lat];
+      const [dx, dy] = [(x2 - x1) * width, y2 - y1];
+      const along = Math.min(1, Math.max(0, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+      const away = Math.hypot(ax + along * dx, ay + along * dy);
+      if (away >= least) continue;
+      least = away;
+      nearest = [x1 + along * (x2 - x1), y1 + along * (y2 - y1)];
+    }
+  }
+  return { inside, metres: distance({ lat, lon }, { lon: nearest[0], lat: nearest[1] }) };
 }

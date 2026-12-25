@@ -2,7 +2,14 @@ import type { LatLon } from '@mkfa/core';
 import type { Outline } from '@mkfa/core/land';
 import { NavigationControl, type GeoJSONSource, type Map } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
-import { createMap, parcelLayers, setStyle, uncached, type Overlay } from '../browserMap';
+import {
+  createMap,
+  parcelFeatures,
+  parcelLayers,
+  setStyle,
+  uncached,
+  type Overlay,
+} from '../browserMap';
 import { bounds, circle } from '../geo';
 import { MapNotice } from '../MapNotice';
 import { useMapStyle } from '../useMapStyle';
@@ -191,12 +198,7 @@ function features(
   return {
     type: 'FeatureCollection',
     features: [
-      ...parcels.map((parcel) =>
-        feature('parcel', {
-          type: 'MultiPolygon',
-          coordinates: parcel.map((part) => part.map((ring) => ring.map((corner) => [...corner]))),
-        }),
-      ),
+      ...parcelFeatures(parcels),
       ...(position
         ? [
             feature('accuracy', circle(position, position.accuracy)),
