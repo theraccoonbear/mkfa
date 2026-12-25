@@ -11,6 +11,7 @@ import geodesic from 'geographiclib-geodesic';
 import { MAP_STYLE_URL, examplePadding, plainColour } from '../src/mapStyle.ts';
 import { syntheticRoute } from '../src/syntheticRoute.ts';
 import { openPage } from './browser.ts';
+import { checkRecorder } from './record.ts';
 import { answer, ground, land, SERVICE, STYLE_URL } from '../e2e/stand-in.mts';
 
 const [root, base] = process.argv.slice(2);
@@ -88,6 +89,10 @@ await page.send('Emulation.setDeviceMetricsOverride', {
   height,
   deviceScaleFactor: 1,
   mobile: false,
+});
+// Without locks nothing can be recorded, so that the first screen has the example route.
+const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', {
+  source: 'delete Navigator.prototype.locks',
 });
 async function open(state: typeof down) {
   down = state;
@@ -315,11 +320,15 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 1000));
   assert.equal(await notice(), null);
   assert.deepEqual(errors, [], 'the page logged errors');
+
+  await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+  await checkRecorder({ page, url: `${origin}${base}/`, press, labels, becomes, look });
+  assert.deepEqual(errors, [], 'the page logged errors');
 } catch (error) {
   console.error(`FAIL ${base}/`, error, errors);
   process.exit(1);
 }
 console.log(
-  `ok   ${base}/ shows the distance, the credit, the route and the recordings, with the map and without it`,
+  `ok   ${base}/ shows the distance, the credit, the route and the recordings, with the map and without it, and records`,
 );
 process.exit(0);

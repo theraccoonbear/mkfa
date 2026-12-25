@@ -1,8 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { Access, Fix, Recorder, RecorderState, Summary } from '../modules/recorder';
 import { RecordScreen } from '../src/record/RecordScreen';
-import { RecordScreen as WebRecordScreen } from '../src/record/RecordScreen.web';
-import { recorder as webRecorder } from '../modules/recorder/src/recorder.web';
 import { T0, walk } from './walk';
 
 const mockLines = new Map<string, unknown[]>();
@@ -195,6 +193,8 @@ test('an interrupted recording says so and can be resumed', async () => {
 test.each([
   ['locationOff', /^Location is switched off: nothing/],
   ['storage', /^The route cannot be saved/],
+  ['denied', /^The browser no longer allows/],
+  ['noPosition', /^No position is arriving/],
 ] as const)('a running recording that stores nothing says so: %s', async (problem, message) => {
   await show();
   await press('Start');
@@ -255,9 +255,38 @@ test('a failing recorder is reported without its error', async () => {
   expect(log).not.toHaveBeenCalled();
 });
 
-test('the web build says that recording is not available', async () => {
-  expect(webRecorder.available).toBe(false);
-  await expect(webRecorder.start()).rejects.toThrow('not available');
-  await render(<WebRecordScreen openRecordings={openRecordings} />);
+test('says so where nothing can be recorded', async () => {
+  jest.replaceProperty(mockRecorder, 'available', false);
+  await render(<RecordScreen openRecordings={openRecordings} />);
   expect(screen.getByText(/^Recording is not available here/)).toBeTruthy();
+  jest.restoreAllMocks();
+});
+
+test('what another tab records can be watched but not stopped', async () => {
+  stored = walk(0, 26);
+  state = {
+    status: 'recording',
+    recording: { id: 1, startedAt: T0, segments: [{ id: 1, startedAt: T0 }] },
+    elsewhere: true,
+  };
+  await show();
+  expect(screen.getByText(/^Another tab or window/)).toBeTruthy();
+  expect(screen.getByText('0.25 km')).toBeTruthy();
+  for (const label of ['Start', 'Pause', 'Resume', 'Stop']) {
+    expect(screen.queryByText(label)).toBeNull();
+  }
+});
+
+test.each([
+  [99, undefined],
+  [850.4, /accurate to about 850 m,/],
+  [1430, /accurate to about 1\.4 km,/],
+])('a position accurate to %s m is kept, with a warning if it is rough', async (accuracy, text) => {
+  await show();
+  await press('Start');
+  stored = walk(0, 3).map((fix) => ({ ...fix, accuracy }));
+  await tick();
+  if (text) expect(screen.getByText(text)).toBeTruthy();
+  else expect(screen.queryByText(/accurate to about/)).toBeNull();
+  expect(screen.getByText('Stop')).toBeTruthy();
 });

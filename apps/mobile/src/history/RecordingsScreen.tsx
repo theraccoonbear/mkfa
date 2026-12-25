@@ -14,11 +14,14 @@ export function RecordingsScreen({
   source,
   covered,
   open,
+  openExamples,
   back,
 }: {
   source: Recordings;
   covered: boolean;
   open: (id: number) => void;
+  /** Offered while there are no recordings. */
+  openExamples?: (() => void) | undefined;
   back: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -26,7 +29,7 @@ export function RecordingsScreen({
   return (
     <View style={styles.screen}>
       <Header title="Recordings" back={back} />
-      <ExamplesNotice />
+      <ExamplesNotice source={source} />
       {failed && <Text style={styles.message}>The recordings cannot be read.</Text>}
       {list && (
         <FlatList
@@ -44,7 +47,16 @@ export function RecordingsScreen({
               </View>
             ) : undefined
           }
-          ListEmptyComponent={<Text style={styles.message}>There are no recordings yet.</Text>}
+          ListEmptyComponent={
+            <>
+              <Text style={styles.message}>There are no recordings yet.</Text>
+              {openExamples && (
+                <View style={styles.examples}>
+                  <Button label="Show made-up examples" onPress={openExamples} plain />
+                </View>
+              )}
+            </>
+          }
           contentContainerStyle={{
             paddingLeft: insets.left,
             paddingRight: insets.right,
@@ -98,6 +110,7 @@ const Separator = () => <View style={styles.separator} />;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   message: { padding: 16, color: 'black', fontSize: 16 },
+  examples: { flexDirection: 'row', paddingHorizontal: 16 },
   unfinished: { gap: 12, padding: 16, backgroundColor: '#f1f3f5' },
   row: {
     minHeight: 64,

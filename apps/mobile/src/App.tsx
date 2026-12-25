@@ -22,11 +22,27 @@ export function App() {
             source={source}
             covered={covered}
             open={(id) => open({ name: 'recording', id })}
+            openExamples={
+              Platform.OS === 'web' && recorder.available
+                ? () => open({ name: 'examples' })
+                : undefined
+            }
             back={back}
           />
         );
       case 'recording':
         return <RecordingScreen source={source} id={layer.id} back={back} />;
+      case 'examples':
+        return (
+          <RecordingsScreen
+            source={examples}
+            covered={covered}
+            open={(id) => open({ name: 'example', id })}
+            back={back}
+          />
+        );
+      case 'example':
+        return <RecordingScreen source={examples} id={layer.id} back={back} />;
     }
   };
 

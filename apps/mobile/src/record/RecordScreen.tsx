@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { recorder, type Access } from '../../modules/recorder';
 import { Attribution } from '../Attribution';
@@ -7,9 +7,10 @@ import { Button } from '../Button';
 import { summarize } from '../history/summary';
 import { Numbers } from '../Numbers';
 import { TrackMap } from '../RouteMap';
-import { blockerOf, explanations, type Blocker } from './access';
+import { blockerOf, type Blocker } from './access';
 import { elapsedMs } from './elapsed';
 import { RecordingUnavailable } from './RecordingUnavailable';
+import { beforeStart, cutOffBy, explanations, failure } from './texts';
 import { useRecording } from './useRecording';
 
 export function RecordScreen({ openRecordings }: { openRecordings: () => void }) {
@@ -68,15 +69,28 @@ function Recorder({ openRecordings }: { openRecordings: () => void }) {
     return act(async () => show(null));
   };
 
-  if (!state) return failed ? <Text style={styles.failed}>{FAILED}</Text> : null;
-  const { status, problem } = state;
+  if (!state) return failed ? <Text style={styles.failed}>{failure}</Text> : null;
+  const { status, problem, elsewhere = false } = state;
   const running = status === 'recording';
+  const accuracy = shown?.last?.accuracy ?? 0;
   const messages = [
-    failed && FAILED,
+    failed && failure,
+    ...(status === 'idle' && !blocked ? beforeStart : []),
+    elsewhere &&
+      'Another tab or window of this browser is recording this route. Pause or stop it there.',
     status === 'interrupted' && interruption(shown?.last?.time),
     problem === 'locationOff' && 'Location is switched off: nothing is being recorded.',
     problem === 'storage' &&
       'The route cannot be saved: nothing is being recorded. Is the storage full?',
+    problem === 'denied' &&
+      'The browser no longer allows this page your location: nothing is being recorded.',
+    problem === 'noPosition' &&
+      'No position is arriving: nothing is being recorded until one does. This works best outdoors.',
+    running && state.screenMayTurnOff && 'Keep the screen on: this browser does not do it for you.',
+    running &&
+      accuracy > ROUGH_M &&
+      `The position is only accurate to about ${roughly(accuracy)}, so the route and its distance ` +
+        'are not reliable. A phone outdoors does better than a computer.',
     running &&
       !problem &&
       !shown?.last &&
@@ -128,11 +142,13 @@ function Recorder({ openRecordings }: { openRecordings: () => void }) {
         <View style={styles.buttons}>
           {blocked && <Remedy {...blocked} ask={() => begin(true)} />}
           {status === 'idle' && !blocked && <Button label="Start" onPress={() => begin(false)} />}
-          {running && <Button label="Pause" onPress={pause} plain />}
+          {running && !elsewhere && <Button label="Pause" onPress={pause} plain />}
           {(status === 'paused' || status === 'interrupted') && !blocked && (
             <Button label="Resume" onPress={() => begin(false)} />
           )}
-          {status !== 'idle' && <Button label="Stop" onPress={stop} plain={!running} />}
+          {status !== 'idle' && !elsewhere && (
+            <Button label="Stop" onPress={stop} plain={!running} />
+          )}
           {blocked && <Button label="Not now" onPress={() => setBlocked(undefined)} plain />}
           {!blocked && <Button label="Recordings" onPress={openHistory} plain />}
         </View>
@@ -141,12 +157,16 @@ function Recorder({ openRecordings }: { openRecordings: () => void }) {
   );
 }
 
-const FAILED = 'The recorder does not answer.';
+/** Metres from which on an accuracy is worth a warning. */
+const ROUGH_M = 100;
+
+const roughly = (metres: number) =>
+  metres < 1000 ? `${Math.round(metres)} m` : `${(metres / 1000).toFixed(1)} km`;
 
 function interruption(lastFix: number | undefined): string {
   const until = lastFix === undefined ? '' : ` at ${new Date(lastFix).toLocaleTimeString()}`;
   return (
-    `The recording was interrupted${until}: the app was closed or the device restarted. ` +
+    `The recording was interrupted${until}: ${cutOffBy}. ` +
     'What was recorded until then is kept. Resume or stop it.'
   );
 }
@@ -158,7 +178,8 @@ function Remedy({ by, canAskAgain, ask }: { by: Blocker; canAskAgain: boolean; a
     return <Button label="Location settings" onPress={() => recorder.openLocationSettings()} />;
   }
   if (by === 'ask') return <Button label="Continue" onPress={ask} />;
-  return canAskAgain ? (
+  // No page can open the settings of its browser, but asking again finds out what they say now.
+  return canAskAgain || Platform.OS === 'web' ? (
     <Button label="Ask again" onPress={ask} />
   ) : (
     <Button label="App settings" onPress={() => Linking.openSettings()} />

@@ -56,7 +56,11 @@ export interface RecorderState {
   /** The unfinished recording. */
   readonly recording?: Recording;
   /** Why a running recording stores nothing at the moment. */
-  readonly problem?: 'locationOff' | 'storage';
+  readonly problem?: 'locationOff' | 'storage' | 'denied' | 'noPosition';
+  /** Another page of the browser is recording, and only that one can pause or stop. */
+  readonly elsewhere?: boolean;
+  /** Recording ends when the screen turns off, and nothing keeps it on. */
+  readonly screenMayTurnOff?: boolean;
 }
 
 export interface Recording {

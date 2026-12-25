@@ -7,9 +7,11 @@ export interface Page {
   on(method: string, listener: (params: never) => void): void;
 }
 
-export async function openPage(endpoint: string): Promise<Page> {
+export async function openPage(endpoint: string, url = 'about:blank'): Promise<Page> {
   const target = await retry(async () => {
-    const response = await fetch(`${endpoint}/json/new?about:blank`, { method: 'PUT' });
+    const response = await fetch(`${endpoint}/json/new?${encodeURIComponent(url)}`, {
+      method: 'PUT',
+    });
     return (await response.json()) as { webSocketDebuggerUrl: string };
   });
   const socket = new WebSocket(target.webSocketDebuggerUrl);

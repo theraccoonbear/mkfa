@@ -2,7 +2,10 @@
 export type Screen =
   | { readonly name: 'record' }
   | { readonly name: 'recordings' }
-  | { readonly name: 'recording'; readonly id: number };
+  | { readonly name: 'recording'; readonly id: number }
+  /** The made-up recordings, apart from the real ones. */
+  | { readonly name: 'examples' }
+  | { readonly name: 'example'; readonly id: number };
 
 export const HOME: Screen = { name: 'record' };
 
@@ -20,7 +23,10 @@ export function parentOf(screen: Screen): Screen | undefined {
     case 'recordings':
       return HOME;
     case 'recording':
+    case 'examples':
       return { name: 'recordings' };
+    case 'example':
+      return { name: 'examples' };
   }
 }
 
@@ -38,12 +44,18 @@ export function pathOf(screen: Screen): string {
       return 'recordings';
     case 'recording':
       return `recordings/${screen.id}`;
+    case 'examples':
+      return 'examples';
+    case 'example':
+      return `examples/${screen.id}`;
   }
 }
 
 /** The first screen for a path that means nothing. */
 export function screenAt(path: string): Screen {
   if (path === 'recordings') return { name: 'recordings' };
-  const id = /^recordings\/(\d{1,15})$/.exec(path)?.[1];
-  return id === undefined ? HOME : { name: 'recording', id: Number(id) };
+  if (path === 'examples') return { name: 'examples' };
+  const [, list, id] = /^(recordings|examples)\/(\d{1,15})$/.exec(path) ?? [];
+  if (id === undefined) return HOME;
+  return { name: list === 'examples' ? 'example' : 'recording', id: Number(id) };
 }

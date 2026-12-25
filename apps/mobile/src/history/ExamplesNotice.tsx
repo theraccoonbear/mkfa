@@ -1,12 +1,13 @@
 import { StyleSheet, Text } from 'react-native';
-import { recorder } from '../../modules/recorder';
+import type { Recordings } from '../../modules/recorder';
+import { examples } from './examples';
 
-/** Says that the recordings are made up, where there are no others. */
-export function ExamplesNotice() {
-  if (recorder.available) return null;
+/** Says that the recordings are made up, where they are. */
+export function ExamplesNotice({ source }: { source: Recordings }) {
+  if (source !== examples) return null;
   return (
     <Text style={styles.notice}>
-      Examples: these recordings are made up, because nothing can be recorded here.
+      Examples: these recordings are made up, to show what yours will look like.
     </Text>
   );
 }
