@@ -109,6 +109,7 @@ test('only the permissions that the app uses are requested', async () => {
 test('refusal, approximate location and location switched off are shown', async () => {
   await shell('cmd location set-location-enabled false');
   await open();
+  await tap('Record');
   await tap('Start');
   await see('To draw and measure your route, .*');
   await tap('Continue');
@@ -124,6 +125,7 @@ test('refusal, approximate location and location switched off are shown', async 
   await shell(`pm grant ${APP} android.permission.ACCESS_FINE_LOCATION`);
   await shell(`am force-stop ${APP}`);
   await open();
+  await tap('Record');
   await tap('Start');
   await see('Location is switched off on this device.*');
   await tap('Not now');
@@ -247,6 +249,7 @@ test('a recording is drawn in airplane mode, and the map appears when there is a
   const serveTiles = await standIn(join(root, 'build/emulator/tiles'));
   await open();
   await feed(0, 0);
+  await tap('Record');
   await tap('Start');
   await see('Pause');
   await feed(255, 295);
@@ -349,7 +352,7 @@ test('raw data are every stored fix and segment', async () => {
   await back();
   await see('Open GPX file');
   await back();
-  await see('Start');
+  await see('Where am I');
 });
 
 test('no position of the track is in the log', async () =>

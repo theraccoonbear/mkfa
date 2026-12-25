@@ -1,14 +1,13 @@
 import type { LatLon } from '@mkfa/core';
-import type { SourceResult } from '@mkfa/core/land';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { sources } from './sources';
+import { sources, type Result } from './sources';
 
 /** The backend's limit for one client (ADR-1008). */
 const LIMIT = 30;
 const LIMIT_MS = 60_000;
 
 export type Answer =
-  SourceResult | { readonly id: string; readonly name: string; readonly status: 'asking' };
+  Result | { readonly id: string; readonly name: string; readonly status: 'asking' };
 
 export type Land =
   | { readonly status: 'none' | 'limited' }

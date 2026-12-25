@@ -3,8 +3,8 @@ import type { Blocker } from './access';
 export const explanations: Record<Blocker, string> = {
   noReceiver: 'This device has no satellite receiver, so it cannot record a route.',
   ask:
-    'To draw and measure your route, mkfa needs your precise location. It is read only from Start ' +
-    'to Stop, also while the screen is locked, and the route stays on this device. ' +
+    'To draw and measure your route, mkfa needs your precise location. For the route it is read ' +
+    'only from Start to Stop, also while the screen is locked, and the route stays on this device. ' +
     'A notification shows that a recording is running.',
   denied: 'Without access to your location no route can be recorded.',
   approximate:

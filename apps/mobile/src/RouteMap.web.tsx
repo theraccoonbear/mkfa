@@ -3,15 +3,9 @@ import type { Outline } from '@mkfa/core/land';
 import type { GeoJSONSource, Map } from 'maplibre-gl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import {
-  createMap,
-  parcelFeatures,
-  parcelLayers,
-  setStyle,
-  uncached,
-  type Overlay,
-} from './browserMap';
+import { createMap, setStyle, uncached, type Overlay } from './browserMap';
 import { bounds, toLineString, toMultiPoint } from './geo';
+import { parcelLayers, parcelShapes } from './land/shapes';
 import { MapNotice } from './MapNotice';
 import {
   correctedDots,
@@ -70,11 +64,6 @@ export function TrackMap({
 
 const NONE: readonly Outline[] = [];
 
-const areas = (parcels: readonly Outline[]): GeoJSON.FeatureCollection => ({
-  type: 'FeatureCollection',
-  features: parcelFeatures(parcels),
-});
-
 /** Close enough to see the path that is walked, as on Android. */
 const LIVE_ZOOM = 15;
 
@@ -131,7 +120,7 @@ function LineMap({
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<Map>(null);
   const data = useRef(shapes(lines, markLast, corrected));
-  const land = useRef(areas(parcels));
+  const land = useRef(parcelShapes(parcels));
   const { style, state, reports } = useMapStyle(uncached);
   const [moved, setMoved] = useState(false);
   const last = lines.at(-1)?.at(-1);
@@ -161,7 +150,7 @@ function LineMap({
   }, [lines, markLast, corrected]);
 
   useEffect(() => {
-    land.current = areas(parcels);
+    land.current = parcelShapes(parcels);
     map.current?.getSource<GeoJSONSource>('parcels')?.setData(land.current);
   }, [parcels]);
 

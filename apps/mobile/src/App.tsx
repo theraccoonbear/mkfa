@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StatusBar, StyleSheet, View, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { recorder } from '../modules/recorder';
@@ -10,7 +10,7 @@ import { examples } from './history/examples';
 import { RecordingScreen } from './history/RecordingScreen';
 import { RecordingsScreen } from './history/RecordingsScreen';
 import { MapScreen } from './land/MapScreen';
-import { lineage, parentOf, pathOf, type Screen } from './navigation';
+import { HOME, lineage, parentOf, pathOf, type Screen } from './navigation';
 import { RecordScreen } from './record/RecordScreen';
 import { useNavigation } from './useNavigation';
 
@@ -27,6 +27,7 @@ export function App() {
     [open],
   );
   useIncomingFile(openGpx);
+  const ready = useUnfinished(screen, open);
   useEffect(removeOldExports, []);
   const choose = () =>
     pickFile().then(
@@ -101,8 +102,9 @@ export function App() {
     }
   };
 
-  // The recorder stays under the other screens, so that going back to it never
-  // waits for the fixes to be read again. Without one there is nothing to keep.
+  if (!ready) return null;
+  // A recorder that is the first screen stays under the others, so that going back to it
+  // never waits for the fixes to be read again. Without one there is nothing to keep.
   const layers = lineage(screen).filter(
     ({ name }) =>
       name === screen.name || (name !== 'map' && (name !== 'record' || recorder.available)),
@@ -126,6 +128,29 @@ export function App() {
       })}
     </SafeAreaProvider>
   );
+}
+
+/**
+ * Android can end the app while a recording runs, so the app then opens on the recorder, which
+ * also says when it was interrupted (ADR-1005). False until that is known.
+ */
+function useUnfinished(screen: Screen, open: (screen: Screen) => void): boolean {
+  const [ready, setReady] = useState(Platform.OS !== 'android' || !recorder.available);
+  const shown = useRef(screen);
+  shown.current = screen;
+  useEffect(() => {
+    if (ready) return;
+    recorder
+      .state()
+      .then(({ status }) => {
+        // A file may have been opened meanwhile.
+        if (status !== 'idle' && shown.current.name === HOME.name) open({ name: 'record' });
+      })
+      // The recorder says itself that it does not answer.
+      .catch(() => undefined)
+      .finally(() => setReady(true));
+  }, [ready, open]);
+  return ready;
 }
 
 const styles = StyleSheet.create({

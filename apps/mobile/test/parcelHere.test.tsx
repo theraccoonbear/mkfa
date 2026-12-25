@@ -2,7 +2,7 @@ import type { Outline } from '@mkfa/core/land';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import geodesic from 'geographiclib-geodesic';
 import { describeHere } from '../src/land/describeHere';
-import { ParcelLine, useParcelHere } from '../src/land/ParcelHere.web';
+import { ParcelLine, useParcelHere } from '../src/land/ParcelHere';
 import { PAUSE_MS, ParcelFollower, type Parcels } from '../src/land/parcelFollower';
 import parcelsAt from '../../../server/test/land/recordings/wi-parcels.json';
 
@@ -83,7 +83,7 @@ test('waits between requests and keeps a rough position to itself', async () => 
   expect(await at(east(100), 1)).toMatchObject({ names: ['B'] });
 });
 
-test.each(['none', 'failed'] as const)(
+test.each(['none', 'failed', 'offline'] as const)(
   'an answer without a parcel (%s) holds for 50 m',
   async (status) => {
     const nothing: Parcels = { status, names: [], outlines: [] };

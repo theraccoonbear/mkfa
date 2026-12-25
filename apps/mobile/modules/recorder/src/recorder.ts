@@ -1,25 +1,26 @@
 import { requireOptionalNativeModule } from 'expo';
 import type { SyncedRecording } from '@mkfa/core';
-import type { Recorder } from './types';
+import type { Receiver, Recorder } from './types';
 import { unavailable } from './unavailable';
 
-type Native = Omit<Recorder, 'available' | 'add' | 'saveSummary'> & {
-  /** One list per field, over the fixes of all recordings; a missing altitude is NaN. */
-  add(
-    recordings: readonly SyncedRecording[],
-    time: number[],
-    lat: number[],
-    lon: number[],
-    altitude: number[],
-  ): Promise<number[]>;
-  readForeignText(uri: string, limit: number): Promise<string | null>;
-  saveSummary(
-    recording: number,
-    version: string,
-    distance: number,
-    duration: number,
-  ): Promise<void>;
-};
+type Native = Omit<Recorder, 'available' | 'add' | 'saveSummary'> &
+  Receiver & {
+    /** One list per field, over the fixes of all recordings; a missing altitude is NaN. */
+    add(
+      recordings: readonly SyncedRecording[],
+      time: number[],
+      lat: number[],
+      lon: number[],
+      altitude: number[],
+    ): Promise<number[]>;
+    readForeignText(uri: string, limit: number): Promise<string | null>;
+    saveSummary(
+      recording: number,
+      version: string,
+      distance: number,
+      duration: number,
+    ): Promise<void>;
+  };
 
 const native = requireOptionalNativeModule<Native>('MkfaRecorder');
 
@@ -52,6 +53,14 @@ export const recorder: Recorder = native
       remove: (recording) => native.remove(recording),
     }
   : unavailable;
+
+export const receiver: Receiver | undefined = native
+  ? {
+      access: () => native.access(),
+      requestLocation: () => native.requestLocation(),
+      position: () => native.position(),
+    }
+  : undefined;
 
 /**
  * The text of a content URI that another app offers, or null when it has more

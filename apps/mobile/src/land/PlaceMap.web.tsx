@@ -2,28 +2,16 @@ import type { LatLon } from '@mkfa/core';
 import type { Outline } from '@mkfa/core/land';
 import { NavigationControl, type GeoJSONSource, type Map } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
-import {
-  createMap,
-  parcelFeatures,
-  parcelLayers,
-  setStyle,
-  uncached,
-  type Overlay,
-} from '../browserMap';
-import { bounds, circle } from '../geo';
+import { createMap, setStyle, uncached } from '../browserMap';
 import { MapNotice } from '../MapNotice';
 import { useMapStyle } from '../useMapStyle';
-import type { Position } from './browserPosition';
-import { lastPlace, rememberPlace } from './lastPlace';
-import { changeFor } from './parcelView';
+import { lastPlace, OVERVIEW, rememberPlace, type View } from './lastPlace';
+import type { Position } from './position';
+import { placeLayers, placeShapes } from './shapes';
+import { useView, type Stage } from './useView';
 
-/** Southern Wisconsin and the Twin Cities: west, south, east, north. */
-const OVERVIEW: [number, number, number, number] = [-93.8, 42.4, -87.7, 45.3];
 /** A second tap within this time is a double tap, which zooms. */
 const DOUBLE_TAP_MS = 300;
-const POSITION_ZOOM = 15;
-/** Close enough for the smallest parcels; further in the map has nothing more to show. */
-const PARCEL_ZOOM = 18;
 
 const LABEL =
   'Map. The arrow keys move it, plus and minus zoom, and Enter asks about the place in the middle.';
@@ -45,13 +33,20 @@ export function PlaceMap({
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<Map>(null);
-  const shown = useRef<GeoJSON.FeatureCollection>(features(place, position, parcels));
-  /** The place for which the map has been moved, or was moved by hand while the answer was awaited. */
-  const settled = useRef<LatLon>(undefined);
-  const asked = useRef(place);
+  const shown = useRef(placeShapes(place, position, parcels));
   const chosen = useRef(choose);
   const [keyboard, setKeyboard] = useState(false);
   const { style, state, reports } = useMapStyle(uncached);
+
+  const stage = useRef<Stage>({
+    size() {
+      const shown = map.current?.getContainer();
+      return shown && { width: shown.clientWidth, height: shown.clientHeight };
+    },
+    view: () => (map.current ? viewOn(map.current) : undefined),
+    go: ({ lat, lon, zoom }, animated) =>
+      void map.current?.easeTo({ center: [lon, lat], zoom, animate: animated }),
+  });
 
   useEffect(() => {
     chosen.current = choose;
@@ -86,10 +81,10 @@ export function PlaceMap({
     });
     // Not after a mere change of size, which would store a place nobody looked at.
     created.on('moveend', ({ originalEvent }) => {
-      if (originalEvent) remember(created);
+      if (originalEvent) rememberPlace(viewOn(created));
     });
     created.on('movestart', ({ originalEvent }) => {
-      if (originalEvent) settled.current = asked.current;
+      if (originalEvent) byHand();
     });
 
     const canvas = created.getCanvas();
@@ -106,29 +101,19 @@ export function PlaceMap({
   }, [reports]);
 
   useEffect(() => {
-    if (map.current) setStyle(map.current, style, drawing(shown.current));
+    if (map.current)
+      setStyle(map.current, style, {
+        sources: { places: { type: 'geojson', data: shown.current } },
+        layers: placeLayers('places'),
+      });
   }, [style]);
 
   useEffect(() => {
-    shown.current = features(place, position, parcels);
+    shown.current = placeShapes(place, position, parcels);
     map.current?.getSource<GeoJSONSource>('places')?.setData(shown.current);
   }, [place, position, parcels]);
 
-  useEffect(() => {
-    if (!position || !map.current) return;
-    const [ring = []] = circle(position, position.accuracy).coordinates;
-    const box = bounds(ring.map(([lon = 0, lat = 0]) => ({ lat, lon })));
-    map.current.fitBounds(box, { padding: 24, maxZoom: POSITION_ZOOM, animate: false });
-    remember(map.current);
-  }, [position]);
-
-  useEffect(() => {
-    asked.current = place;
-    if (!map.current || !place || parcels.length === 0 || settled.current === place) return;
-    settled.current = place;
-    // With the circle around the position, which is more than the parcel when it is rough.
-    showParcels(map.current, parcels, place, place === position ? position : undefined);
-  }, [place, position, parcels]);
+  const { byHand } = useView(stage, place, position, parcels);
 
   return (
     <>
@@ -155,95 +140,7 @@ const line = {
 
 const toLatLon = ({ lat, lng }: { lat: number; lng: number }): LatLon => ({ lat, lon: lng });
 
-const remember = (map: Map) =>
-  rememberPlace({ ...toLatLon(map.getCenter().wrap()), zoom: map.getZoom() });
-
-function showParcels(
-  map: Map,
-  parcels: readonly Outline[],
-  place: LatLon,
-  position: Position | undefined,
-) {
-  const rings = parcels.flat(2);
-  const { clientWidth: width, clientHeight: height } = map.getContainer();
-  const change = changeFor(
-    rings.map((ring) => ring.map(([lon, lat]) => map.project([lon, lat]))),
-    map.project([place.lon, place.lat]),
-    { width, height },
-  );
-  if (change === 'none') return;
-  if (change !== 'closer') {
-    map.easeTo({ center: [place.lon, place.lat], zoom: map.getZoom() - change.zoomOut });
-    return;
-  }
-  const around = position ? circle(position, position.accuracy).coordinates : [];
-  const box = bounds([...rings, ...around].flat().map(([lon = 0, lat = 0]) => ({ lat, lon })));
-  map.fitBounds(box, { padding: 48, maxZoom: PARCEL_ZOOM, linear: true });
-}
-
-function features(
-  place: LatLon | undefined,
-  position: Position | undefined,
-  parcels: readonly Outline[],
-): GeoJSON.FeatureCollection {
-  const feature = (kind: string, geometry: GeoJSON.Geometry): GeoJSON.Feature => ({
-    type: 'Feature',
-    properties: { kind },
-    geometry,
-  });
-  const point = ({ lat, lon }: LatLon): GeoJSON.Point => ({
-    type: 'Point',
-    coordinates: [lon, lat],
-  });
-  return {
-    type: 'FeatureCollection',
-    features: [
-      ...parcelFeatures(parcels),
-      ...(position
-        ? [
-            feature('accuracy', circle(position, position.accuracy)),
-            feature('position', point(position)),
-          ]
-        : []),
-      ...(place ? [feature('place', point(place))] : []),
-    ],
-  };
-}
-
-const drawing = (data: GeoJSON.FeatureCollection): Overlay => ({
-  sources: { places: { type: 'geojson', data } },
-  layers: [
-    ...parcelLayers('places'),
-    {
-      id: 'accuracy',
-      type: 'fill',
-      source: 'places',
-      filter: ['==', ['get', 'kind'], 'accuracy'],
-      paint: { 'fill-color': '#1864ab', 'fill-opacity': 0.2, 'fill-outline-color': '#1864ab' },
-    },
-    {
-      id: 'place',
-      type: 'circle',
-      source: 'places',
-      filter: ['==', ['get', 'kind'], 'place'],
-      paint: {
-        'circle-radius': 12,
-        'circle-opacity': 0,
-        'circle-stroke-color': '#a61e4d',
-        'circle-stroke-width': 4,
-      },
-    },
-    {
-      id: 'position',
-      type: 'circle',
-      source: 'places',
-      filter: ['==', ['get', 'kind'], 'position'],
-      paint: {
-        'circle-radius': 7,
-        'circle-color': '#1864ab',
-        'circle-stroke-color': 'white',
-        'circle-stroke-width': 2,
-      },
-    },
-  ],
+const viewOn = (map: Map): View => ({
+  ...toLatLon(map.getCenter().wrap()),
+  zoom: map.getZoom(),
 });

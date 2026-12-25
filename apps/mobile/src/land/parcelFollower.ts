@@ -3,7 +3,8 @@ import { boundaryFrom, type Outline } from '@mkfa/core/land';
 
 /** What the parcel services said about a place. */
 export interface Parcels {
-  readonly status: 'parcel' | 'none' | 'failed';
+  /** `offline`: no service could be reached. */
+  readonly status: 'parcel' | 'none' | 'failed' | 'offline';
   readonly names: readonly string[];
   /** Several where parcels lie on top of each other; none where the service gave none. */
   readonly outlines: readonly Outline[];
@@ -78,7 +79,8 @@ export class ParcelFollower {
     const known = { ...answer, at: { lat, lon } };
     this.#current = known;
     // A failure holds only until one has moved on, not for the way back.
-    if (answer.status !== 'failed') this.#known = [known, ...this.#known].slice(0, MAX_KNOWN);
+    if (answer.status !== 'failed' && answer.status !== 'offline')
+      this.#known = [known, ...this.#known].slice(0, MAX_KNOWN);
     this.#answered();
   }
 }
