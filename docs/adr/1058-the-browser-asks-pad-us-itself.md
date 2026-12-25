@@ -29,7 +29,8 @@ PAD-US needs no key, is in the public domain (ADR-1008), and its service allows 
 
 ## Consequences
 
-- The question is answered in a browser without a backend, but only from PAD-US, which has gaps: it has nothing for the Wisconsin State Capitol.
-- If the service stops allowing other pages, or limits them, the lookup fails visibly in the browser, and only there.
+- The question is answered in a browser without a backend, but only from PAD-US, which has gaps: it has nothing for the Wisconsin State Capitol, and its outline of Fort Snelling State Park leaves out Snelling Lake.
+- If the service stops allowing other pages, the lookup fails visibly in the browser, and only there.
+- The service has a limit that callers seem to share. A single query for outlines, not used by the app, was refused on 2026-12-25 with "API calls for large geometry quota exceeded (61)! maximum allowed (60) per Minute". No lookup of a point was refused, but one could be; it would show as a failure with "Try again".
 - The limit counts per page and is lost on a reload.
 - On a computer the position often comes from the network and can be wrong by kilometres. The circle and a sentence say how far.
