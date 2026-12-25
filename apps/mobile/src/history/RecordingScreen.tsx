@@ -116,7 +116,7 @@ export function RecordingScreen({
           {shown && !((asking || sharing) && beside) && (
             <Numbers distance={shown.track.distance} duration={duration} />
           )}
-          {shown && shown.leftOut.length + shown.moved.length > 0 && !asking && !sharing && (
+          {shown && shown.fixes > 0 && !asking && !sharing && (
             <ReceivedSwitch shown={shown} on={asReceived} change={setAsReceived} />
           )}
           {shown && statistics && !asking && !sharing && (

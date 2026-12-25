@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Judge the fixes of a GPX file (ADR-1074) and print the result in numbers. The
-# file is read by a container without network; nothing leaves this machine.
+# Judge and smooth the fixes of a GPX file (ADR-1074, ADR-1099) and print the
+# result in numbers. The file is read by a container without network; nothing
+# leaves this machine.
 #
 # Usage: scripts/judge-gpx.sh [-w] FILE
 #   -w  also write the corrected route to FILE's name with .judged.gpx, beside it
