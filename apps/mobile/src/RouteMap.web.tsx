@@ -2,7 +2,7 @@ import type { LatLon } from '@mkfa/core';
 import type { GeoJSONSource, Map } from 'maplibre-gl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { createMap, uncached } from './browserMap';
+import { createMap, setStyle, uncached, type Overlay } from './browserMap';
 import { bounds, toLineString } from './geo';
 import { MapNotice } from './MapNotice';
 import {
@@ -95,22 +95,11 @@ function LineMap({
 
   useEffect(() => {
     if (!container.current) return;
-    const created = createMap({ container: container.current }, reports, (map) => {
-      map.addSource('route', { type: 'geojson', data: data.current });
-      map.addLayer({ id: 'route-line', type: 'line', source: 'route', ...routeLine });
-      map.addLayer({
-        id: 'last-point',
-        type: 'circle',
-        source: 'route',
-        filter: ['==', ['geometry-type'], 'Point'],
-        paint: {
-          'circle-radius': 7,
-          'circle-color': routeLine.paint['line-color'],
-          'circle-stroke-color': 'white',
-          'circle-stroke-width': 2,
-        },
-      });
-    });
+    const created = createMap({ container: container.current }, reports);
+    // What has been recorded while the first style was loading.
+    created.once('style.load', () =>
+      created.getSource<GeoJSONSource>('route')?.setData(data.current),
+    );
     // Only a movement by hand comes from an event of the browser.
     created.on('movestart', ({ originalEvent }) => originalEvent && setMoved(true));
     map.current = created;
@@ -118,7 +107,7 @@ function LineMap({
   }, [reports]);
 
   useEffect(() => {
-    map.current?.setStyle(style, { diff: false });
+    if (map.current) setStyle(map.current, style, drawing(data.current));
   }, [style]);
 
   useEffect(() => {
@@ -160,6 +149,25 @@ function LineMap({
     </>
   );
 }
+
+const drawing = (data: GeoJSON.GeoJSON): Overlay => ({
+  sources: { route: { type: 'geojson', data } },
+  layers: [
+    { id: 'route-line', type: 'line', source: 'route', ...routeLine },
+    {
+      id: 'last-point',
+      type: 'circle',
+      source: 'route',
+      filter: ['==', ['geometry-type'], 'Point'],
+      paint: {
+        'circle-radius': 7,
+        'circle-color': routeLine.paint['line-color'],
+        'circle-stroke-color': 'white',
+        'circle-stroke-width': 2,
+      },
+    },
+  ],
+});
 
 const styles = StyleSheet.create({
   follow: {

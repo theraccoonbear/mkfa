@@ -1,7 +1,7 @@
 import type { LatLon } from '@mkfa/core';
 import { NavigationControl, type GeoJSONSource, type Map } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
-import { createMap, uncached } from '../browserMap';
+import { createMap, setStyle, uncached, type Overlay } from '../browserMap';
 import { bounds, circle } from '../geo';
 import { MapNotice } from '../MapNotice';
 import { useMapStyle } from '../useMapStyle';
@@ -46,7 +46,11 @@ export function PlaceMap({
       ...(last ? { center: last, zoom: last.zoom } : { bounds: OVERVIEW }),
       locale: { 'Map.Title': LABEL },
     };
-    const created = createMap(options, reports, (styled) => draw(styled, shown.current));
+    const created = createMap(options, reports);
+    // What has been chosen while the first style was loading.
+    created.once('style.load', () =>
+      created.getSource<GeoJSONSource>('places')?.setData(shown.current),
+    );
     created.addControl(new NavigationControl({ showCompass: false }), 'top-right');
 
     let tap: ReturnType<typeof setTimeout> | undefined;
@@ -80,7 +84,7 @@ export function PlaceMap({
   }, [reports]);
 
   useEffect(() => {
-    map.current?.setStyle(style, { diff: false });
+    if (map.current) setStyle(map.current, style, drawing(shown.current));
   }, [style]);
 
   useEffect(() => {
@@ -148,37 +152,39 @@ function features(place?: LatLon, position?: Position): GeoJSON.FeatureCollectio
   };
 }
 
-function draw(map: Map, data: GeoJSON.FeatureCollection) {
-  map.addSource('places', { type: 'geojson', data });
-  map.addLayer({
-    id: 'accuracy',
-    type: 'fill',
-    source: 'places',
-    filter: ['==', ['get', 'kind'], 'accuracy'],
-    paint: { 'fill-color': '#1864ab', 'fill-opacity': 0.2, 'fill-outline-color': '#1864ab' },
-  });
-  map.addLayer({
-    id: 'place',
-    type: 'circle',
-    source: 'places',
-    filter: ['==', ['get', 'kind'], 'place'],
-    paint: {
-      'circle-radius': 12,
-      'circle-opacity': 0,
-      'circle-stroke-color': '#a61e4d',
-      'circle-stroke-width': 4,
+const drawing = (data: GeoJSON.FeatureCollection): Overlay => ({
+  sources: { places: { type: 'geojson', data } },
+  layers: [
+    {
+      id: 'accuracy',
+      type: 'fill',
+      source: 'places',
+      filter: ['==', ['get', 'kind'], 'accuracy'],
+      paint: { 'fill-color': '#1864ab', 'fill-opacity': 0.2, 'fill-outline-color': '#1864ab' },
     },
-  });
-  map.addLayer({
-    id: 'position',
-    type: 'circle',
-    source: 'places',
-    filter: ['==', ['get', 'kind'], 'position'],
-    paint: {
-      'circle-radius': 7,
-      'circle-color': '#1864ab',
-      'circle-stroke-color': 'white',
-      'circle-stroke-width': 2,
+    {
+      id: 'place',
+      type: 'circle',
+      source: 'places',
+      filter: ['==', ['get', 'kind'], 'place'],
+      paint: {
+        'circle-radius': 12,
+        'circle-opacity': 0,
+        'circle-stroke-color': '#a61e4d',
+        'circle-stroke-width': 4,
+      },
     },
-  });
-}
+    {
+      id: 'position',
+      type: 'circle',
+      source: 'places',
+      filter: ['==', ['get', 'kind'], 'position'],
+      paint: {
+        'circle-radius': 7,
+        'circle-color': '#1864ab',
+        'circle-stroke-color': 'white',
+        'circle-stroke-width': 2,
+      },
+    },
+  ],
+});
