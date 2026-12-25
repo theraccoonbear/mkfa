@@ -48,9 +48,8 @@ For the last two the height of the geoid (ADR-1036) is added before storing. The
 **Privacy.** Recordings are sent nowhere. Nothing about them is logged or part of an error message. The page says before Start where they are and what deletes them.
 
 - The database and the lock are named after the path, `mkfa/mkfa/` or `mkfa/mkfa/pr-N/`, so a preview neither shows nor changes the recordings of the live page by accident.
-- *This is no protection against intent.* All pages under `theraccoonbear.github.io` share one origin, including the previews and any other project site of the account. A script on one of them can read and delete these recordings. Previews come only from people who can push to this repository (ADR-1010). The owner accepts this for recordings on a person's own device.
-- Sign-ins must still not be stored there, and the origin still must not be in `AUTH_REDIRECTS` (ADR-1010, ADR-1014). An origin of its own for the live page would end the risk.
-
+- *This is no protection against intent.* All pages under `theraccoonbear.github.io` share one origin, including the previews and any other project site of the account. A script on one of them can read and delete these recordings. Previews come only from people who can push to this repository (ADR-1010). This is an open risk, taken provisionally because it is reversible, and the page says so before Start. Whether the live page gets an origin of its own, which would end the risk, is the owner's decision and has not been made.
+- Sign-ins must still not be stored there, and the origin still must not be in `AUTH_REDIRECTS` (ADR-1010, ADR-1014).
 ## Consequences
 
 - When a pull request is closed its preview goes, but recordings made there stay in the browser, out of reach. The live page is the one to use.

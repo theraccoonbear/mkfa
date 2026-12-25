@@ -17,7 +17,8 @@ export const beforeStart: readonly string[] = [
   'This records only while the page is open and the screen is on. To record with a locked phone, ' +
     'use the Android app.',
   'Recordings stay in this browser and are sent nowhere. Clearing the browser’s data deletes them, ' +
-    'as does closing a private window, and Safari may delete them after 7 days without a visit.',
+    'as does closing a private window, and Safari may delete them after 7 days without a visit. Other pages on ' +
+    'theraccoonbear.github.io could read them.',
 ];
 
 export const failure =
