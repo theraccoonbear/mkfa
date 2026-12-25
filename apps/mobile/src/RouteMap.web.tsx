@@ -1,7 +1,7 @@
 import type { LatLon } from '@mkfa/core';
 import type { Map } from 'maplibre-gl';
 import { useEffect, useMemo, useRef } from 'react';
-import { createMap, uncached } from './browserMap';
+import { createMap, setStyle, uncached, type Overlay } from './browserMap';
 import { bounds, toLineString } from './geo';
 import { MapNotice } from './MapNotice';
 import {
@@ -52,21 +52,12 @@ function LineMap({
       bounds: bounds(lines.flat()),
       fitBoundsOptions: { padding: { top, right, bottom, left } },
     };
-    const created = createMap(options, reports, (map) => {
-      map.addSource('route', {
-        type: 'geojson',
-        data: {
-          type: 'MultiLineString',
-          coordinates: lines.map((line) => toLineString(line).coordinates),
-        },
-      });
-      map.addLayer({ id: 'route-line', type: 'line', source: 'route', ...routeLine });
-    });
+    const created = createMap(options, reports);
     map.current = created;
     return () => created.remove();
   }, [lines, top, right, bottom, left, reports]);
   useEffect(() => {
-    map.current?.setStyle(style, { diff: false });
+    if (map.current) setStyle(map.current, style, drawing(lines));
   }, [lines, top, right, bottom, left, style]);
   return (
     <>
@@ -75,3 +66,16 @@ function LineMap({
     </>
   );
 }
+
+const drawing = (lines: readonly (readonly LatLon[])[]): Overlay => ({
+  sources: {
+    route: {
+      type: 'geojson',
+      data: {
+        type: 'MultiLineString',
+        coordinates: lines.map((line) => toLineString(line).coordinates),
+      },
+    },
+  },
+  layers: [{ id: 'route-line', type: 'line', source: 'route', ...routeLine }],
+});

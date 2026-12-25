@@ -114,10 +114,14 @@ const hex = (colour: string) => [1, 3, 5].map((at) => parseInt(colour.slice(at, 
 const colours = { ground, land, plain: hex(plainColour), position: hex('#1864ab') };
 type Seen = Record<keyof typeof colours | 'route' | 'left' | 'top' | 'right' | 'bottom', number>;
 
-/** Pixels per colour in a screenshot, and the box around those of the route. */
 async function look(name = 'web-test') {
   const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
   await writeFile(`build/${name}.png`, Buffer.from(String(data), 'base64'));
+  return measure(String(data));
+}
+
+/** Pixels per colour in a picture of the page, and the box around those of the route. */
+async function measure(data: string) {
   return (await page.evaluate(`(async () => {
     const colours = Object.entries(${JSON.stringify(colours)});
     const image = new Image();
@@ -141,6 +145,23 @@ async function look(name = 'web-test') {
   })()`)) as Seen;
 }
 
+/** What the browser has shown since a screencast began. A look alone misses what is gone for a moment. */
+let frames: string[] = [];
+page.on('Page.screencastFrame', ({ data, sessionId }: { data: string; sessionId: number }) => {
+  frames.push(data);
+  void page.send('Page.screencastFrameAck', { sessionId });
+});
+
+async function checkFrames(name: string) {
+  await page.send('Page.stopScreencast');
+  assert.ok(frames.length > 1, 'the change of the map was seen');
+  for (const frame of frames) {
+    if ((await measure(frame)).route > 500) continue;
+    await writeFile(`build/${name}.png`, Buffer.from(frame, 'base64'));
+    assert.fail('the route is in every frame while the map changes');
+  }
+}
+
 /**
  * Looks until most of the page, or of the map if it is smaller, has a colour,
  * with the route on it.
@@ -149,11 +170,18 @@ async function wait(
   colour: keyof typeof colours,
   { routeStays = false, area = width * height, name = 'web-test' } = {},
 ): Promise<Seen> {
+  if (routeStays) {
+    frames = [];
+    await page.send('Page.startScreencast', { format: 'png' });
+  }
   for (let tries = 0; ; tries++) {
     const seen = await look(name);
     const drawn = seen.route > 500;
     if (routeStays) assert.ok(drawn, 'the route stays while the map changes');
-    if (seen[colour] > area / 2 && drawn) return seen;
+    if (seen[colour] > area / 2 && drawn) {
+      if (routeStays) await checkFrames(name);
+      return seen;
+    }
     assert.ok(tries < 60, `the map shows ${colour} and the route: ${JSON.stringify(seen)}`);
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
