@@ -22,6 +22,7 @@ MapLibre Native reports failed tiles only in its log.
 - The map starts with the remote style, so a cached one is used. If it fails, or has not loaded after 5 s, the map gets a style with a background and nothing else, and draws the route on it.
 - The app then asks for the remote style itself after 2, 4, 8 … 60 s, and gives the answer to the map as text. The change takes no request, so the route is not gone while one runs, and the camera is not touched.
 - After a failed tile or tile description the map keeps what it has. The style is asked for in the same way and set again with new names for its sources, because MapLibre keeps the tiles, also the failed ones, of a source whose name and description are unchanged.
+- In the browser the change from one style to the next applies only the differences (`setStyle` in `browserMap.ts`). A style that is built anew loads the route again too, and the map was shown without it for some 30 to 120 ms at each change.
 - In the background nothing is asked for. On return to the app the first request follows at once. On Android `setConnected` tells MapLibre the same; it also replaces MapLibre's own view of the network, so that requests fail and are reported when the phone is offline.
 - One line above the credit says that the map, or a part of it, is not available. It is announced once, also when a second screen with a map opens.
 - The credit is hidden only while every map on the screen has the style without data. Whether tiles from the cache show is not known, so a map with gaps keeps it.
