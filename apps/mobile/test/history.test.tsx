@@ -206,10 +206,11 @@ test('a switch shows the points as received', async () => {
   expect(mockLines.get('track-1-0-0')).not.toEqual(received);
 });
 
-test('nothing about corrections where there are none', async () => {
+test('nothing about corrections where there are none, but the switch', async () => {
   await openList();
   await press(/0\.65 kilometres/);
-  expect(screen.queryByRole('switch')).toBeNull();
+  expect(screen.getByRole('switch', { name: 'Show the points as received' })).toBeTruthy();
+  expect(screen.getByText('The line is smoothed')).toBeTruthy();
   expect(screen.queryByText(/corrected/)).toBeNull();
 });
 
