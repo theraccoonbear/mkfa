@@ -11,6 +11,7 @@ const run = promisify(execFile);
 export const APP = 'io.github.theraccoonbear.mkfa';
 const TESTS = `${APP}.recorder.test`;
 const DATABASE = `/data/data/${APP}/no_backup/recordings.db`;
+const COPY = '/data/local/tmp/recordings-copy';
 
 export async function adb(...args: string[]): Promise<string> {
   const { stdout } = await run('adb', args, { maxBuffer: 1 << 28, timeout: 600_000 });
@@ -246,16 +247,33 @@ export async function replaceDatabase(file: string): Promise<void> {
   await shell(`restorecon ${DATABASE}`);
 }
 
+/**
+ * Copies the app's database and its write-ahead log on the device. The app is
+ * paused meanwhile: a checkpoint between the two copies would leave a database
+ * and a log that do not belong together. One command on the device, so that the
+ * app goes on also when the connection breaks. Done again when the app has
+ * started or ended meanwhile, because a new process is not paused.
+ */
+const copyDatabase = () =>
+  shell(`trap '[ -z "$pid" ] || kill -CONT $pid 2>/dev/null' EXIT
+    while
+      rm -rf ${COPY}
+      mkdir ${COPY} || exit 1
+      pid=$(pidof ${APP})
+      [ -z "$pid" ] || kill -STOP $pid
+      cp ${DATABASE} ${COPY}/copy.db || exit 1
+      # Without a log everything is in the database file.
+      [ ! -e ${DATABASE}-wal ] || cp ${DATABASE}-wal ${COPY}/copy.db-wal || exit 1
+      [ -z "$pid" ] || kill -CONT $pid
+      [ "$(pidof ${APP})" != "$pid" ]
+    do :; done`);
+
 /** Reads a copy of the app's database, with its write-ahead log. */
 export async function query<T>(sql: string): Promise<T[]> {
   const directory = await mkdtemp(join(tmpdir(), 'recordings-'));
   try {
-    for (const suffix of ['', '-wal']) {
-      await adb('pull', DATABASE + suffix, join(directory, `copy.db${suffix}`)).catch((error) => {
-        // Without a log everything is in the database file.
-        if (suffix === '') throw error;
-      });
-    }
+    await copyDatabase();
+    await adb('pull', `${COPY}/.`, directory);
     const database = new DatabaseSync(join(directory, 'copy.db'));
     try {
       return database.prepare(sql).all() as T[];
