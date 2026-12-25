@@ -21,6 +21,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1017](1017-serve-has-its-own-database-role.md) | Accepted | `migrate` creates the database role of `serve` and grants its rights |
 | [1019](1019-minnesota-parcels.md) | Accepted | Minnesota metro parcels are built but off until the rules on judges' data are settled |
 | [1024](1024-images-from-the-first-registry-that-answers.md) | Accepted | Images come by digest from the first registry that answers |
+| [1032](1032-the-route-without-the-map.md) | Accepted | Without the tile server the route is drawn on a style of the app's own |
 | [1036](1036-egm2008-on-a-20-minute-grid.md) | Accepted | Sea level from EGM2008 on a 20' grid that ships with the app |
 | [1040](1040-history-of-recordings.md) | Accepted | The list reads stored summaries, TypeScript calculates them, and screens have parents instead of a navigation library |
 | [1041](1041-statistics-of-a-recording.md) | Accepted | Statistics are calculated when a recording is opened, and the profile is drawn with plain views |

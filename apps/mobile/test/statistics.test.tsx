@@ -13,7 +13,14 @@ jest.mock('@mkfa/core', () => {
 });
 jest.mock('@maplibre/maplibre-react-native', () => {
   const Stub = ({ children }: { children?: unknown }) => children ?? null;
-  return { Camera: Stub, Layer: Stub, Map: Stub, GeoJSONSource: () => null };
+  return {
+    Camera: Stub,
+    GeoJSONSource: () => null,
+    Layer: Stub,
+    LogManager: { onLog: () => undefined },
+    Map: Stub,
+    NetworkManager: { setConnected: () => undefined },
+  };
 });
 jest.mock(
   'react-native-safe-area-context',

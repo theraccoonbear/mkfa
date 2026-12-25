@@ -27,4 +27,4 @@ The app needs map tiles without an account or a key, and an APK that a phone can
 
 ## Consequences
 
-Without OpenFreeMap the map is blank and the route is still drawn; self-hosting its tiles or another provider means changing one URL. Offline maps (M6) must respect the download limits. Phones with 32-bit processors need `MKFA_ABIS`. Anyone can sign with the debug key, so these APKs are for testing only.
+Without OpenFreeMap the route is drawn on a plain background, and the map appears when the service answers (ADR-1032); self-hosting its tiles or another provider means changing one URL. Offline maps (M6) must respect the download limits. Phones with 32-bit processors need `MKFA_ABIS`. Anyone can sign with the debug key, so these APKs are for testing only.

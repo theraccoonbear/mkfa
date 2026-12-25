@@ -15,7 +15,9 @@ jest.mock('@maplibre/maplibre-react-native', () => {
     Camera: stub('Camera'),
     GeoJSONSource: stub('GeoJSONSource'),
     Layer: stub('Layer'),
+    LogManager: { onLog: () => undefined },
     Map: stub('Map'),
+    NetworkManager: { setConnected: () => undefined },
   };
 });
 jest.mock(
