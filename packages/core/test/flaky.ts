@@ -29,7 +29,7 @@ export function random(seed: number): Random {
 
 const between = (next: Random, low: number, high: number) => low + next() * (high - low);
 const whole = (next: Random, low: number, high: number) => Math.floor(between(next, low, high + 1));
-const normal = (next: Random) =>
+export const normal = (next: Random) =>
   Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());
 
 export interface Leg {
@@ -45,7 +45,7 @@ export interface Leg {
 }
 
 /** Where somebody really was at one second. */
-interface Moment {
+export interface Moment {
   readonly east: number;
   readonly north: number;
   readonly altitude: number;
@@ -70,7 +70,7 @@ export function walkLegs(legs: readonly Leg[]): Moment[] {
   return moments;
 }
 
-function place(east: number, north: number): LatLon {
+export function place(east: number, north: number): LatLon {
   const azimuth = (Math.atan2(east, north) * 180) / Math.PI;
   const { lat2, lon2 } = geodesic.Geodesic.WGS84.Direct(
     START.lat,

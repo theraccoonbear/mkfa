@@ -1,5 +1,6 @@
 /**
- * Judges the fixes of two phones carried along a reference trajectory (ADR-1074):
+ * Judges and smooths the fixes of two phones carried along a reference trajectory
+ * (ADR-1074, ADR-1099):
  *
  *   MKFA_DEV_NET=1 scripts/dev.sh node packages/core/tools/judge-rtk.ts
  *
@@ -10,7 +11,13 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
-import { applyJudgements, distance, type LatLon, type SegmentedFix } from '../src/index.ts';
+import {
+  applyJudgements,
+  distance,
+  type LatLon,
+  type SegmentedFix,
+  smoothedRoute,
+} from '../src/index.ts';
 import { forward, hindsight, judged, length, type Method, untouched } from '../test/flaky.ts';
 
 const CACHE = new URL('../../../build/rtk/', import.meta.url);
@@ -132,11 +139,12 @@ function referenceAt(reference: readonly Reference[], time: number): LatLon | un
   return { lat: a.lat + (b.lat - a.lat) * share, lon: a.lon + (b.lon - a.lon) * share };
 }
 
-const METHODS: readonly (readonly [string, Method])[] = [
-  ['raw', untouched],
-  ['forward', forward],
-  ['hindsight', hindsight],
-  ['judged', judged],
+const METHODS: readonly (readonly [string, Method, typeof applyJudgements])[] = [
+  ['raw', untouched, applyJudgements],
+  ['forward', forward, applyJudgements],
+  ['hindsight', hindsight, applyJudgements],
+  ['judged', judged, applyJudgements],
+  ['judged, smoothed', judged, smoothedRoute],
 ];
 
 const files = entries(await download());
@@ -144,7 +152,7 @@ const errors = METHODS.map((): number[] => []);
 const lengths = METHODS.map(() => 0);
 const offs = METHODS.map((): number[] => []);
 const touched = METHODS.map(() => ({ rest: 0, moved: 0, leftOut: 0 }));
-let [walks, fixCount, trueLength, coverage] = [0, 0, 0, 0];
+let [walks, fixCount, trueLength, coverage, smoothReference] = [0, 0, 0, 0, 0];
 for (const [name, read] of files) {
   const set = /dataset_(\d+)_trajectory\.txt$/.exec(name)?.[1];
   if (set === undefined || IN_A_CAR.has(set)) continue;
@@ -179,18 +187,22 @@ for (const [name, read] of files) {
     fixCount += best.length;
     trueLength += real;
     const fixes = best.map(({ fix }) => fix);
-    for (const [m, [, method]] of METHODS.entries()) {
+    // How much of the reference itself the smoothing takes for wobble.
+    const exact = best.map(({ fix, real: at }) => ({ ...fix, ...at }));
+    smoothReference += length(smoothedRoute(exact, untouched(exact)));
+    for (const [m, [, method, routeOf]] of METHODS.entries()) {
       const judgements = method(fixes);
-      const metres = length(applyJudgements(fixes, judgements));
+      const route = routeOf(fixes, judgements);
+      const metres = length(route);
       lengths[m] = (lengths[m] as number) + metres;
       offs[m]?.push(Math.abs(metres / real - 1));
       const count = touched[m] as (typeof touched)[number];
-      for (const [i, { verdict, reason, position }] of judgements.entries()) {
+      let used = 0;
+      for (const [i, { verdict, reason }] of judgements.entries()) {
         if (verdict === 'leftOut') count.leftOut++;
         else {
-          errors[m]?.push(
-            distance(position ?? (fixes[i] as SegmentedFix), (best[i] as (typeof best)[0]).real),
-          );
+          const point = route[used++] as (typeof route)[number];
+          errors[m]?.push(distance(point, (best[i] as (typeof best)[0]).real));
           if (reason === 'rest') count.rest++;
           else if (verdict === 'moved') count.moved++;
         }
@@ -214,3 +226,6 @@ for (const [m, [name]] of METHODS.entries()) {
     `| ${name} | ${rms.toFixed(2)} | ${sorted[Math.floor(sorted.length * 0.95)]?.toFixed(1)} | ${sorted.at(-1)?.toFixed(1)} | ${(((lengths[m] as number) / trueLength - 1) * 100).toFixed(1)}% | ${(off * 100).toFixed(1)}% | ${leftOut} | ${moved} | ${rest} |`,
   );
 }
+console.log(
+  `\nThe reference itself, smoothed as the fixes are: ${((smoothReference / trueLength - 1) * 100).toFixed(1)}%`,
+);

@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, test } from 'vitest';
 import {
-  applyJudgements,
   EMPTY_TRACK,
   extendTrack,
   JudgedRoute,
@@ -11,6 +10,7 @@ import {
   type JudgedPart,
   type SegmentedFix,
   type SegmentedPoint,
+  smoothedRoute,
 } from '../src/index.ts';
 import { CASES, everySecond, makeTrial, random, uneven } from './flaky.ts';
 import { fix } from './track.ts';
@@ -53,7 +53,7 @@ describe('one page after the other gives the same as all at once', () => {
         from = to;
       }
       points.push(...route.provisional().points);
-      expect(points).toEqual(applyJudgements(fixes, judgeFixes(fixes), MAX_GAP_MS));
+      expect(points).toEqual(smoothedRoute(fixes, judgeFixes(fixes), MAX_GAP_MS));
     }
   });
 });
@@ -111,7 +111,7 @@ test('a rest without any drift corrects nothing', () => {
 
 test('the settings are all numbers that the judgement has', async () => {
   const numbers: number[] = [];
-  for (const file of ['judge.ts', 'chain.ts']) {
+  for (const file of ['judge.ts', 'chain.ts', 'smooth.ts']) {
     const source = await readFile(new URL(`../src/${file}`, import.meta.url), 'utf8');
     for (const [, value = ''] of source.matchAll(/^(?:export )?const [A-Z_]+ = ([\d._]+);$/gm)) {
       numbers.push(Number(value.replaceAll('_', '')));
