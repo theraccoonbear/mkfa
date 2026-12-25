@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 
 /** Every screen but the first has one parent, where "back" leads (ADR-1040). */
 export type Screen =
-  /** Only in the browser, where it is the first screen (ADR-1058). */
+  /** The first screen in the browser and on Android (ADR-1058, ADR-1094). */
   | { readonly name: 'map' }
   | { readonly name: 'record' }
   | { readonly name: 'recordings' }
@@ -13,7 +13,7 @@ export type Screen =
   /** A GPX file that has been opened, before it is added. */
   | { readonly name: 'import' };
 
-export const HOME: Screen = Platform.OS === 'web' ? { name: 'map' } : { name: 'record' };
+export const HOME: Screen = Platform.OS === 'ios' ? { name: 'record' } : { name: 'map' };
 
 export interface Navigation {
   readonly screen: Screen;

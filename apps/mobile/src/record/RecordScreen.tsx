@@ -9,6 +9,7 @@ import { summarize } from '../history/summary';
 import { ParcelLine, useParcelHere } from '../land/ParcelHere';
 import { Numbers } from '../Numbers';
 import { TrackMap } from '../RouteMap';
+import { readSetting, writeSetting } from '../setting';
 import { useUnits } from '../units';
 import { blockerOf, type Blocker } from './access';
 import { elapsedMs } from './elapsed';
@@ -16,6 +17,8 @@ import type { Shown } from './read';
 import { RecordingUnavailable } from './RecordingUnavailable';
 import { beforeStart, cutOffBy, explanations, failure } from './texts';
 import { useRecording } from './useRecording';
+
+const EXPLAINED = 'recording-explained';
 
 interface Ways {
   readonly openRecordings: () => void;
@@ -50,7 +53,8 @@ function Recorder({ openRecordings, openMap }: Ways) {
       setNotice(undefined);
       const answer = asked ? await recorder.requestAccess() : await recorder.access();
       setAccess(answer);
-      const by = blockerOf(answer, asked);
+      if (asked) writeSetting(EXPLAINED, 'yes');
+      const by = blockerOf(answer, asked, readSetting(EXPLAINED) !== undefined);
       setBlocked(by && { by, canAskAgain: answer.canAskAgain });
       if (by) return;
       // Asked again at each action: a second tap arrives after the first one has worked.
@@ -125,7 +129,7 @@ function Recorder({ openRecordings, openMap }: Ways) {
           stretches={shown?.track.stretches ?? []}
           live={status !== 'idle'}
           id={shown?.recording.id}
-          parcels={parcel?.outlines}
+          parcels={parcel.outlines}
         />
         {shown && (
           <Numbers

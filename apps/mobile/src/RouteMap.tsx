@@ -5,13 +5,15 @@ import {
   LogManager,
   Map,
   NetworkManager,
+  type MapProps,
 } from '@maplibre/maplibre-react-native';
 import type { LatLon } from '@mkfa/core';
 import type { Outline } from '@mkfa/core/land';
-import { memo, useEffect, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState, Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { bounds, toLineString } from './geo';
+import { parcelLayers, parcelShapes } from './land/shapes';
 import { MapNotice } from './MapNotice';
 import {
   EXAMPLE_NOTICE_BOTTOM,
@@ -39,8 +41,8 @@ function readLog({ message }: { message: string }): boolean {
 }
 
 /**
- * The only file that imports MapLibre Native; the browser build takes
- * RouteMap.web.tsx instead. The credit is drawn by Attribution.
+ * Only this file and land/PlaceMap.tsx import MapLibre Native; the browser build
+ * takes RouteMap.web.tsx instead. The credit is drawn by Attribution.
  */
 export function RouteMap({ route }: { route: readonly LatLon[] }) {
   const insets = useSafeAreaInsets();
@@ -65,13 +67,14 @@ export function TrackMap({
   id,
   padding = routePadding,
   noticeTop,
+  parcels,
 }: {
   stretches: readonly (readonly LatLon[])[];
   live: boolean;
   id: number | undefined;
   padding?: Padding;
   noticeTop?: number;
-  /** Drawn only in the browser (ADR-1083). */
+  /** The parcels around the last point. */
   parcels?: readonly Outline[] | undefined;
 }) {
   const [moved, setMoved] = useState(false);
@@ -94,6 +97,7 @@ export function TrackMap({
               initialViewState={{ bounds: bounds(stretches.flat()), padding }}
             />
           ))}
+        {live && <Parcels parcels={parcels} />}
         {pieces.length > MAX_SOURCES ? (
           <GeoJSONSource
             id={`track-${id}`}
@@ -146,17 +150,19 @@ function useConnection() {
   }, []);
 }
 
-function BaseMap({
+/** A map with its notice. `onMove` is called when somebody moves it by hand. */
+export function BaseMap({
   children,
   onMove,
   noticeBottom,
   noticeTop,
+  ...more
 }: {
   children: ReactNode;
   onMove?: () => void;
   noticeBottom?: number;
   noticeTop?: number | undefined;
-}) {
+} & Pick<MapProps, 'onPress' | 'onRegionDidChange' | 'touchPitch' | 'touchRotate'>) {
   const { style, state, givenUp, reports } = useMapStyle(uncached);
   useConnection();
   useEffect(() => {
@@ -182,6 +188,7 @@ function BaseMap({
         onRegionWillChange={(event) => {
           if (event.nativeEvent.userInteraction) onMove?.();
         }}
+        {...more}
       >
         {children}
       </Map>
@@ -189,6 +196,20 @@ function BaseMap({
     </>
   );
 }
+
+/** On the map even when it is empty: layers lie in the order in which they were added. */
+function Parcels({ parcels = NONE }: { parcels: readonly Outline[] | undefined }) {
+  const shapes = useMemo(() => parcelShapes(parcels), [parcels]);
+  return (
+    <GeoJSONSource id="parcels" data={shapes}>
+      {parcelLayers('parcels').map((layer) => (
+        <Layer key={layer.id} {...layer} />
+      ))}
+    </GeoJSONSource>
+  );
+}
+
+const NONE: readonly Outline[] = [];
 
 /** Points are only ever added, so an equal number of them means no change. */
 const Line = memo(

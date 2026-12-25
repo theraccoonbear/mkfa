@@ -1,4 +1,7 @@
+import type { LatLon } from '@mkfa/core';
 import type { Outline } from '@mkfa/core/land';
+import { bounds } from '../geo';
+import type { View } from './lastPlace';
 import type { Land } from './useLandLookup';
 
 /** The outlines in the answers, once each: the units of a condominium share theirs. */
@@ -18,6 +21,74 @@ export interface Pixel {
   readonly y: number;
 }
 
+export interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The width of MapLibre's world at zoom 0, in pixels. */
+const WORLD = 512;
+/** Close enough for the smallest parcels; further in the map has nothing more to show. */
+const PARCEL_ZOOM = 18;
+
+/** Where MapLibre draws a place, counted from the north-western corner of the world. */
+export function project({ lat, lon }: LatLon, zoom: number): Pixel {
+  const world = WORLD * 2 ** zoom;
+  const north = Math.asinh(Math.tan((lat * Math.PI) / 180));
+  return { x: world * (0.5 + lon / 360), y: world * (0.5 - north / (2 * Math.PI)) };
+}
+
+/** The closest view of a box, given as west, south, east and north, with a margin around it. */
+export function viewOf(
+  [west, south, east, north]: readonly [number, number, number, number],
+  { width, height }: Size,
+  margin: number,
+  maxZoom: number,
+): View {
+  const [low, high] = [
+    project({ lat: south, lon: west }, 0),
+    project({ lat: north, lon: east }, 0),
+  ];
+  const zoom = Math.log2(
+    Math.min((width - 2 * margin) / (high.x - low.x), (height - 2 * margin) / (low.y - high.y)),
+  );
+  const middle = Math.PI * (1 - (low.y + high.y) / WORLD);
+  return {
+    lat: (Math.atan(Math.sinh(middle)) * 180) / Math.PI,
+    lon: (west + east) / 2,
+    zoom: Math.min(zoom, maxZoom),
+  };
+}
+
+/**
+ * The view that shows the parcels around `place`, or undefined where `view` already does.
+ * A closer one has the points in `also` on it too.
+ */
+export function viewFor(
+  parcels: readonly Outline[],
+  place: LatLon,
+  also: readonly LatLon[],
+  view: View,
+  size: Size,
+): View | undefined {
+  const rings = parcels.flat(2).map((ring) => ring.map(([lon, lat]) => ({ lat, lon })));
+  const centre = project(view, view.zoom);
+  const toPixel = (point: LatLon) => {
+    const { x, y } = project(point, view.zoom);
+    return { x: x - centre.x + size.width / 2, y: y - centre.y + size.height / 2 };
+  };
+  const change = changeFor(
+    rings.map((ring) => ring.map(toPixel)),
+    toPixel(place),
+    size,
+  );
+  if (change === 'none') return undefined;
+  if (change === 'closer') {
+    return viewOf(bounds([...rings.flat(), ...also]), size, 48, PARCEL_ZOOM);
+  }
+  return { lat: place.lat, lon: place.lon, zoom: view.zoom - change.zoomOut };
+}
+
 /** Smaller than this on its longer side, a parcel is hidden by the mark of the place. */
 const SMALL = 40;
 /** The part of the way from the middle of the map to its edge within which a boundary is seen. */
@@ -31,7 +102,7 @@ const INNER = 0.8;
 export function changeFor(
   rings: readonly (readonly Pixel[])[],
   place: Pixel,
-  { width, height }: { readonly width: number; readonly height: number },
+  { width, height }: Size,
 ): 'none' | 'closer' | { readonly zoomOut: number } {
   const xs = rings.flatMap((ring) => ring.map(({ x }) => x));
   const ys = rings.flatMap((ring) => ring.map(({ y }) => y));

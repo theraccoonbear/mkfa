@@ -4,12 +4,15 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Location
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import expo.modules.interfaces.permissions.Permissions
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
@@ -55,6 +58,32 @@ class RecorderModule : Module() {
         Manifest.permission.ACCESS_COARSE_LOCATION,
       ) + if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
       permissions.askForPermissions({ answerAccess(promise) }, *wanted.toTypedArray())
+    }
+
+    // Without the question about notifications, which only a recording needs.
+    AsyncFunction("requestLocation") { promise: Promise ->
+      permissions.askForPermissions(
+        { answerAccess(promise) },
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+      )
+    }
+
+    AsyncFunction("position") { promise: Promise ->
+      check(hasPreciseLocation(context)) { "no permission for the precise location" }
+      // Ends by itself after 30 s without a fix.
+      LocationManagerCompat.getCurrentLocation(
+        context.getSystemService(Context.LOCATION_SERVICE) as LocationManager,
+        LocationManager.GPS_PROVIDER,
+        null as CancellationSignal?,
+        ContextCompat.getMainExecutor(context),
+      ) { location: Location? ->
+        promise.resolve(
+          location?.takeIf { it.hasAccuracy() }?.let {
+            mapOf("lat" to it.latitude, "lon" to it.longitude, "accuracy" to it.accuracy.toDouble())
+          },
+        )
+      }
     }
 
     AsyncFunction("openLocationSettings") {

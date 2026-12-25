@@ -21,3 +21,5 @@ export const recorder: Recorder = able
   : unavailable;
 
 export const readForeignText = undefined;
+/** The browser gives a single position itself. */
+export const receiver = undefined;
