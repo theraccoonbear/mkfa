@@ -33,6 +33,7 @@ Rejected: starting with the plain style and changing to the remote URL, which lo
 ## Consequences
 
 - After the signal returns, the map can take up to a minute to appear; opening the app again is quicker.
+- MapLibre keeps the style for later only when it has loaded it itself, at the start of the app. After a start without a signal, the next start without one shows the plain style again, even if the map appeared in between.
 - When the style answers but tiles keep failing, the tiles that are there are drawn anew at each attempt, at most once a minute.
 - On Android a style that replaces one that never loaded makes the library lose the layers. The map view is created anew in that case, before anything was visible.
 - Recognising failed tiles depends on the wording of MapLibre's log. An update that changes it takes away the notice and the new attempt for tiles, not the route.

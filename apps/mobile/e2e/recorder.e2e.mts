@@ -257,11 +257,14 @@ test('a recording is drawn in airplane mode, and the map appears when there is a
       assert(Math.abs(box[side] - alone[side]) <= 3, 'the route stays where it was');
     }
     await see('Data from OpenStreetMap');
+    // MapLibre itself loads the style, and keeps it, only at the start.
+    await shell(`am force-stop ${APP}`);
+    await open();
+    await drawn('the route after a start with the map', true);
   } finally {
     stopTiles();
   }
 
-  // What has been seen is in MapLibre's cache.
   await airplane(true);
   await shell(`am force-stop ${APP}`);
   await open();
