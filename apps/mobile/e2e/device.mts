@@ -52,12 +52,13 @@ export async function booted(): Promise<void> {
 }
 
 /** Runs one of the classes of the recorder's instrumented tests. */
-export async function instrument(name: string, args: Record<string, string> = {}): Promise<void> {
+export async function instrument(name: string, args: Record<string, string> = {}): Promise<string> {
   const extras = Object.entries(args).map(([key, value]) => `-e ${key} '${value}'`);
   const output = await shell(
-    `am instrument -w ${extras.join(' ')} -e class ${APP}.recorder.${name} ${TESTS}/androidx.test.runner.AndroidJUnitRunner`,
+    `am instrument -r -w ${extras.join(' ')} -e class ${APP}.recorder.${name} ${TESTS}/androidx.test.runner.AndroidJUnitRunner`,
   );
   if (!/^OK \(/m.test(output)) throw new Error(`${name} failed:\n${output}`);
+  return output;
 }
 
 /** `text` is a regular expression for the whole text. */

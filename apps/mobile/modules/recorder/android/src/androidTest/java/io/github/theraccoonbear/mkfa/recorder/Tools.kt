@@ -1,9 +1,17 @@
 package io.github.theraccoonbear.mkfa.recorder
 
+import android.content.ClipData
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
+import android.database.Cursor
 import android.location.Location
 import android.location.LocationManager
 import android.location.provider.ProviderProperties
+import android.net.Uri
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
@@ -57,17 +65,85 @@ class Feed {
   }
 }
 
+/** Offers one file to the app as other apps do, as a stream without a size. */
+class OfferedFile : ContentProvider(), ContentProvider.PipeDataWriter<String> {
+  override fun onCreate() = true
+
+  override fun getType(uri: Uri) = "application/gpx+xml"
+
+  override fun openFile(uri: Uri, mode: String) =
+    openPipeHelper(uri, "application/gpx+xml", null, path, this)
+
+  override fun writeDataToPipe(
+    output: ParcelFileDescriptor, uri: Uri, mimeType: String, opts: Bundle?, args: String?,
+  ) {
+    // The app closes the pipe early when the file is too large for it.
+    runCatching { ParcelFileDescriptor.AutoCloseOutputStream(output).use { File(args!!).inputStream().copyTo(it) } }
+  }
+
+  override fun query(
+    uri: Uri, projection: Array<String>?, selection: String?, selectionArgs: Array<String>?, sortOrder: String?,
+  ): Cursor? = null
+
+  override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+
+  override fun update(
+    uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<String>?,
+  ) = 0
+
+  override fun delete(uri: Uri, selection: String?, selectionArgs: Array<String>?) = 0
+
+  companion object {
+    @Volatile var path: String? = null
+  }
+}
+
+/**
+ * Opens a file with the app, or shares it, and waits for a text. With "tap",
+ * taps that and waits for the text "then". Reports how many ms each took.
+ */
+class Offer {
+  @Test
+  fun offer() {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    OfferedFile.path = arguments.getString("file")!!
+    val uri = Uri.parse("content://${instrumentation.context.packageName}.offered/1")
+    val intent = when (arguments.getString("share")) {
+      null -> Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/gpx+xml")
+      else -> Intent(Intent.ACTION_SEND).setType("application/gpx+xml")
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .apply { clipData = ClipData.newRawUri(null, uri) }
+    }
+    // Only the filters of the manifest make the app a receiver: no activity is named.
+    intent.setPackage(instrumentation.context.packageName.removeSuffix(".recorder.test"))
+      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    var since = SystemClock.uptimeMillis()
+    val took = Bundle()
+    instrumentation.context.startActivity(intent)
+    Screen().await(Regex(arguments.getString("text")!!), tap = false)
+    took.putString("shown", "${SystemClock.uptimeMillis() - since}")
+    arguments.getString("tap")?.let {
+      Screen().await(Regex(it), tap = true)
+      since = SystemClock.uptimeMillis()
+      Screen().await(Regex(arguments.getString("then")!!), tap = false)
+      took.putString("then", "${SystemClock.uptimeMillis() - since}")
+    }
+    instrumentation.addResults(took)
+  }
+}
+
 /** Waits until a text is on the screen, and taps it when told to. */
 class Screen {
   @Test
-  fun find() {
+  fun find() = await(Regex(arguments.getString("text")!!), arguments.getString("tap") != null)
+
+  fun await(text: Regex, tap: Boolean) {
     val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-    val text = Regex(arguments.getString("text")!!)
     val until = SystemClock.uptimeMillis() + 30_000
     while (SystemClock.uptimeMillis() < until) {
       val root = automation.rootInActiveWindow
       val node = root?.let { search(it, text) }
-      if (node != null && (arguments.getString("tap") == null || tap(node))) return
+      if (node != null && (!tap || tap(node))) return
       // On a slow machine the system's own dialog about itself can cover the app.
       if (root != null && search(root, Regex(".* isn.t responding")) != null) {
         search(root, Regex("Wait"))?.let(::tap)
