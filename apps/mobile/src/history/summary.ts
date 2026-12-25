@@ -1,13 +1,15 @@
 import { EMPTY_TRACK, extendTrack, type SegmentedPoint, type Track } from '@mkfa/core';
 import type { Recording, Recordings, Summary } from '../../modules/recorder';
 import { elapsedMs } from '../record/elapsed';
+import { maxGapOf } from '../record/read';
 
 /** The distance goes on from the last point, so no more of a long recording is held in memory. */
 function measure(
   track: Track<SegmentedPoint>,
   points: Iterable<SegmentedPoint>,
+  maxGap?: number,
 ): Track<SegmentedPoint> {
-  const { stretches, distance } = extendTrack(track, points);
+  const { stretches, distance } = extendTrack(track, points, maxGap);
   const last = stretches.at(-1)?.at(-1);
   return { stretches: last ? [[last]] : [], distance };
 }
@@ -77,7 +79,7 @@ export async function summarize(
     const fixes = await source.fixes(id, after);
     const last = fixes.at(-1);
     if (!last) return { version: SUMMARY_VERSION, ...numbers(recording, track) };
-    track = measure(track, fixes);
+    track = measure(track, fixes, maxGapOf(recording));
     after = last.id;
   }
   return undefined;

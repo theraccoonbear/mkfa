@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import {
+  EMPTY_TRACK,
+  extendTrack,
   fixCount,
   GpxError,
   isFixPiece,
@@ -28,7 +30,7 @@ type Recorded = RecordedFix & SegmentedPoint;
 function write(...pages: readonly Recorded[][]) {
   const writer = recordingWriter(geoid);
   const text = pages.map((page) => writer.add(page)).join('') + writer.end();
-  return { text, points: writer.points, elevations: writer.elevations };
+  return { text, points: writer.points, elevations: writer.elevations, times: writer.times };
 }
 
 function made(text: string): GpxRecordings {
@@ -63,13 +65,18 @@ const walk: Recorded[] = Array.from({ length: 50 }, (_, i) => ({
 }));
 
 describe('a recording that is exported and imported', () => {
-  const { text, points, elevations } = write(walk.slice(0, 17), walk.slice(17, 41), walk.slice(41));
+  const { text, points, elevations, times } = write(
+    walk.slice(0, 17),
+    walk.slice(17, 41),
+    walk.slice(41),
+  );
   const recording = only(made(text));
 
   test('is a valid GPX 1.1 file in between', async () => {
     expect(await schemaErrors(text)).toEqual([]);
     expect(points).toBe(walk.length);
     expect(elevations).toBe(true);
+    expect(times).toEqual([walk[0]?.time, walk.at(-1)?.time]);
   });
 
   test('has the same positions and times to the last digit', () => {
@@ -91,8 +98,8 @@ describe('a recording that is exported and imported', () => {
   test('has the same segments, which last from the first fix to the last', () => {
     const time = (i: number) => walk[i]?.time;
     expect(recording.segments).toEqual([
-      { cause: 'START', startedAt: time(0), endedAt: time(29), fixes: 30 },
-      { cause: 'RESUME', startedAt: time(30), endedAt: time(49), fixes: 20 },
+      { cause: 'IMPORT', startedAt: time(0), endedAt: time(29), fixes: 30 },
+      { cause: 'IMPORT', startedAt: time(30), endedAt: time(49), fixes: 20 },
     ]);
     expect(recording.startedAt).toBe(time(0));
     expect(recording.endedAt).toBe(time(49));
@@ -157,6 +164,49 @@ describe('sea level by GeographicLib', () => {
   });
 });
 
+describe('gaps', () => {
+  const second = (seconds: number, from = 1) => ({
+    ...destination(START, 60, seconds * 2),
+    time: START_TIME + seconds * 1000,
+    segment: from,
+  });
+  /** Signal lost for 60 s, and once for exactly the 15 s that are still connected (ADR-1005). */
+  const lost = [0, 1, 16, 76, 77].map((seconds) => second(seconds));
+  const recorded = extendTrack(EMPTY_TRACK, lost);
+  const cut = write(lost).text;
+
+  const again = (text: string) => {
+    const { segments, fixes } = only(made(text));
+    const numbers = segments.flatMap(({ fixes: count }, i) => Array<number>(count).fill(i));
+    return extendTrack(
+      EMPTY_TRACK,
+      fixes.map((fix, i) => ({ ...fix, segment: numbers[i] ?? NaN })),
+      Infinity,
+    );
+  };
+
+  test('end a track segment, so that no program draws a line across', () => {
+    expect(made(cut).recordings[0]?.segments.map(({ fixes }) => fixes)).toEqual([3, 2]);
+  });
+
+  test('are the same after export and import, and so is the distance', () => {
+    const imported = again(cut);
+    expect(imported.stretches.map(({ length }) => length)).toEqual([3, 2]);
+    // 16 s and 1 s at 2 m/s, placed with GeographicLib; distance() is held to 1 mm a step.
+    expect(Math.abs(imported.distance - 34)).toBeLessThan(0.003);
+    expect(imported.distance).toBe(recorded.distance);
+  });
+
+  test('of a recording from a file are bridged, there and in the next export', () => {
+    const sparse = gpxFile(track(segment(timed(0), timed(30), timed(600))));
+    expect(again(sparse).stretches.map(({ length }) => length)).toEqual([3]);
+    const writer = recordingWriter(geoid, Infinity);
+    const { fixes } = only(made(sparse));
+    const text = writer.add(fixes.map((fix) => ({ ...fix, segment: 1 }))) + writer.end();
+    expect(again(text).stretches.map(({ length }) => length)).toEqual([3]);
+  });
+});
+
 describe('export', () => {
   test('leaves out what GPX cannot hold and does not begin a segment for it', async () => {
     const { text, points } = write([
@@ -172,8 +222,8 @@ describe('export', () => {
   });
 
   test('of nothing is still a valid file', async () => {
-    const { text, points, elevations } = write();
-    expect({ points, elevations }).toEqual({ points: 0, elevations: false });
+    const { text, ...rest } = write();
+    expect(rest).toEqual({ points: 0, elevations: false, times: undefined });
     expect(await schemaErrors(text)).toEqual([]);
   });
 
@@ -217,7 +267,7 @@ describe('import', () => {
       START_TIME + 3000,
     ]);
     expect(recordings[0]?.segments).toEqual([
-      { cause: 'START', startedAt: START_TIME + 1000, endedAt: START_TIME + 3000, fixes: 2 },
+      { cause: 'IMPORT', startedAt: START_TIME + 1000, endedAt: START_TIME + 3000, fixes: 2 },
     ]);
   });
 

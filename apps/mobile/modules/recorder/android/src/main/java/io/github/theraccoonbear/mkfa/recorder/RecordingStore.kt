@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.database.sqlite.SQLiteStatement
 import java.io.File
 
 /**
@@ -120,6 +121,41 @@ class RecordingStore(
         fix.speed, fix.speedAccuracy, segment,
       ),
     )
+  }
+
+  /**
+   * Adds finished recordings, all of them or none, also when the process is
+   * killed. The fixes of a running recording wait for the commit, on the thread
+   * of the recorder, and are stored after it. Returns the new ids in order.
+   */
+  fun import(recordings: List<NewRecording>): List<Long> = write { db ->
+    db.compileStatement(
+      "INSERT INTO fix (segment_id, time, lat, lon, altitude) VALUES (?, ?, ?, ?, ?)",
+    ).use { insert ->
+      recordings.map { recording ->
+        db.execSQL(
+          "INSERT INTO recording (started_at, ended_at) VALUES (?, ?)",
+          arrayOf(recording.startedAt, recording.endedAt),
+        )
+        val id = lastId(db)
+        recording.segments.forEach { segment ->
+          beginSegment(db, id, Cause.IMPORT, segment.startedAt)
+          val segmentId = checkNotNull(longOrNull(db, "SELECT max(id) FROM segment"))
+          db.execSQL("UPDATE segment SET ended_at = ? WHERE id = ?", arrayOf(segment.endedAt, segmentId))
+          segment.fixes.forEach { insert.run(segmentId, it) }
+        }
+        id
+      }
+    }
+  }
+
+  private fun SQLiteStatement.run(segment: Long, fix: Fix) {
+    bindLong(1, segment)
+    bindLong(2, fix.time)
+    bindDouble(3, fix.lat)
+    bindDouble(4, fix.lon)
+    if (fix.altitude == null) bindNull(5) else bindDouble(5, fix.altitude)
+    executeInsert()
   }
 
   fun unfinished(): Recording? = recording("ended_at IS NULL")

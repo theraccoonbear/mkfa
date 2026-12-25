@@ -8,7 +8,7 @@ import {
   type RecordedFix,
   type SyncedRecording,
 } from './recording.ts';
-import type { SegmentedPoint } from './track.ts';
+import { MAX_GAP_MS, type SegmentedPoint } from './track.ts';
 
 // What a recording and a GPX file have in common, and what gets lost (ADR-1042).
 
@@ -25,18 +25,23 @@ export interface RecordingWriter {
   readonly points: number;
   /** Whether one of them has an elevation. */
   readonly elevations: boolean;
+  /** The earliest and the latest time, once there is a point. */
+  readonly times: readonly [number, number] | undefined;
 }
 
 /**
- * One track, with a track segment for each segment that has fixes. Elevations are
- * rounded to centimetres; positions and times keep every digit. The accuracies
- * and the measured speed have no element in GPX 1.1 and are left out.
+ * One track. A track segment begins with each segment that has fixes, and after a
+ * gap of more than `maxGap` milliseconds, as the schema asks for lost reception:
+ * other programs would draw a line across it. Elevations are rounded to
+ * centimetres; positions and times keep every digit. The accuracies and the
+ * measured speed have no element in GPX 1.1 and are left out.
  */
-export function recordingWriter(geoid: Geoid): RecordingWriter {
+export function recordingWriter(geoid: Geoid, maxGap = MAX_GAP_MS): RecordingWriter {
   let started = false;
-  let segment: number | undefined;
+  let last: SegmentedPoint | undefined;
   let points = 0;
   let elevations = false;
+  let times: [number, number] | undefined;
   const start = () => {
     if (started) return [];
     started = true;
@@ -48,11 +53,12 @@ export function recordingWriter(geoid: Geoid): RecordingWriter {
       for (const fix of fixes) {
         const { lat, lon, time } = fix;
         if (!isValidLatLon(fix) || !isRecordableTime(time)) continue;
-        if (fix.segment !== segment) {
-          if (segment !== undefined) lines.push('</trkseg>');
+        if (fix.segment !== last?.segment || time - last.time > maxGap) {
+          if (last) lines.push('</trkseg>');
           lines.push('<trkseg>');
-          segment = fix.segment;
         }
+        last = fix;
+        times = [Math.min(times?.[0] ?? time, time), Math.max(times?.[1] ?? time, time)];
         const elevation = geoid.elevation(fix);
         const point: GpxPoint = {
           lat,
@@ -68,7 +74,7 @@ export function recordingWriter(geoid: Geoid): RecordingWriter {
     },
     end() {
       const lines: string[] = start();
-      if (segment !== undefined) lines.push('</trkseg>');
+      if (last) lines.push('</trkseg>');
       lines.push('</trk>', '</gpx>', '');
       return lines.join('\n');
     },
@@ -77,6 +83,9 @@ export function recordingWriter(geoid: Geoid): RecordingWriter {
     },
     get elevations() {
       return elevations;
+    },
+    get times() {
+      return times;
     },
   };
 }
@@ -131,8 +140,7 @@ export function recordingsFrom(gpx: Gpx, geoid: Geoid): GpxRecordings | GpxObsta
       }
       if (fixes.length === before) continue;
       segments.push({
-        // GPX does not say what began a segment; its schema names both a pause and lost signal.
-        cause: segments.length === 0 ? 'START' : 'RESUME',
+        cause: 'IMPORT',
         startedAt: first,
         endedAt: last,
         fixes: fixes.length - before,

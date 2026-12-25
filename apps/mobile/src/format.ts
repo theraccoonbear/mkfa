@@ -13,7 +13,7 @@ export function spokenDuration(ms: number): string {
     .join(' ');
 }
 
-const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+export const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
 /** In the language and time zone of the device. */
 export const dateAndTime = (time: number) =>

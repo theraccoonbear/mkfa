@@ -3,8 +3,12 @@ import type { Point } from './point.ts';
 // How a finished recording travels between the app and the backend (ADR-1043).
 // Whatever is sent is checked with the functions here on both sides.
 
-/** What began a segment: the user twice, or the system after it had ended the recorder. */
-export const SEGMENT_CAUSES = ['START', 'RESUME', 'RESTART'] as const;
+/**
+ * What began a segment: the user twice, or the system after it had ended the
+ * recorder. IMPORT: it comes from a file, like all others of its recording, and
+ * its fixes are connected however far apart they are (ADR-1042).
+ */
+export const SEGMENT_CAUSES = ['START', 'RESUME', 'RESTART', 'IMPORT'] as const;
 /** Every piece but the last has this many fixes. */
 export const PIECE_FIXES = 1000;
 export const MAX_SEGMENTS = 5000;
@@ -86,11 +90,14 @@ export function isSyncedRecording(value: unknown): value is SyncedRecording {
   if (!isRecordableTime(startedAt) || !isRecordableTime(endedAt) || !Array.isArray(segments))
     return false;
   if (segments.length > MAX_SEGMENTS) return false;
+  const [first] = segments as readonly { readonly cause?: unknown }[];
+  const imported = first?.cause === 'IMPORT';
   const valid = segments.every(
     (segment: unknown, i) =>
       hasExactly(segment, ['cause', 'startedAt', 'endedAt', 'fixes']) &&
       (SEGMENT_CAUSES as readonly unknown[]).includes(segment.cause) &&
-      (segment.cause === 'START') === (i === 0) &&
+      (imported ? segment.cause === 'IMPORT' : segment.cause !== 'IMPORT') &&
+      (imported || (segment.cause === 'START') === (i === 0)) &&
       isRecordableTime(segment.startedAt) &&
       orNull(isRecordableTime)(segment.endedAt) &&
       Number.isInteger(segment.fixes) &&
