@@ -25,10 +25,12 @@ export type Land =
 // Kept while the page is open, with their caches, and one lookup for each source, so that none
 // waits for another. Called through a function, because browsers refuse a fetch that is called as
 // a method of something else.
-const sources = [wisconsinParcels, minnesotaParcels, padUs].map((create) => {
-  const source = create((input, init) => fetch(input, init));
-  return { source, lookup: landLookup([source], { timeoutMs: TIMEOUT_MS }) };
-});
+const ask: typeof fetch = (input, init) => fetch(input, init);
+const sources = [
+  wisconsinParcels(ask, { outlines: true }),
+  minnesotaParcels(ask, { outlines: true }),
+  padUs(ask),
+].map((source) => ({ source, lookup: landLookup([source], { timeoutMs: TIMEOUT_MS }) }));
 let asked: number[] = [];
 
 /** Asks the sources directly about one place at a time; a newer question replaces an older one. */

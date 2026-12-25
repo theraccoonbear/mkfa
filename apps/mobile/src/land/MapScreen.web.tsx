@@ -1,5 +1,5 @@
 import type { LatLon } from '@mkfa/core';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Attribution } from '../Attribution';
@@ -8,6 +8,7 @@ import { formatRadius } from '../format';
 import { useUnits, type Units } from '../units';
 import { askPosition, type Position } from './browserPosition';
 import { LandPanel } from './LandPanel';
+import { outlinesOf } from './parcelView';
 import { PlaceMap } from './PlaceMap.web';
 import { useLandLookup } from './useLandLookup';
 
@@ -35,6 +36,7 @@ export function MapScreen({
   const beside = width > height;
   const units = useUnits();
   const { land, ask } = useLandLookup();
+  const parcels = useMemo(() => outlinesOf(land), [land]);
   const [place, setPlace] = useState<LatLon>();
   const [position, setPosition] = useState<Position>();
   const [message, setMessage] = useState<string>();
@@ -66,7 +68,7 @@ export function MapScreen({
   return (
     <View style={[styles.screen, beside && styles.row]}>
       <View style={styles.map}>
-        <PlaceMap place={place} position={position} choose={choose} />
+        <PlaceMap place={place} position={position} parcels={parcels} choose={choose} />
         <View style={styles.attribution}>
           <Attribution />
         </View>

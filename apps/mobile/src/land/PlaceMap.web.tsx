@@ -1,35 +1,47 @@
 import type { LatLon } from '@mkfa/core';
+import type { Outline } from '@mkfa/core/land';
 import { NavigationControl, type GeoJSONSource, type Map } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
-import { createMap, setStyle, uncached, type Overlay } from '../browserMap';
+import { createMap, parcelLayers, setStyle, uncached, type Overlay } from '../browserMap';
 import { bounds, circle } from '../geo';
 import { MapNotice } from '../MapNotice';
 import { useMapStyle } from '../useMapStyle';
 import type { Position } from './browserPosition';
 import { lastPlace, rememberPlace } from './lastPlace';
+import { changeFor } from './parcelView';
 
 /** Southern Wisconsin and the Twin Cities: west, south, east, north. */
 const OVERVIEW: [number, number, number, number] = [-93.8, 42.4, -87.7, 45.3];
 /** A second tap within this time is a double tap, which zooms. */
 const DOUBLE_TAP_MS = 300;
 const POSITION_ZOOM = 15;
+/** Close enough for the smallest parcels; further in the map has nothing more to show. */
+const PARCEL_ZOOM = 18;
 
 const LABEL =
   'Map. The arrow keys move it, plus and minus zoom, and Enter asks about the place in the middle.';
 
-/** A map to move about in. A tap, or Enter, chooses a place. A new `position` is centred. */
+/**
+ * A map to move about in. A tap, or Enter, chooses a place. A new `position` is centred.
+ * `parcels` are those at the place; the map moves for them only where they would not be seen.
+ */
 export function PlaceMap({
   place,
   position,
+  parcels,
   choose,
 }: {
   place: LatLon | undefined;
   position: Position | undefined;
+  parcels: readonly Outline[];
   choose: (place: LatLon) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<Map>(null);
-  const shown = useRef<GeoJSON.FeatureCollection>(features(place, position));
+  const shown = useRef<GeoJSON.FeatureCollection>(features(place, position, parcels));
+  /** The place for which the map has been moved, or was moved by hand while the answer was awaited. */
+  const settled = useRef<LatLon>(undefined);
+  const asked = useRef(place);
   const chosen = useRef(choose);
   const [keyboard, setKeyboard] = useState(false);
   const { style, state, reports } = useMapStyle(uncached);
@@ -69,6 +81,9 @@ export function PlaceMap({
     created.on('moveend', ({ originalEvent }) => {
       if (originalEvent) remember(created);
     });
+    created.on('movestart', ({ originalEvent }) => {
+      if (originalEvent) settled.current = asked.current;
+    });
 
     const canvas = created.getCanvas();
     canvas.addEventListener('focus', () => setKeyboard(canvas.matches(':focus-visible')));
@@ -88,9 +103,9 @@ export function PlaceMap({
   }, [style]);
 
   useEffect(() => {
-    shown.current = features(place, position);
+    shown.current = features(place, position, parcels);
     map.current?.getSource<GeoJSONSource>('places')?.setData(shown.current);
-  }, [place, position]);
+  }, [place, position, parcels]);
 
   useEffect(() => {
     if (!position || !map.current) return;
@@ -99,6 +114,14 @@ export function PlaceMap({
     map.current.fitBounds(box, { padding: 24, maxZoom: POSITION_ZOOM, animate: false });
     remember(map.current);
   }, [position]);
+
+  useEffect(() => {
+    asked.current = place;
+    if (!map.current || !place || parcels.length === 0 || settled.current === place) return;
+    settled.current = place;
+    // With the circle around the position, which is more than the parcel when it is rough.
+    showParcels(map.current, parcels, place, place === position ? position : undefined);
+  }, [place, position, parcels]);
 
   return (
     <>
@@ -128,7 +151,34 @@ const toLatLon = ({ lat, lng }: { lat: number; lng: number }): LatLon => ({ lat,
 const remember = (map: Map) =>
   rememberPlace({ ...toLatLon(map.getCenter().wrap()), zoom: map.getZoom() });
 
-function features(place?: LatLon, position?: Position): GeoJSON.FeatureCollection {
+function showParcels(
+  map: Map,
+  parcels: readonly Outline[],
+  place: LatLon,
+  position: Position | undefined,
+) {
+  const rings = parcels.flat(2);
+  const { clientWidth: width, clientHeight: height } = map.getContainer();
+  const change = changeFor(
+    rings.map((ring) => ring.map(([lon, lat]) => map.project([lon, lat]))),
+    map.project([place.lon, place.lat]),
+    { width, height },
+  );
+  if (change === 'none') return;
+  if (change !== 'closer') {
+    map.easeTo({ center: [place.lon, place.lat], zoom: map.getZoom() - change.zoomOut });
+    return;
+  }
+  const around = position ? circle(position, position.accuracy).coordinates : [];
+  const box = bounds([...rings, ...around].flat().map(([lon = 0, lat = 0]) => ({ lat, lon })));
+  map.fitBounds(box, { padding: 48, maxZoom: PARCEL_ZOOM, linear: true });
+}
+
+function features(
+  place: LatLon | undefined,
+  position: Position | undefined,
+  parcels: readonly Outline[],
+): GeoJSON.FeatureCollection {
   const feature = (kind: string, geometry: GeoJSON.Geometry): GeoJSON.Feature => ({
     type: 'Feature',
     properties: { kind },
@@ -141,6 +191,12 @@ function features(place?: LatLon, position?: Position): GeoJSON.FeatureCollectio
   return {
     type: 'FeatureCollection',
     features: [
+      ...parcels.map((parcel) =>
+        feature('parcel', {
+          type: 'MultiPolygon',
+          coordinates: parcel.map((part) => part.map((ring) => ring.map((corner) => [...corner]))),
+        }),
+      ),
       ...(position
         ? [
             feature('accuracy', circle(position, position.accuracy)),
@@ -155,6 +211,7 @@ function features(place?: LatLon, position?: Position): GeoJSON.FeatureCollectio
 const drawing = (data: GeoJSON.FeatureCollection): Overlay => ({
   sources: { places: { type: 'geojson', data } },
   layers: [
+    ...parcelLayers('places'),
     {
       id: 'accuracy',
       type: 'fill',

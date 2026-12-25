@@ -1,8 +1,8 @@
 import type { LatLon } from '../latlon.ts';
-import { ArcgisLayer, type Attributes } from './arcgis.ts';
+import { ArcgisLayer, type Attributes, type Feature } from './arcgis.ts';
 import { dayOf, present, text } from './fields.ts';
 import { isPublicBody } from './minnesota-public-bodies.ts';
-import type { LandRecord, LandSource, Party } from './source.ts';
+import type { LandRecord, LandSource, ParcelOptions, Party } from './source.ts';
 
 const SERVICE = 'https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcels/FeatureServer';
 /** No mailing address, tax or value fields: nothing here needs them. */
@@ -28,7 +28,10 @@ const ATTRIBUTION =
   'Dakota County disclaimer: https://dakotacountymn.gov/residents/home-property/gis-data';
 
 /** Parcels and owners in three Minnesota counties (ADR-1019). */
-export function minnesotaParcels(fetcher: typeof fetch): LandSource {
+export function minnesotaParcels(
+  fetcher: typeof fetch,
+  { outlines }: ParcelOptions = {},
+): LandSource {
   const counties = COUNTIES.map((area) => ({
     area,
     layer: new ArcgisLayer(`${SERVICE}/${area.layer}`, fetcher),
@@ -46,7 +49,7 @@ export function minnesotaParcels(fetcher: typeof fetch): LandSource {
         near(point).map(async ({ layer }) => {
           const [date, parcels] = await Promise.all([
             layer.latest('EXP_DATE', signal),
-            layer.at(point, FIELDS, signal),
+            layer.at(point, FIELDS, signal, outlines),
           ]);
           return { date, parcels };
         }),
@@ -70,7 +73,7 @@ function holds(area: (typeof COUNTIES)[number], { lat, lon }: LatLon): boolean {
   );
 }
 
-function toRecord(parcel: Attributes): LandRecord {
+function toRecord({ attributes: parcel, outline }: Feature): LandRecord {
   return {
     kind: 'parcel',
     ...present({
@@ -78,6 +81,7 @@ function toRecord(parcel: Attributes): LandRecord {
       county: text(parcel.CO_NAME),
       owner: owner(parcel),
       date: dayOf(parcel.EXP_DATE),
+      outline,
     }),
   };
 }

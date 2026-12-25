@@ -9,13 +9,10 @@ export interface Recording {
   readonly response: unknown;
 }
 
-const recordings = new Map(
-  ['pad-us', 'wi-parcels', 'mn-metro-parcels']
-    .flatMap((id): Recording[] =>
-      JSON.parse(readFileSync(new URL(`recordings/${id}.json`, import.meta.url), 'utf8')),
-    )
-    .map((r) => [`${r.url} ${r.form}`, r.response]),
+export const recorded = ['pad-us', 'wi-parcels', 'mn-metro-parcels'].flatMap((id): Recording[] =>
+  JSON.parse(readFileSync(new URL(`recordings/${id}.json`, import.meta.url), 'utf8')),
 );
+const recordings = new Map(recorded.map((r) => [`${r.url} ${r.form}`, r.response]));
 
 /** A fetch whose requests end at `listener` on this machine, wherever they were meant to go. */
 export async function fetchFrom(listener: RequestListener): Promise<typeof fetch> {

@@ -118,11 +118,25 @@ async function open(state: typeof down, path = '') {
 }
 
 const hex = (colour: string) => [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16));
-const colours = { ground, land, plain: hex(plainColour), position: hex('#1864ab') };
+const colours = {
+  ground,
+  land,
+  plain: hex(plainColour),
+  position: hex('#1864ab'),
+  parcel: hex('#212529'),
+};
 type Seen = Record<keyof typeof colours | 'route' | 'left' | 'top' | 'right' | 'bottom', number>;
 
-async function look(name = 'web-test') {
-  const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+async function look(name = 'web-test', mapOnly = false) {
+  const clip = mapOnly && {
+    ...((await page.evaluate(`(({ x, y, width, height }) => ({ x, y, width, height }))(
+      document.querySelector('canvas').getBoundingClientRect())`)) as object),
+    scale: 1,
+  };
+  const { data } = await page.send('Page.captureScreenshot', {
+    format: 'png',
+    ...(clip && { clip }),
+  });
   await writeFile(`build/${name}.png`, Buffer.from(String(data), 'base64'));
   return measure(String(data));
 }
@@ -139,7 +153,7 @@ async function measure(data: string) {
     context.drawImage(image, 0, 0);
     const { data } = context.getImageData(0, 0, image.width, image.height);
     const near = (i, colour) => colour.every((c, k) => Math.abs(data[i + k] - c) < 8);
-    const seen = { ground: 0, land: 0, plain: 0, position: 0, route: 0, left: image.width, top: image.height, right: 0, bottom: 0 };
+    const seen = { ground: 0, land: 0, plain: 0, position: 0, parcel: 0, route: 0, left: image.width, top: image.height, right: 0, bottom: 0 };
     for (let i = 0; i < data.length; i += 4) {
       for (const [name, colour] of colours) if (near(i, colour)) seen[name]++;
       if (!near(i, [0xd6, 0x33, 0x6c])) continue;

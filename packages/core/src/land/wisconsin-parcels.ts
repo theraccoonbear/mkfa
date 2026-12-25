@@ -1,6 +1,6 @@
-import { ArcgisLayer, type Attributes } from './arcgis.ts';
+import { ArcgisLayer, type Feature } from './arcgis.ts';
 import { isoDate, present, text } from './fields.ts';
-import type { LandRecord, LandSource } from './source.ts';
+import type { LandRecord, LandSource, ParcelOptions } from './source.ts';
 import { isPublicBody } from './wisconsin-public-bodies.ts';
 
 const LAYER =
@@ -19,7 +19,10 @@ const FIELDS = [
 const REDACTED = /^not available$/i;
 
 /** Parcels and owners in Wisconsin (ADR-1008). */
-export function wisconsinParcels(fetcher: typeof fetch): LandSource {
+export function wisconsinParcels(
+  fetcher: typeof fetch,
+  { outlines }: ParcelOptions = {},
+): LandSource {
   const layer = new ArcgisLayer(LAYER, fetcher);
   return {
     id: 'wi-parcels',
@@ -31,14 +34,14 @@ export function wisconsinParcels(fetcher: typeof fetch): LandSource {
     async lookup(point, signal) {
       const [info, parcels] = await Promise.all([
         layer.info(signal),
-        layer.at(point, FIELDS, signal),
+        layer.at(point, FIELDS, signal, outlines),
       ]);
       return { ...info, records: parcels.map(toRecord) };
     },
   };
 }
 
-function toRecord(parcel: Attributes): LandRecord {
+function toRecord({ attributes: parcel, outline }: Feature): LandRecord {
   const names = [parcel.OWNERNME1, parcel.OWNERNME2]
     .map((name) => text(name, REDACTED))
     .filter((name) => name !== undefined);
@@ -52,6 +55,7 @@ function toRecord(parcel: Attributes): LandRecord {
       county,
       owner: names.length > 0 ? { names, ...(isPublic && { public: true }) } : undefined,
       date: date(parcel.LOADDATE),
+      outline,
     }),
   };
 }
