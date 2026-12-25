@@ -6,7 +6,8 @@ export function ExamplesNotice() {
   if (recorder.available) return null;
   return (
     <Text style={styles.notice}>
-      Examples: these recordings are made up, because nothing can be recorded here.
+      Examples: these recordings are made up, because nothing can be recorded here. Files you open
+      are added for now only.
     </Text>
   );
 }
