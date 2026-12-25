@@ -81,7 +81,7 @@ export function RecordingScreen({
                 id={id}
                 // Room for the notice above the route and for the credit below it.
                 padding={{
-                  top: 16 + 24 * fontScale,
+                  top: 24 + 24 * fontScale,
                   right: 24,
                   bottom: 24 + 24 * fontScale,
                   left: 24,
