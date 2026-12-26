@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { hasPosition } from './log.mts';
+import { SIGN_IN_HOSTS } from './sign-in-hosts.mts';
 import { HOST, land, TERRAIN_HOST } from './stand-in.mts';
 
 const run = promisify(execFile);
@@ -198,7 +199,13 @@ export async function standIn(directory: string): Promise<() => Promise<() => vo
     '-subject_hash_old',
   ]);
   const hosts = join(directory, 'hosts');
-  const names = [HOST, TERRAIN_HOST, 'services.arcgis.com', 'services3.arcgis.com'];
+  const names = [
+    HOST,
+    TERRAIN_HOST,
+    'services.arcgis.com',
+    'services3.arcgis.com',
+    ...SIGN_IN_HOSTS,
+  ];
   await writeFile(hosts, `127.0.0.1 localhost ${names.join(' ')}\n`);
   const work = '/data/local/tmp/tiles';
   // What an earlier call has put there would point to files that are gone.

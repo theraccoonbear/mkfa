@@ -8,12 +8,12 @@ export async function openPage(url: string): Promise<void> {
   window.location.assign(url);
 }
 
-/** Calls `take` with the query, if the page was opened by a return. */
-export function useReturn(take: (query: string) => void): void {
+/** Calls `take`, if there is one, with the query, if the page was opened by a return. */
+export function useReturn(take: ((query: string) => void) | undefined): void {
   const first = useRef(take);
   useEffect(() => {
     const { pathname, search, hash } = window.location;
-    if (!new URLSearchParams(search).has('state')) return;
+    if (!first.current || !new URLSearchParams(search).has('state')) return;
     // So that the code is neither in the history nor in a copied address.
     window.history.replaceState(window.history.state, '', pathname + hash);
     first.current(search.slice(1));

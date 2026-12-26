@@ -31,7 +31,7 @@ export function App() {
   );
   useIncomingFile(openGpx);
   const openAccount = () => open({ name: 'account' });
-  useReturn((query) => void account?.finish(query, openAccount));
+  useReturn(account && ((query) => void account?.finish(query, openAccount)));
   const ready = useUnfinished(screen, open);
   useEffect(removeOldExports, []);
   const choose = () =>

@@ -9,13 +9,6 @@ import { createLogger } from '../../../server/src/log.ts';
 import { startDatabase } from '../../../server/test/auth/database.ts';
 import { CLIENTS, StandIn } from '../../../server/test/auth/stand-in.ts';
 
-/** Where the browser is sent to sign in. */
-export const PROVIDER_PAGES = [
-  'https://accounts.google.com/',
-  'https://www.facebook.com/',
-  'https://github.com/',
-];
-
 export interface Backend {
   readonly app: ReturnType<typeof buildApp>;
   readonly sql: Sql;

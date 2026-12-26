@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
-import { PROVIDER_PAGES, startBackend } from '../e2e/backend-stand-in.mts';
+import { startBackend } from '../e2e/backend-stand-in.mts';
+import { PROVIDER_HOSTS } from '../e2e/sign-in-hosts.mts';
 import { answer } from '../e2e/stand-in.mts';
 import { openPage } from './browser.ts';
 
@@ -61,6 +62,7 @@ page.on(
   'Fetch.requestPaused',
   async ({ requestId, request }: { requestId: string; request: { url: string } }) => {
     const { url } = request;
+    const toProvider = PROVIDER_HOSTS.some((host) => url.startsWith(`https://${host}/`));
     const fulfil = (responseCode: number, headers: Record<string, string>, body: Buffer) =>
       page.send('Fetch.fulfillRequest', {
         requestId,
@@ -72,9 +74,9 @@ page.on(
     if (map) {
       const headers = { 'access-control-allow-origin': '*', 'content-type': map.type };
       await fulfil(200, headers, map.body);
-    } else if (PROVIDER_PAGES.some((provider) => url.startsWith(provider)) && atProvider) {
+    } else if (toProvider && atProvider) {
       await fulfil(200, { 'content-type': 'text/html' }, Buffer.from('<h1>Provider</h1>'));
-    } else if (PROVIDER_PAGES.some((provider) => url.startsWith(provider))) {
+    } else if (toProvider) {
       const { status, headers } = await backend.providers.handle(new Request(url));
       await fulfil(status, { location: headers.get('location') ?? '' }, Buffer.alloc(0));
     } else if (url.startsWith(backendUrl) && !connected) {
