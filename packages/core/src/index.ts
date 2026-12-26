@@ -1,6 +1,7 @@
 export * from './distance.ts';
 export * from './elevation.ts';
 export { loadGeoid, type Geoid } from './geoid.ts';
+export { FollowedRoute, OFF_ROUTE, RouteFollower, type Progress } from './follow.ts';
 export * from './gpx-recording.ts';
 export * from './gpx.ts';
 export * from './judge.ts';

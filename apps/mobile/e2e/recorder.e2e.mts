@@ -68,6 +68,7 @@ async function checkLargeText() {
   const texts = [
     `${kilometres(9)} km`,
     '\\d:\\d\\d:\\d\\d',
+    'My position',
     'The map is not available.',
     'Resume',
     'Stop',
@@ -91,6 +92,11 @@ async function checkLargeText() {
           );
           // The last to appear, which can move the others.
           await read('The map is not available.');
+          // A map that was moved has one button more (#115). The notice lets the finger through.
+          const { left, top, right, bottom } = await bounds('The map is not available.');
+          const [x, y] = [(left + right) / 2, (top + bottom) / 2].map(Math.round);
+          await shell(`input swipe ${x} ${y} ${(x ?? 0) - 150} ${y} 500`);
+          await read('My position');
           const boxes = [];
           for (const text of texts) boxes.push({ text, ...(await bounds(text)) });
           for (const [i, a] of boxes.entries()) {
