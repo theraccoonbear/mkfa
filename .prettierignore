@@ -6,3 +6,4 @@ apps/mobile/public/
 package-lock.json
 *.md
 server/test/land/recordings/
+packages/core/test/fixtures/terrain/

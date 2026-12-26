@@ -13,7 +13,7 @@ export interface ProfilePoint {
 /** What is known of the elevation of a recording. */
 export interface TrackElevation {
   /**
-   * The profile. A line ends where a stretch does, and where the altitude is
+   * The profile. A line ends where a stretch does, and where the elevation is
    * missing for longer than a stretch may go without a fix.
    */
   readonly lines: readonly (readonly ProfilePoint[])[];
@@ -24,14 +24,17 @@ export interface TrackElevation {
   /** Metres climbed and descended within the stretches, by the rule of ADR-1002. */
   readonly gain: number;
   readonly loss: number;
-  /** Whether the altitude is missing for a part of the stretches. */
+  /** Whether the elevation is missing for a part of the stretches. */
   readonly partial: boolean;
 }
 
-/** Undefined when no fix has an altitude. `maxGap` is the one the track was made with. */
+/**
+ * Undefined when nothing is known for any fix. `source` gives the elevation of
+ * one: by its altitude, or of the ground there. `maxGap` is the one the track was made with.
+ */
 export function trackElevation(
   { stretches }: Track,
-  geoid: Geoid,
+  source: Pick<Geoid, 'elevation'>,
   maxGap = MAX_GAP_MS,
   threshold = ELEVATION_THRESHOLD,
 ): TrackElevation | undefined {
@@ -48,7 +51,7 @@ export function trackElevation(
     for (const [i, point] of stretch.entries()) {
       const before = stretch[i - 1];
       if (before) metres += distance(before, point);
-      const elevation = geoid.elevation(point);
+      const elevation = source.elevation(point);
       if (elevation === undefined) {
         without = true;
         continue;

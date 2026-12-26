@@ -1,6 +1,7 @@
-import { trackSplits, type Split, type Track } from '@mkfa/core';
+import { ELEVATION_THRESHOLD, trackSplits, type Split, type Track } from '@mkfa/core';
+import { TERRAIN_THRESHOLD } from '@mkfa/core/terrain';
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../Button';
 import {
   formatDistance,
@@ -19,10 +20,12 @@ import {
 import { formatDuration } from '../record/elapsed';
 import { useUnits, type Units } from '../units';
 import { ElevationProfile, SHORTEST_PROFILE } from './ElevationProfile';
-import type { Statistics } from './useStatistics';
+import type { Ground, Statistics } from './useStatistics';
 
 /** More rows than that would take long to appear, and are shown on request. */
 const FIRST_SPLITS = 50;
+/** Every source of the tiles with the words that it asks for. */
+const TERRAIN_CREDITS = 'https://github.com/tilezen/joerd/blob/master/docs/attribution.md';
 /** Less time without a position is not worth a sentence. */
 const MISSING_MS = 60_000;
 
@@ -30,7 +33,7 @@ const MISSING_MS = 60_000;
 export function StatisticsPanel({
   track,
   duration,
-  statistics: { stats, elevation, failed },
+  statistics: { stats, elevation, ground, failed },
 }: {
   track: Track;
   /** Milliseconds, pauses left out. */
@@ -62,6 +65,11 @@ export function StatisticsPanel({
           </>
         )}
       </View>
+      {elevation && ground !== 'used' && (
+        <Text style={styles.text}>
+          An estimate by GPS: climb and descent are often much too high.
+        </Text>
+      )}
       <Text style={styles.note}>
         Average is the distance over the duration, without pauses. Moving counts only what is faster
         than {formatSpeed(1 / 3.6, units)}.
@@ -87,15 +95,45 @@ export function StatisticsPanel({
           {elevation.partial && (
             <Text style={styles.text}>The elevation is missing for a part of the recording.</Text>
           )}
-          <Text style={styles.note}>
-            Above sea level, as measured by satellite. Climbs and descents of{' '}
-            {formatHeight(10, units)} or less are not counted.
-          </Text>
         </>
       )}
+      {ground && <GroundNote ground={ground} known={!!elevation} units={units} />}
 
       {distance >= unitLength(units) && <Splits splits={splits} units={units} />}
     </View>
+  );
+}
+
+/** Where the elevations are from, and the credit that the terrain data ask for (ADR-1110). */
+function GroundNote({ ground, known, units }: { ground: Ground; known: boolean; units: Units }) {
+  const uncounted = (threshold: number) =>
+    `Climbs and descents of ${formatHeight(threshold, units)} or less are not counted.`;
+  if (ground === 'used') {
+    return (
+      <Text style={styles.note}>
+        Height of the ground under the route, above sea level, from map tiles for this area.{' '}
+        {uncounted(TERRAIN_THRESHOLD)} Heights:{' '}
+        <Text
+          accessibilityRole="link"
+          style={styles.link}
+          onPress={() => Linking.openURL(TERRAIN_CREDITS)}
+        >
+          Terrain Tiles
+        </Text>
+        , with 3DEP, SRTM and GMTED2010 data courtesy of the U.S. Geological Survey, and others.
+      </Text>
+    );
+  }
+  return (
+    <>
+      {ground === 'awaited' && (
+        <Text style={styles.text}>
+          The heights of the ground are not loaded yet. With a connection they appear here by
+          themselves.
+        </Text>
+      )}
+      {known && <Text style={styles.note}>Above sea level. {uncounted(ELEVATION_THRESHOLD)}</Text>}
+    </>
   );
 }
 
@@ -226,6 +264,7 @@ const styles = StyleSheet.create({
   label: { color: '#495057', fontSize: 14 },
   value: { color: 'black', fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'] },
   note: { color: '#495057', fontSize: 14 },
+  link: { color: '#0b4a8f' },
   text: { color: 'black', fontSize: 15 },
   title: { marginTop: 8, color: 'black', fontSize: 18, fontWeight: '600' },
   row: { flexDirection: 'row', gap: 12, paddingVertical: 6 },

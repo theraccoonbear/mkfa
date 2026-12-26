@@ -1,10 +1,15 @@
-/** What a stand-in for the tile server answers, in the tests of all platforms. */
+/** What a stand-in for the tile servers answers, in the tests of all platforms. */
+import { readFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
 
 /** Where the app looks for its map; the web test compares it with the app's source. */
 export const HOST = 'tiles.openfreemap.org';
 export const SERVICE = `https://${HOST}`;
 export const STYLE_URL = `${SERVICE}/styles/liberty`;
+
+/** Where the app looks for the heights of the ground. */
+export const TERRAIN_HOST = 's3.amazonaws.com';
+export const TERRAIN = `https://${TERRAIN_HOST}/elevation-tiles-prod/terrarium/`;
 
 export const ground = [80, 120, 200] as const;
 export const land = [0, 160, 80] as const;
@@ -46,8 +51,30 @@ function png(size: number, colour: readonly number[]): Buffer {
 
 const tile = png(256, land);
 
+/** A tile as it was recorded, if it was: those around Devil's Lake are. */
+function terrain(name: string): Buffer | undefined {
+  const file = `../../../packages/core/test/fixtures/terrain/${name.replaceAll('/', '-')}`;
+  try {
+    return readFileSync(new URL(file, import.meta.url));
+  } catch {
+    return undefined;
+  }
+}
+
+export interface Answer {
+  readonly type: string;
+  readonly body: Buffer;
+  /** For how long it may be kept depends on it. */
+  readonly modified?: string;
+}
+
 /** The answer to a request, or undefined for one that the app should not make. */
-export function answer(url: string): { type: string; body: Buffer } | undefined {
+export function answer(url: string): Answer | undefined {
+  if (url.startsWith(TERRAIN)) {
+    const body = terrain(url.slice(TERRAIN.length));
+    // As the service itself says of the recorded ones.
+    return body && { type: 'image/png', body, modified: 'Sun, 12 Nov 2017 13:57:47 GMT' };
+  }
   if (url === STYLE_URL) {
     return { type: 'application/json', body: Buffer.from(JSON.stringify(style)) };
   }

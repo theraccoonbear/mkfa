@@ -1,6 +1,6 @@
 # ADR-1041: Statistics are calculated when a recording is opened, and the profile is drawn with plain views
 
-- **Status:** Accepted
+- **Status:** Accepted; elevations are those of the ground by ADR-1110
 - **Date:** 2026-12-25
 
 ## Context
@@ -17,7 +17,7 @@ The screen of a finished recording has to show moving time, average and moving s
 | Moving time | The time between fixes of a stretch that ADR-1002 counts as moving, faster than 1 km/h |
 | Average | Distance over duration: the two numbers at the top of the screen |
 | Moving | Distance covered while moving, over moving time |
-| Climb, descent | By ADR-1002, only changes of more than 10 m, within the stretches |
+| Climb, descent | By ADR-1002, within the stretches: only changes of more than 3 m on the ground (ADR-1110), or of more than 10 m by GPS |
 | Splits | Moving time and moving speed for each whole kilometre or mile of the distance, and for the rest |
 
 Time without a position is in the duration but adds no distance, so it lowers the average. From one minute on the screen says how much it is.
@@ -28,7 +28,7 @@ A rise during a pause or a gap is not counted, since the way it belongs to is no
 
 **Speed and pace** are both shown, because the app does not know the activity. Below 1 km/h there is no pace. Without a distance or a time there is a dash instead of a number.
 
-**Nothing is stored.** The list shows none of these numbers, so the summary, its version and the database stay as they are (ADR-1040). Everything is calculated when the recording is opened, after the map is there: first the times, then in another task the elevations. The model of sea level is loaded only when a fix has an altitude.
+**Nothing is stored.** The list shows none of these numbers, so the summary, its version and the database stay as they are (ADR-1040). Everything is calculated when the recording is opened, after the map is there: first the times, then in another task the elevations. The model of sea level is loaded only when a fix has an altitude. The heights of the ground follow when their tiles are there (ADR-1110).
 
 **The profile** has the distance on its axis, so a rest takes no room and a pause can show as a step. Its line ends where a stretch ends, and where altitudes are missing for more than 15 s, the gap of ADR-1005; nothing is drawn across. Fixes that were left out (ADR-1074) do not end it. A recording from a file has no such gap within a segment (ADR-1042), so the profile of a sparse file is whole, and altitudes missing within a segment are not mentioned. Missing altitudes are mentioned below it, and a recording without any says that it has no elevation data. There is no profile below 100 m, where the error of a position is a large part of the length. The height axis covers at least 50 m, or the noise of a level route would look like mountains. The altitudes are smoothed with the route (ADR-1099), and nothing more is for the drawing.
 
@@ -48,5 +48,5 @@ Axis labels have units and grow with the text size of the system; there are fewe
 - In Chromium on the same host, busy at the time, a recording of 14,400 fixes shows its distance after 0.03 to 0.05 s and the profile after 0.24 to 0.26 s, or 1.2 s the first time, with the model to load. The longest task blocked the page for 0.25 s then, and for 0.06 s later. Slowed down four times it was 0.33 to 0.42 s, with tasks of up to 0.16 s.
 - On Hermes in a release build, on an emulator with 2 cores (Android 16, x86_64) on the same host and not on a phone, in four openings of such a recording: reading the fixes 0.45 to 0.57 s, times 0.09 to 0.23 s, splits 0.07 to 0.50 s, model of sea level 0.35 s once per start of the app, elevations 0.04 to 0.59 s, columns 0.01 to 0.20 s. The profile was there 1.2 to 2.5 s after the screen had opened. JavaScript was held up for 0.95 s at most, by the model and the elevations together; they have been two tasks since. The map and scrolling do not run in JavaScript.
 - The average is lower than in apps that leave out rests or lost signal.
-- The altitudes of phones are noisy. Whether the threshold of ADR-1002 suits them is still not checked against a device track.
+- The altitudes of phones are too noisy for the threshold of ADR-1002, so they are only used without the heights of the ground (ADR-1110).
 - The statistics are calculated again each time a recording is opened, and the splits when the unit changes.

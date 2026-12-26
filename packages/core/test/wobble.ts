@@ -227,7 +227,16 @@ function follow(parts: readonly Part[]): Moment[] {
 }
 
 /** A fix every `every` seconds. */
-export function makeWalk(path: Path, wobble: Wobble, seed: number, every = 1): Trial {
+export const makeWalk = (path: Path, wobble: Wobble, seed: number, every = 1): Trial =>
+  receiveOn(follow(path.parts(seed)), wobble, seed, every);
+
+/** The same for somebody who was there, second by second. */
+export function receiveOn(
+  moments: readonly Moment[],
+  wobble: Wobble,
+  seed: number,
+  every = 1,
+): Trial {
   const next = random(seed * 1009 + 7);
   const sum = (errors: readonly Error[]) => {
     const all = errors.map((error) => process(error, next));
@@ -238,7 +247,6 @@ export function makeWalk(path: Path, wobble: Wobble, seed: number, every = 1): T
     () => number,
     () => number,
   ];
-  const moments = follow(path.parts(seed));
   const samples = moments.map((moment, second) => ({
     ...{ second, moment, east: east(), north: north(), altitude: altitude() },
     ...{ time: second * 1000, accuracy: wobble.accuracy * (0.8 + 0.4 * next()) },
