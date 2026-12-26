@@ -46,7 +46,7 @@ Altitude is in metres above the WGS84 ellipsoid, not sea level. The difference f
 ## Consequences
 
 - The first fix can take a while, and indoors there may be none.
-- Until sync (M4) or export (M3), recordings are lost with the phone or the app.
+- Until sync (M4), recordings are lost with the phone, unless they were shared before. When the app is uninstalled, Android 10 and later offers to keep its data ([`hasFragileUserData`](https://developer.android.com/reference/android/R.attr#hasFragileUserData), #108), and the app installed again has the recordings. The box is not ticked by itself; whoever leaves it so loses them. Kept data belongs to the app's signing key: an app signed with another key cannot be installed until they are removed.
 - An interruption is only as short as the system's restart delay, and some vendors do not restart services at all.
 - Mock locations take neither the wake lock nor the radio, so accuracy, battery use and sleep are checked by hand on a phone.
 - Older Android versions than 16 are not tested.
