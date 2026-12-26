@@ -43,6 +43,8 @@ For the last two the height of the geoid (ADR-1036) is added before storing. The
 
 **Time** is the position's own. One that is more than a day off the device's clock is read as counted from 2001, Apple's epoch, and if that does not fit either, the time of arrival is used. This is a precaution: the engines above all count from 1970.
 
+**The first position** of a segment is not stored when its time is before the segment (#75). While another page follows the position, [Chromium](https://github.com/chromium/chromium/blob/main/services/device/geolocation/geolocation_provider_impl.cc) hands a new listener the last position it has, whatever `maximumAge` says. It may lie elsewhere, and made the moving time longer than the duration. It is not given the time of the start instead, because nobody was measured there then. Later positions are stored whatever their time: a receiver whose clock is behind the device's would otherwise lose more than one position.
+
 **Examples** are screens of their own under `#/examples`, marked as made up. The list offers them only while it is empty.
 
 **Privacy.** Recordings are sent nowhere. Single positions are, once somebody has switched on the owners of the land (ADR-1083). Nothing about them is logged or part of an error message. The page says before Start where they are and what deletes them.
@@ -54,5 +56,6 @@ For the last two the height of the geoid (ADR-1036) is added before storing. The
 
 - When a pull request is closed its preview goes, but recordings made there stay in the browser, out of reach. The live page is the one to use.
 - Safari may delete recordings after 7 days without a visit. A copy is one download as GPX (ADR-1042) per recording, until recordings are synced (#44).
-- A browser that reports a position only when it changes leaves gaps while standing still.
+- A browser that reports a position only when it changes leaves gaps while standing still, also at the start, when the position it had before is not stored.
+- An old first position is not recognised when the receiver's clock is ahead of the device's by more than the position's age.
 - In a new version of the browsers the table can be wrong. An altitude off by the height of the geoid, 35 m in Wisconsin, is the sign.

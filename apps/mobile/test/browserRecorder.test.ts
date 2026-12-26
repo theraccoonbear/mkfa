@@ -154,6 +154,47 @@ test('a walk with a pause is in the history, with the distance of GeographicLib'
   ]);
 });
 
+test('a first position from before the segment is not stored', async () => {
+  const tab = openTab();
+  const { recorder } = tab;
+  const old = { latitude: 43.5, longitude: -89.5 };
+  await recorder.start();
+  now = T0 + 100;
+  await tab.give(old, T0 - 3000);
+  expect(await allFixes(recorder, 1)).toEqual([]);
+  // Nothing has been recorded, so the silence is counted from the start.
+  now = T0 + 16_000;
+  expect((await recorder.state()).problem).toBe('noPosition');
+  await go(tab, 20, 30);
+  await recorder.pause();
+  now = T0 + 100_000;
+  await recorder.resume();
+  await tab.give(old, T0 + 99_000);
+  await go(tab, 100, 110);
+  const id = await recorder.stop();
+
+  const fixes = await allFixes(recorder, 1);
+  expect(fixes.map(({ time }) => (time - T0) / 1000)).toEqual([
+    ...Array.from({ length: 10 }, (_, i) => 20 + i),
+    ...Array.from({ length: 10 }, (_, i) => 100 + i),
+  ]);
+  expect(id).toBe(1);
+});
+
+test('a receiver whose clock is behind that of the device costs one position a segment', async () => {
+  const tab = openTab();
+  const { recorder } = tab;
+  await recorder.start();
+  for (const { lat, lon, time } of walk(0, 6, 1, 1, 2)) {
+    now = time;
+    await tab.give({ latitude: lat, longitude: lon }, time - 120_000);
+  }
+  await recorder.stop();
+  expect((await allFixes(recorder, 1)).map(({ time }) => time - T0)).toEqual(
+    [1, 2, 3, 4, 5].map((s) => s * 1000 - 120_000),
+  );
+});
+
 test('a page that is closed leaves an interrupted recording, which can go on', async () => {
   const before = openTab();
   await before.recorder.start();

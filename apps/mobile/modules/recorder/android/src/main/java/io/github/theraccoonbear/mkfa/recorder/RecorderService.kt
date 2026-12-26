@@ -13,6 +13,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
 import android.os.HandlerThread
+import android.os.SystemClock
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -103,11 +104,14 @@ class RecorderService : Service() {
   }
 
   private inner class Listener(private val segment: Long) : LocationListener {
+    private val since = SystemClock.elapsedRealtimeNanos()
+
     /**
      * Synchronous on purpose: the system holds a wake lock until this returns,
      * so the device cannot fall asleep before the fix is stored.
      */
     override fun onLocationChanged(location: Location) {
+      if (location.isBefore(since)) return
       try {
         store.add(segment, location.toFix())
         report(null)
@@ -203,6 +207,12 @@ fun hasPreciseLocation(context: Context) = ContextCompat.checkSelfPermission(
   context,
   Manifest.permission.ACCESS_FINE_LOCATION,
 ) == PackageManager.PERMISSION_GRANTED
+
+/**
+ * Whether it was measured before [nanos] of the clock that counts from the boot. The time of a fix
+ * is the satellites', which the clock of the device may differ from.
+ */
+internal fun Location.isBefore(nanos: Long) = elapsedRealtimeNanos < nanos
 
 internal fun Location.toFix() = Fix(
   time = time,

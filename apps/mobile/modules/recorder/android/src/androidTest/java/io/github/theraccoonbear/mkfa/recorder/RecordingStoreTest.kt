@@ -316,6 +316,15 @@ class RecordingStoreTest {
   }
 
   @Test
+  fun aLocationIsOldByTheClockOfTheDeviceNotByItsTime() {
+    val location = Location("gps").apply {
+      time = 7
+      elapsedRealtimeNanos = 1000
+    }
+    assertEquals(listOf(false, false, true), listOf(999L, 1000L, 1001L).map(location::isBefore))
+  }
+
+  @Test
   fun whatTheLocationLacksIsNull() {
     val location = Location("gps").apply {
       time = 7
