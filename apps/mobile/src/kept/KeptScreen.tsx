@@ -111,7 +111,7 @@ export function KeptScreen({ back }: { back: () => void }) {
               />
             </GeoJSONSource>
           </BaseMap>
-          <View style={styles.attribution}>
+          <View style={[styles.attribution, { bottom: beside ? insets.bottom : 0 }]}>
             <Attribution />
           </View>
         </View>
