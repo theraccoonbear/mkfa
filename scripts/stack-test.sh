@@ -59,6 +59,22 @@ eventually() { # NAME EXPECTED PATH
     done
     check "$1" "$2" "$got"
 }
+database_accepts() { # NAME SECONDS: waits until the database takes connections, while it is running
+    local end=$((SECONDS + $2)) said
+    until said=$(docker exec "$db" pg_isready -h 127.0.0.1 -U mkfa 2>&1); do
+        if [ "$(docker inspect "$db" --format '{{.State.Running}}')" != true ]; then
+            echo "FAIL $1: the database has stopped"
+            exit 1
+        fi
+        if [ "$SECONDS" -ge "$end" ]; then
+            echo "FAIL $1: not within $2 s, pg_isready says '$said', the log ends with:"
+            docker logs --tail 5 "$db" 2>&1
+            exit 1
+        fi
+        sleep 1
+    done
+    echo "ok   $1"
+}
 sql() { docker exec "$db" psql -U mkfa -d "${2:-mkfa}" -v ON_ERROR_STOP=1 -Atc "$1"; }
 serve_sql() { docker exec "$db" psql -U mkfa_serve -d mkfa -v ON_ERROR_STOP=1 -Atc "$1" 2>&1; }
 connected() { sql 'select distinct usename from pg_stat_activity where client_addr is not null'; }
@@ -201,7 +217,9 @@ check "packages/core loads in the image" function "$(docker exec -w /app/server 
     import("@mkfa/core").then((core) => console.log(typeof core.distance))')"
 has "the port is published on loopback only" "$(docker port "$server" 3000)" '^127\.0\.0\.1:[0-9]+$'
 
-docker stop "$db" >/dev/null
+# With the 10 s that Docker gives by default a busy disk makes this a crash.
+docker stop --timeout 120 "$db" >/dev/null
+check "the database stops cleanly" 0 "$(docker inspect "$db" --format '{{.State.ExitCode}}')"
 eventually "not ready without the database" '503 {"status":"database"}' /readyz
 check "live without the database" '200 {"status":"ok"}' "$(get /livez)"
 docker start "$db" >/dev/null
@@ -303,6 +321,9 @@ lacks "no code, token, name or secret in the logs" "$logs" 'CODE-|ACCESS-|NAME|E
 
 # Recordings (ADR-1043). Server and database are killed in the middle of an upload.
 recordings() { docker exec "$stand_in" node /test/recordings/stack-recordings.ts "$1"; }
+# After a crash Postgres syncs its data directory before the recovery that is tested here. File by
+# file, which is the default, that took over a minute on a busy disk; in one call a few seconds.
+sql "alter system set recovery_init_sync_method = 'syncfs'" >/dev/null
 recordings begin >"$scratch/begin.log" 2>&1 &
 begin=$!
 for _ in $(seq 60); do
@@ -313,6 +334,7 @@ docker kill "$db" "$server" >/dev/null
 wait "$begin" || { cat "$scratch/begin.log"; exit 1; }
 check "an upload runs until the crash" '20 pieces sent' "$(cat "$scratch/begin.log")"
 docker start "$db" "$server" >/dev/null
+database_accepts "the database recovers from the crash" 180
 eventually "ready after the crash" '200 {"status":"ok"}' /readyz
 check "the upload continues" 'missing after the crash: 24 from 20
 not visible yet: 404
