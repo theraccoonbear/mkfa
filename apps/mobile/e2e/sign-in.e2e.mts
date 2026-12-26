@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { createServer } from 'node:https';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -58,6 +59,8 @@ await new Promise<void>((resolve) => server.listen(PORT, resolve));
 await adb('reverse', 'tcp:443', `tcp:${PORT}`);
 await reachTiles();
 after(async () => {
+  const log = await adb('logcat', '-d', '-b', 'main,system,crash,events');
+  await writeFile(join(work, '../sign-in-device.log'), log);
   server.close();
   server.closeAllConnections();
   await adb('reverse', '--remove', 'tcp:443');
@@ -65,9 +68,15 @@ after(async () => {
 });
 
 const collected = () => asked.filter((line) => line.endsWith('/auth/sessions')).length;
-const openAccount = async () => {
+/** To the end of the list, which is longer than the screen: what is out of view cannot be tapped. */
+const openList = async () => {
   await open();
   await tap('Recordings');
+  await see('Open GPX file');
+  for (let times = 0; times < 3; times++) await shell('input swipe 360 1100 360 300 200');
+};
+const openAccount = async () => {
+  await openList();
   await tap('Account');
 };
 const shown = async (text: string, name: string) => {
@@ -79,9 +88,8 @@ const shown = async (text: string, name: string) => {
 };
 
 test('nothing is asked before the account is opened, and then the providers are offered', async () => {
-  await open();
-  await tap('Recordings');
-  await see('Account');
+  await openList();
+  await shown('Account', 'link');
   assert.deepEqual(asked, []);
   await tap('Account');
   await shown('Continue with Google', 'offered');
@@ -96,7 +104,7 @@ test('a sign-in that is declined comes back to the app', async () => {
 });
 
 test('a return that was not asked for changes nothing', async () => {
-  const query = `state=${'x'.repeat(43)}\\&code=${'y'.repeat(43)}`;
+  const query = `state=${'x'.repeat(43)}&code=${'y'.repeat(43)}`;
   await shell(`am start -W -a android.intent.action.VIEW -d "${RETURN}?${query}"`);
   await see('You are not signed in.*');
   assert.equal(collected(), 0);
