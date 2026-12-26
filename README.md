@@ -2,7 +2,7 @@
 
 A route tracker for iOS and Android with land-ownership lookup. Early development.
 
-- **Android:** [the latest build](https://github.com/theraccoonbear/mkfa/releases/latest), replaced after every green CI run of `main` ([ADR-1106](docs/adr/1106-latest-android-build-as-a-release.md))
+- **Android:** [the latest build](https://github.com/theraccoonbear/mkfa/releases/latest), replaced after every green CI run of `main` ([ADR-1106](docs/adr/1106-latest-android-build-as-a-release.md)). Update by installing over the app; uninstalling deletes the recordings unless Android is told to keep the app's data
 - **Browser:** <https://theraccoonbear.github.io/mkfa/>
 
 Needs Docker, make and git.
