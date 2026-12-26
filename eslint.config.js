@@ -8,6 +8,7 @@ export default tseslint.config(
       '**/build/',
       '.claude/',
       '**/node_modules/',
+      '**/.wrangler/',
       'apps/mobile/android/',
       'apps/mobile/ios/',
       'apps/mobile/public/',
