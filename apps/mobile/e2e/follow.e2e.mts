@@ -116,7 +116,11 @@ test('a route of 100,000 points is followed, and one tap ends it', async () => {
   await see('Follow this route');
   await tap('Follow this route');
   const since = Date.now();
-  await until('the long route', () => read('Route of 150\\.00 (km|kilometres)'), 120);
+  try {
+    await until('the long route', () => read('Route of 150\\.00 (km|kilometres)'), 120);
+  } finally {
+    await screenshot('follow-long-chosen');
+  }
   console.log(`100,000 points: ready after ${Date.now() - since} ms`);
   await tap('Start');
   await run(0, 21);
