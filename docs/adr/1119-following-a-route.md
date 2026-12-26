@@ -61,7 +61,7 @@ Distance left, off by metres, mean and most of 20 seeds:
 | a figure of eight, 2.4 km | 0, 2 | 3, 11 | 5, 22 | 8, 34 |
 | switchbacks of 26 m | 1, 6 | 14, 107 | 28, 149 | 34, 164 |
 
-**Time.** With V8's interpreter alone (`--jitless`), which is closer to Hermes, on the development host (Core i5-7260U): a route of 100,000 points and 142 km is prepared in 0.1 s, and 100,000 positions on it take 4 s, at most 1.2 ms each. If it goes round the same circle 25 times it is 13 s and at most 22 ms. A second of recording is one position and those that can still change. Reading the followed recording takes longer than all this, since it is judged anew after each start of the app: about 10 s for 100,000 points (ADR-1099). It has not been measured on a phone.
+**Time.** With V8's interpreter alone (`--jitless`), which is closer to Hermes, on the development host (Core i5-7260U): a route of 100,000 points and 142 km is prepared in 0.1 s, and 100,000 positions on it take 4 s, at most 1.2 ms each. If it goes round the same circle 25 times it is 13 s and at most 22 ms. A second of recording is one position and those that can still change. Reading the followed recording takes longer than all this, since it is judged anew after each start of the app: about 10 s for 100,000 points (ADR-1099), and 9 s in the Android emulator from the tap until the route is ready. It has not been measured on a phone.
 
 ## Consequences
 

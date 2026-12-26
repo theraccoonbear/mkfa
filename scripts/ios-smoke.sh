@@ -8,7 +8,7 @@
 # read, although it was there before, is kept as build/ios/screenshot-unread-N.png.
 #
 # Usage: scripts/ios.sh scripts/ios-smoke.sh APP.zip
-#   MKFA_SMOKE_LIMIT=N  seconds until the label, and later the map, must show (default 120)
+#   MKFA_SMOKE_LIMIT=N  seconds until the label and the route, and later the map, must show (default 120)
 #   MKFA_SMOKE_STAY=N   seconds the app must keep running (default 30)
 set -euo pipefail
 [ "$#" -eq 1 ] || { echo "usage: scripts/ios-smoke.sh APP.zip" >&2; exit 2; }
@@ -93,8 +93,14 @@ done
 still_labelled || die "the distance label is gone"
 running || die "the app stopped after it showed the distance"
 say "still running after $((SECONDS - start)) s"
+# A slow simulator draws it long after the label (#125).
+until alone=$(route); do
+    running || die "the app stopped before it showed the route"
+    [ $((SECONDS - start)) -lt "$LIMIT" ] || die "no route without the tile server: $(grep '^route' "$T/text")"
+    sleep 2
+    still_labelled || die "the distance label is gone"
+done
 cp "$shot" "$offline"
-alone=$(route) || die "no route without the tile server: $(grep '^route' "$T/text")"
 says 'map is not available' || die "nothing says that the map is not available: $(cat "$T/text")"
 ! says OpenStreetMap || die "a credit without a map"
 say "the route shows without the tile server, at $alone"
