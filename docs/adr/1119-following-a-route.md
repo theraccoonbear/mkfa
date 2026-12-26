@@ -65,7 +65,7 @@ Distance left, off by metres, mean and most of 20 seeds:
 
 ## Consequences
 
-- A GPX file without times cannot be followed, because it cannot be added (ADR-1042). Many planned routes are such files.
+- A GPX file without times cannot be followed, because it cannot be added (ADR-1042). Many planned routes are such files (#121).
 - On tight switchbacks the distance left can be off by the length of a few legs.
 - A way that runs less than 40 m beside the route is taken for it.
 - A recording that is started late on a loop counts to that place, not to the start of the file.
