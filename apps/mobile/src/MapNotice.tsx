@@ -12,15 +12,20 @@ const notices = {
 /** What the maps say now: several screens can have one, and a loss is announced once. */
 const said = new Map<object, string>();
 
-/** Says that map data is missing, above the credit and away from the numbers, or at the `top`. */
+/**
+ * Says that map data is missing, above the credit and away from the numbers, or at the `top`.
+ * With `between` it takes its place among the views around it instead of lying over them.
+ */
 export function MapNotice({
   state,
   bottom = 36,
   top,
+  between = false,
 }: {
   state: MapState;
   bottom?: number | undefined;
   top?: number | undefined;
+  between?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const notice = notices[state];
@@ -35,7 +40,11 @@ export function MapNotice({
   return (
     <View
       pointerEvents="none"
-      style={[styles.place, top === undefined ? { bottom: insets.bottom + bottom } : { top }]}
+      style={
+        between
+          ? styles.between
+          : [styles.place, top === undefined ? { bottom: insets.bottom + bottom } : { top }]
+      }
       {...(Platform.OS === 'web' && { 'aria-live': 'polite' })}
     >
       {notice && <Text style={styles.notice}>{notice}</Text>}
@@ -45,6 +54,7 @@ export function MapNotice({
 
 const styles = StyleSheet.create({
   place: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
+  between: { marginHorizontal: 16, alignItems: 'center' },
   notice: {
     paddingHorizontal: 12,
     paddingVertical: 6,

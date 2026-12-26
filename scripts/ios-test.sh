@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests of scripts/ios.sh, ios-retry.sh and ios-smoke.sh with stand-ins for the
-# Mac's tools on PATH. The stand-in app is a process of this machine.
+# Tests of scripts/ios.sh, ios-retry.sh, ios-scan-limit.sh and ios-smoke.sh with
+# stand-ins for the Mac's tools on PATH. The stand-in app is a process of this machine.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
 T=$(mktemp -d)
@@ -46,6 +46,18 @@ retry "a wrong Podfile is not tried again" 1 "[!] Invalid Podfile file: syntax e
 retry "a missing prebuilt file is tried again" 1 "$prebuilt" 0 0 2
 retry "a build from source is not accepted" 9 "$prebuilt" 0 1 4
 rm "$T/bin/sleep"
+
+# --- ios-scan-limit.sh, on a copy of the installed Expo
+scan=expo-modules-autolinking/build/platforms/apple/moduleScanner.js
+mkdir -p "$T/modules/${scan%/*}"
+cp "$ROOT/node_modules/$scan" "$T/modules/$scan"
+"$ROOT/scripts/ios-scan-limit.sh" "$T/modules" && ! grep -q 'timeout: 5000' "$T/modules/$scan" && ok=1 || ok=0
+result "the limit of the installed Expo is raised" "$ok"
+"$ROOT/scripts/ios-scan-limit.sh" "$T/modules" && ok=1 || ok=0
+result "a limit that is already raised stays" "$ok"
+echo 'scanner.scanModules(roots, { timeout: 7000 });' >"$T/modules/$scan"
+"$ROOT/scripts/ios-scan-limit.sh" "$T/modules" 2>/dev/null && ok=0 || ok=1
+result "a limit that Expo has changed is reported" "$ok"
 
 # --- ios.sh: an Xcode directory, a Node archive with the wrong content
 mkdir -p "$T/xcode"

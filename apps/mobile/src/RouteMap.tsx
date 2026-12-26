@@ -10,7 +10,7 @@ import {
 import type { LatLon } from '@mkfa/core';
 import type { Outline } from '@mkfa/core/land';
 import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AppState, Pressable, StyleSheet, Text } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { bounds, toLineString, toMultiPoint } from './geo';
 import { parcelLayers, parcelShapes } from './land/shapes';
@@ -62,6 +62,8 @@ export function RouteMap({ route }: { route: readonly LatLon[] }) {
  * follows the last point until it is moved by hand; otherwise it shows the
  * whole recording, with `padding` around it. `id` tells recordings apart.
  * With `noticeTop` the notice about the map is that far below its upper edge.
+ * What is `above` the notice lies on the map too, and the view around the map
+ * is at least as high as both.
  * Another line for the same recording does not move the map.
  */
 export function TrackMap({
@@ -70,6 +72,7 @@ export function TrackMap({
   id,
   padding = routePadding,
   noticeTop,
+  above,
   parcels,
   corrected,
 }: {
@@ -78,6 +81,7 @@ export function TrackMap({
   id: number | undefined;
   padding?: Padding;
   noticeTop?: number;
+  above?: ReactNode;
   corrected?: Corrected | undefined;
   /** The parcels around the last point. */
   parcels?: readonly Outline[] | undefined;
@@ -88,7 +92,7 @@ export function TrackMap({
   const pieces = chunks(stretches);
   return (
     <>
-      <BaseMap onMove={() => setMoved(true)} noticeTop={noticeTop}>
+      <BaseMap onMove={() => setMoved(true)} noticeTop={noticeTop} above={above}>
         {center &&
           (live ? (
             <Camera
@@ -167,12 +171,14 @@ export function BaseMap({
   onMove,
   noticeBottom,
   noticeTop,
+  above,
   ...more
 }: {
   children: ReactNode;
   onMove?: () => void;
   noticeBottom?: number;
   noticeTop?: number | undefined;
+  above?: ReactNode;
 } & Pick<MapProps, 'onPress' | 'onRegionDidChange' | 'touchPitch' | 'touchRotate'>) {
   const { style, state, givenUp, reports } = useMapStyle(uncached);
   useConnection();
@@ -203,7 +209,14 @@ export function BaseMap({
       >
         {children}
       </Map>
-      <MapNotice state={state} bottom={noticeBottom} top={noticeTop} />
+      {above === undefined ? (
+        <MapNotice state={state} bottom={noticeBottom} top={noticeTop} />
+      ) : (
+        <View style={styles.over} pointerEvents="box-none">
+          {above}
+          <MapNotice state={state} between />
+        </View>
+      )}
     </>
   );
 }
@@ -252,6 +265,7 @@ export function chunks(stretches: readonly (readonly LatLon[])[]) {
 }
 
 const styles = StyleSheet.create({
+  over: { flexGrow: 1, justifyContent: 'space-between', gap: 8, paddingBottom: 8 },
   follow: {
     position: 'absolute',
     top: 120,

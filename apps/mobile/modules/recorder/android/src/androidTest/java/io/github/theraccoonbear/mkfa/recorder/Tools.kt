@@ -154,7 +154,8 @@ class Offer {
 
 /**
  * Waits until a text is on the screen, and taps it when told to. With "readable" it also has to
- * have a size and be in view, which the tree of views does not ask of it.
+ * have a size and be in view, which the tree of views does not ask of it, and its left, top, right
+ * and bottom edge on the screen are reported.
  */
 class Screen {
   @Test
@@ -165,13 +166,20 @@ class Screen {
   }
 
   fun await(text: Regex, tap: Boolean) {
-    val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val automation = instrumentation.uiAutomation
     val readable = arguments.getString("readable") != null
     val until = SystemClock.uptimeMillis() + 30_000
     while (SystemClock.uptimeMillis() < until) {
       val root = automation.rootInActiveWindow
       val node = root?.let { search(it, text) }
-      if (node != null && (!readable || isReadable(node)) && (!tap || tap(node))) return
+      if (node != null && (!readable || isReadable(node)) && (!tap || tap(node))) {
+        if (readable) {
+          val bounds = Rect().also(node::getBoundsInScreen)
+          instrumentation.addResults(Bundle().apply { putString("bounds", bounds.flattenToString()) })
+        }
+        return
+      }
       // On a slow machine the system's own dialog about itself can cover the app.
       if (root != null && search(root, Regex(".* isn.t responding")) != null) {
         search(root, Regex("Wait"))?.let(::tap)
