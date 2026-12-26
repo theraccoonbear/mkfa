@@ -74,12 +74,13 @@ async function checkLargeText() {
   ];
   try {
     await shell('settings put system font_scale 2.0');
+    // The emulator ignores a rotation, so it gets a wide screen instead.
     // 320 is the density of the emulator; 360 makes its screen 320 dp wide.
     for (const density of [320, 360]) {
       for (const turned of [0, 1]) {
         await shell(`am force-stop ${APP}`);
         await shell(`wm density ${density}`);
-        await shell(`cmd window user-rotation lock ${turned}`);
+        await shell(`wm size ${turned ? '1280x720' : '720x1280'}`);
         await open();
         await see('The recording was interrupted at .*');
         const name = `large-text-${density}-${turned ? 'landscape' : 'portrait'}`;
@@ -105,7 +106,7 @@ async function checkLargeText() {
       }
     }
   } finally {
-    await shell('cmd window user-rotation lock 0');
+    await shell('wm size reset');
     await shell('wm density reset');
     await shell('settings put system font_scale 1.0');
     await shell(`am force-stop ${APP}`);
