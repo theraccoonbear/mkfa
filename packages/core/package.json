@@ -5,6 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./land": "./src/land/index.ts"
+    "./land": "./src/land/index.ts",
+    "./terrain": "./src/terrain/index.ts"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4"
   }
 }

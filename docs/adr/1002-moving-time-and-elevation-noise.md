@@ -1,6 +1,6 @@
 # ADR-1002: Moving time from a 15 s window, elevation gain between turning points
 
-- **Status:** Accepted
+- **Status:** Accepted; the climb of a recording is that of the ground, with a threshold of 3 m, by ADR-1110
 - **Date:** 2026-12-24
 
 ## Context

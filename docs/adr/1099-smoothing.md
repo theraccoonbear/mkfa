@@ -1,6 +1,6 @@
 # ADR-1099: The judged route is smoothed by a local fit in time
 
-- **Status:** Accepted
+- **Status:** Accepted; the climb shown is that of the ground by ADR-1110
 - **Date:** 2026-12-25
 
 ## Context
@@ -70,7 +70,7 @@ Climb off in m, judged only / **this method**:
 ## What it cannot do
 
 - **Errors that change slowly** stay. The position is hardly better, only the line is calmer.
-- **Climb** is still too large with a bad receiver: its altitude drifts by more than 10 m over minutes, like a hill. A longer window would lose real hills: with 30 s, a third of those that rise 30 m in two minutes.
+- **Climb** is still too large with a bad receiver: its altitude drifts by more than 10 m over minutes, like a hill. A longer window would lose real hills: with 30 s, a third of those that rise 30 m in two minutes. ADR-1110 therefore takes the height of the ground under the smoothed route.
 - **Tight switchbacks** lose 1 to 2 m at each turn. With fixes 5 s apart that are also inaccurate, they come out up to 11% short, worse than without smoothing.
 - **Stops of less than 90 s,** which are no rest for the judgement, still add distance.
 - How accuracy goes with the wobble is an assumption of the synthetic walks. Only the two phones of the TU Wien dataset support it.

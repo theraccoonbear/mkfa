@@ -15,7 +15,7 @@ import { checkGpx } from './gpx.ts';
 import { checkRecorder } from './record.ts';
 import { checkLand } from './land.ts';
 import { answerLand, LAND_SERVICES } from '../e2e/land-stand-in.mts';
-import { answer, ground, land, SERVICE, STYLE_URL } from '../e2e/stand-in.mts';
+import { answer, ground, land, SERVICE, STYLE_URL, TERRAIN } from '../e2e/stand-in.mts';
 
 const [root, base] = process.argv.slice(2);
 if (!root || base === undefined) throw new Error('usage: page.ts DIRECTORY BASE_PATH');
@@ -55,7 +55,9 @@ page.on('Runtime.consoleAPICalled', (event: { type: string }) => {
 });
 page.on('Log.entryAdded', ({ entry }: { entry: { level: string; text: string; url?: string } }) => {
   // The browser itself reports the requests that are made to fail here.
-  const outside = [SERVICE, ...LAND_SERVICES].some((service) => entry.url?.startsWith(service));
+  const outside = [SERVICE, TERRAIN, ...LAND_SERVICES].some((service) =>
+    entry.url?.startsWith(service),
+  );
   if (outside && entry.text.includes('ERR_INTERNET_DISCONNECTED')) return;
   if (entry.level === 'error') errors.push(JSON.stringify(entry));
 });
@@ -243,9 +245,13 @@ const notice = () =>
 const where = ({ left, top, right, bottom }: Seen) => ({ left, top, right, bottom });
 
 /** Repeats an expression in the page until it gives what is expected. */
-async function becomes(expression: string, expected: unknown, what: string) {
+async function becomes(expression: string, expected: unknown, what: string, seconds = 5) {
   let value = await page.evaluate(expression);
-  for (let tries = 0; tries < 20 && JSON.stringify(value) !== JSON.stringify(expected); tries++) {
+  for (
+    let tries = 0;
+    tries < seconds * 4 && JSON.stringify(value) !== JSON.stringify(expected);
+    tries++
+  ) {
     await new Promise((resolve) => setTimeout(resolve, 250));
     value = await page.evaluate(expression);
   }
@@ -260,6 +266,9 @@ const press = (label: string) =>
   page.evaluate(`${buttons}.find((button) => 
     (button.ariaLabel ?? button.textContent).includes(${JSON.stringify(label)})).click()`);
 const rows = `${labels}.filter((label) => label.includes('kilometres')).length`;
+const says = (text: string) => `document.body.innerText.includes('${text}')`;
+const byGround = says('Height of the ground under the route');
+const byGps = says('An estimate by GPS');
 const examplesNotice = `document.body.innerText.includes('Examples: these recordings are made up')`;
 
 try {
@@ -323,6 +332,11 @@ try {
       `the elevation profile is there, in ${unit}`,
     );
   await inUnits(1000, 'kilometres');
+  await becomes(byGround, true, 'its heights are those of the ground');
+  const credits = await page.evaluate(
+    `[...document.querySelectorAll('[role=link]')].some((link) => link.textContent === 'Terrain Tiles')`,
+  );
+  assert.equal(credits, true, 'the credit of the terrain tiles');
   await page.evaluate(`${profile}.scrollIntoView()`);
   await look('web-test-profile');
   const choose = (units: string) =>
@@ -369,6 +383,7 @@ try {
     'the notice is above the route',
   );
   assert.deepEqual(await readable(credit), [], 'no credit where there is no map');
+  await becomes(byGps, true, 'without a network the climb is one by GPS');
   while (styleRequests.length < 3) await new Promise((resolve) => setTimeout(resolve, 100));
   const [first = 0, second = 0, third = 0] = styleRequests;
   assert.ok(second - first > 1900 && third - second > 3900, `growing pauses: ${styleRequests}`);
@@ -377,10 +392,12 @@ try {
   assert.deepEqual(where(mapped), where(recording), 'the route has not moved');
   assert.deepEqual(await readable(credit), credit, 'the credit is back');
   assert.equal(await notice(), null);
+  await becomes(byGround, true, 'the heights of the ground come by themselves', 40);
 
   // With a server that takes the request and says nothing.
   await open('answers', '#/recordings/3');
   await wait('plain', small);
+  await becomes(byGps, true, 'the climb does not wait for the heights of the ground');
   down = 'nothing';
   assert.deepEqual(where(await wait('land', { ...small, routeStays: true })), where(recording));
 
@@ -404,6 +421,7 @@ try {
     becomes,
     look,
     asked: landAsked,
+    connected: (on) => (down = on ? 'nothing' : 'everything'),
   });
   assert.deepEqual(errors, [], 'the page logged errors');
 } catch (error) {

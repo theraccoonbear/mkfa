@@ -82,6 +82,8 @@ const everything = () => JSON.stringify(screen.toJSON());
 beforeEach(() => {
   jest.useFakeTimers({ now: T0 });
   mockLoad.mockReset().mockResolvedValue(geoid);
+  // The heights of the ground are in ground.test.tsx.
+  jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network'));
   setUnits('km');
 });
 afterEach(() => {
