@@ -254,7 +254,7 @@ try {
   await shows('The server cannot be reached.');
   await becomes(stored, [43, 0], 'still signed in');
   await press('Sign out');
-  await shows('The server could not be told.');
+  await shows('The server could not be told;');
   await look('account-offline');
   connected = true;
   await press('Continue with Google');
