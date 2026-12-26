@@ -73,7 +73,8 @@ export async function checkRecorder({
   const fixes = all('fix');
 
   // The test does not run for as long as the walk: the positions come with the time of the walk.
-  const began = Date.now();
+  // It begins later than any Start here, since a position from before Start is not stored.
+  const began = Date.now() + 3_600_000;
   await page.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
       const { watchPosition } = Geolocation.prototype;

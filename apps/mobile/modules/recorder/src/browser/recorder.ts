@@ -78,7 +78,8 @@ export function createBrowserRecorder(
     };
   }
 
-  function listen(running: Running, release: () => Promise<void>) {
+  function listen(running: Running, startedAt: number, release: () => Promise<void>) {
+    let first = true;
     let watch: number | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let awake: WakeLockSentinel | undefined;
@@ -91,8 +92,14 @@ export function createBrowserRecorder(
         (position) => {
           granted = true;
           clearTimeout(retry);
+          const fix = toFix(position, Date.now(), geoid);
+          // The browser may begin with a position it had before the segment. Only the first can be
+          // one: if later ones look older too, the clocks of receiver and device differ.
+          const old = first && fix.time < startedAt;
+          first = false;
+          if (old) return;
           current.heard = Date.now();
-          store.add(running, toFix(position, Date.now(), geoid)).then(
+          store.add(running, fix).then(
             () => (current.problem = undefined),
             // The error is dropped: nothing about a recording belongs in a log.
             () => (current.problem = 'storage'),
@@ -157,7 +164,8 @@ export function createBrowserRecorder(
   const record = async (begin: (now: number) => Promise<Running>) => {
     const release = await acquire();
     try {
-      listen(await begin(Date.now()), release);
+      const now = Date.now();
+      listen(await begin(now), now, release);
     } catch (error) {
       await release();
       throw error;
