@@ -24,7 +24,7 @@ MapLibre Native reports failed tiles only in its log.
 - After a failed tile or tile description the map keeps what it has. The style is asked for in the same way and set again with new names for its sources, because MapLibre keeps the tiles, also the failed ones, of a source whose name and description are unchanged.
 - In the browser the change from one style to the next applies only the differences (`setStyle` in `browserMap.ts`). A style that is built anew loads the route again too, and the map was shown without it for some 30 to 120 ms at each change.
 - In the background nothing is asked for. On return to the app the first request follows at once. On Android `setConnected` tells MapLibre the same; it also replaces MapLibre's own view of the network, so that requests fail and are reported when the phone is offline.
-- One line above the credit says that the map, or a part of it, is not available. It is announced once, also when a second screen with a map opens.
+- One line above the credit says that the map, or a part of it, is not available. It is announced once, also when a second screen with a map opens. On the recorder the numbers, this line and the credit follow one another instead of each having a fixed distance from an edge, and the map is at least as high as they are. When large text leaves too little room, the panel below scrolls, with its buttons first (#56).
 - The credit is hidden only while every map on the screen has the style without data. Whether tiles from the cache show is not known, so a map with gaps keeps it.
 
 Rejected: starting with the plain style and changing to the remote URL, which loses the cached map or removes the route during the request; bundled map data, which is M6.

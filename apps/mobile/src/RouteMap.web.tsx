@@ -1,8 +1,8 @@
 import type { LatLon } from '@mkfa/core';
 import type { Outline } from '@mkfa/core/land';
 import type { GeoJSONSource, Map } from 'maplibre-gl';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { createMap, setStyle, uncached, type Overlay } from './browserMap';
 import { bounds, toLineString, toMultiPoint } from './geo';
 import { parcelLayers, parcelShapes } from './land/shapes';
@@ -27,6 +27,7 @@ export function RouteMap({ route }: { route: readonly LatLon[] }) {
 /**
  * TrackMap for the browser: while `live` it follows the last point until it is
  * moved by hand; otherwise it shows the whole recording. `id` tells recordings apart.
+ * `above` is as in RouteMap.tsx.
  */
 export function TrackMap({
   stretches,
@@ -34,6 +35,7 @@ export function TrackMap({
   id,
   padding = routePadding,
   noticeTop,
+  above,
   corrected,
   parcels,
 }: {
@@ -42,6 +44,7 @@ export function TrackMap({
   id: number | undefined;
   padding?: Padding;
   noticeTop?: number;
+  above?: ReactNode;
   corrected?: Corrected | undefined;
   /** The parcels around the last point. */
   parcels?: readonly Outline[] | undefined;
@@ -53,6 +56,7 @@ export function TrackMap({
       lines={stretches}
       padding={padding}
       noticeTop={noticeTop}
+      above={above}
       live={live}
       id={id}
       markLast
@@ -101,6 +105,7 @@ function LineMap({
   padding: { top, right, bottom, left },
   noticeBottom,
   noticeTop,
+  above,
   live = false,
   id,
   markLast = false,
@@ -111,6 +116,7 @@ function LineMap({
   padding: Padding;
   noticeBottom?: number;
   noticeTop?: number | undefined;
+  above?: ReactNode;
   live?: boolean;
   id?: number | undefined;
   markLast?: boolean;
@@ -179,7 +185,14 @@ function LineMap({
   return (
     <>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
-      <MapNotice state={state} bottom={noticeBottom} top={noticeTop} />
+      {above === undefined ? (
+        <MapNotice state={state} bottom={noticeBottom} top={noticeTop} />
+      ) : (
+        <View style={styles.over} pointerEvents="box-none">
+          {above}
+          <MapNotice state={state} between />
+        </View>
+      )}
       {live && moved && (
         <Pressable accessibilityRole="button" style={styles.follow} onPress={() => setMoved(false)}>
           <Text style={styles.followText}>Follow</Text>
@@ -217,6 +230,7 @@ const drawing = (data: GeoJSON.GeoJSON, land: GeoJSON.GeoJSON): Overlay => ({
 });
 
 const styles = StyleSheet.create({
+  over: { flexGrow: 1, justifyContent: 'space-between', gap: 8, paddingBottom: 8 },
   follow: {
     position: 'absolute',
     top: 120,

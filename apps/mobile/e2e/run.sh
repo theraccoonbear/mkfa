@@ -31,7 +31,8 @@ EOF
 emulator=$!
 export PATH=$ANDROID_HOME/platform-tools:$PATH
 # Not killed at once: the emulator would leave its processes behind.
-trap 'adb emu kill >/dev/null 2>&1 || kill "$emulator" 2>/dev/null; wait "$emulator" || true' EXIT
+trap 'timeout 60 adb logcat -d -b main,system,crash,events >"$work/device.log" 2>&1 || true
+    adb emu kill >/dev/null 2>&1 || kill "$emulator" 2>/dev/null; wait "$emulator" || true' EXIT
 until timeout 5 adb wait-for-device; do
     kill -0 "$emulator" 2>/dev/null || { tail -n 40 "$work/emulator.log" >&2; exit 1; }
 done

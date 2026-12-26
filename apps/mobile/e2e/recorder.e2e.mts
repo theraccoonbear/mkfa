@@ -15,11 +15,13 @@ import {
   appPid,
   back,
   booted,
+  bounds,
   drawn,
   instrument,
   notifications,
   open,
   positionsInLog,
+  read,
   query,
   reachTiles,
   screenshot,
@@ -61,6 +63,57 @@ const feed = (from: number, to: number) =>
 const expected = (from: number, to: number, segment: number) =>
   track.slice(from, to).map((fix) => ({ segment, ...fix }));
 const kilometres = (points: number) => ((points * 1.5) / 1000).toFixed(2);
+/** With text of twice the size nothing on the recorder lies on something else (#56). */
+async function checkLargeText() {
+  const texts = [
+    `${kilometres(9)} km`,
+    '\\d:\\d\\d:\\d\\d',
+    'The map is not available.',
+    'Resume',
+    'Stop',
+  ];
+  try {
+    await shell('settings put system font_scale 2.0');
+    // The emulator ignores a rotation, so it gets a wide screen instead.
+    // 320 is the density of the emulator; 360 makes its screen 320 dp wide.
+    for (const density of [320, 360]) {
+      for (const turned of [0, 1]) {
+        await shell(`am force-stop ${APP}`);
+        await shell(`wm density ${density}`);
+        await shell(`wm size ${turned ? '1280x720' : '720x1280'}`);
+        await open();
+        await see('The recording was interrupted at .*');
+        const name = `large-text-${density}-${turned ? 'landscape' : 'portrait'}`;
+        try {
+          const size = turned ? 'cur=1280x720' : 'cur=720x1280';
+          await until(`the screen to have ${size}`, async () =>
+            (await shell('dumpsys window displays')).includes(size),
+          );
+          // The last to appear, which can move the others.
+          await read('The map is not available.');
+          const boxes = [];
+          for (const text of texts) boxes.push({ text, ...(await bounds(text)) });
+          for (const [i, a] of boxes.entries()) {
+            for (const b of boxes.slice(i + 1)) {
+              const apart =
+                a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+              assert(apart, `${name}: ${JSON.stringify(a)} lies on ${JSON.stringify(b)}`);
+            }
+          }
+        } finally {
+          await screenshot(name);
+        }
+      }
+    }
+  } finally {
+    await shell('wm size reset');
+    await shell('wm density reset');
+    await shell('settings put system font_scale 1.0');
+    await shell(`am force-stop ${APP}`);
+    await open();
+  }
+  await see('The recording was interrupted at .*');
+}
 const stateOf = (rows: readonly Row[]) => rows.map((row) => ({ ...row }));
 
 await booted();
@@ -215,6 +268,7 @@ test('after a stop by the user or a reboot the app says that it was interrupted'
   await open();
   await see('The recording was interrupted at .*');
   assert.deepEqual(stateOf(await storedFixes()), expected(220, 230, 0));
+  await checkLargeText();
 
   await tap('Resume');
   await see('Pause');

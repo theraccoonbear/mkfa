@@ -71,6 +71,16 @@ export async function instrument(name: string, args: Record<string, string> = {}
 export const see = (text: string) => instrument('Screen', { text });
 /** As `see`, but the text also has to have a size and be in view. */
 export const read = (text: string) => instrument('Screen', { text, readable: '1' });
+/** Where a text that can be read is on the screen, in pixels. */
+export async function bounds(text: string) {
+  const edges = /bounds=(\d+) (\d+) (\d+) (\d+)/
+    .exec(await read(text))
+    ?.slice(1)
+    .map(Number);
+  if (!edges) throw new Error(`no bounds of ${text}`);
+  const [left = 0, top = 0, right = 0, bottom = 0] = edges;
+  return { left, top, right, bottom };
+}
 export const tap = (text: string) => instrument('Screen', { text, tap: '1' });
 
 export const back = () => shell('input keyevent BACK');

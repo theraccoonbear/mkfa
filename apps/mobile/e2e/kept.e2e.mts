@@ -113,10 +113,10 @@ test('the size is said before, and a lost connection while loading', async () =>
   await goThere();
   await tap('Offline maps');
   await see('The area shown, .* km × .* km, in full detail: about \\d+ MB');
-  await drawn('kept-before');
+  await screenshot('kept-size');
   await tap('Keep this map');
   await see('Loading the map: \\d+%[\\s\\S]*No connection\\. It goes on by itself .*');
-  await screenshot('kept-interrupted');
+  await drawn('kept-interrupted');
 });
 
 test('after the app was closed the download goes on by itself, to its end', async () => {

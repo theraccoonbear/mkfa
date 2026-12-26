@@ -262,9 +262,12 @@ async function becomes(expression: string, expected: unknown, what: string, seco
 const buttons = `[...document.querySelectorAll('[role=button]')]
   .filter((button) => getComputedStyle(button).visibility === 'visible')`;
 const labels = `${buttons}.map((button) => button.ariaLabel ?? button.textContent)`;
-const press = (label: string) =>
-  page.evaluate(`${buttons}.find((button) => 
-    (button.ariaLabel ?? button.textContent).includes(${JSON.stringify(label)})).click()`);
+/** Waits for the button, since the screen that has it may still be opening. */
+async function press(label: string) {
+  const pressed = `((button) => (button?.click(), !!button))(${buttons}.find((button) =>
+    (button.ariaLabel ?? button.textContent).includes(${JSON.stringify(label)})))`;
+  await becomes(pressed, true, `the button "${label}" is there`);
+}
 const rows = `${labels}.filter((label) => label.includes('kilometres')).length`;
 const says = (text: string) => `document.body.innerText.includes('${text}')`;
 const byGround = says('Height of the ground under the route');
