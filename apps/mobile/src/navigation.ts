@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { BACKEND } from './account/backend';
 
 /** Every screen but the first has one parent, where "back" leads (ADR-1040). */
 export type Screen =
@@ -11,7 +12,9 @@ export type Screen =
   | { readonly name: 'examples' }
   | { readonly name: 'example'; readonly id: number }
   /** A GPX file that has been opened, before it is added. */
-  | { readonly name: 'import' };
+  | { readonly name: 'import' }
+  /** Only in a build with a backend (ADR-1028). */
+  | { readonly name: 'account' };
 
 export const HOME: Screen = Platform.OS === 'ios' ? { name: 'record' } : { name: 'map' };
 
@@ -35,6 +38,7 @@ export function parentOf(screen: Screen): Screen | undefined {
     case 'recording':
     case 'examples':
     case 'import':
+    case 'account':
       return { name: 'recordings' };
     case 'example':
       return { name: 'examples' };
@@ -63,6 +67,8 @@ export function pathOf(screen: Screen): string {
       return `examples/${screen.id}`;
     case 'import':
       return 'recordings/import';
+    case 'account':
+      return 'account';
   }
 }
 
@@ -72,6 +78,7 @@ export function screenAt(path: string): Screen {
   if (path === 'recordings') return { name: 'recordings' };
   if (path === 'recordings/import') return { name: 'import' };
   if (path === 'examples') return { name: 'examples' };
+  if (path === 'account' && BACKEND !== undefined) return { name: 'account' };
   const [, list, id] = /^(recordings|examples)\/(\d{1,15})$/.exec(path) ?? [];
   if (id === undefined) return HOME;
   return { name: list === 'examples' ? 'example' : 'recording', id: Number(id) };
