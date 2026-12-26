@@ -1,7 +1,4 @@
-import { minnesotaParcels } from './minnesota-parcels.ts';
-import { padUs } from './pad-us.ts';
-import type { LandSource } from './source.ts';
-import { wisconsinParcels } from './wisconsin-parcels.ts';
+import { minnesotaParcels, padUs, wisconsinParcels, type LandSource } from '@mkfa/core/land';
 
 /** Every source there is an adapter for, by id. Which ones are used is configuration. */
 export const LAND_SOURCES: Readonly<Record<string, (fetcher: typeof fetch) => LandSource>> = {
@@ -10,5 +7,8 @@ export const LAND_SOURCES: Readonly<Record<string, (fetcher: typeof fetch) => La
   'mn-metro-parcels': minnesotaParcels,
 };
 
-/** Only sources whose terms clearly allow this use (ADR-1008, ADR-1019). */
-export const DEFAULT_LAND_SOURCES = 'pad-us';
+export const DEFAULT_LAND_SOURCES = 'pad-us,wi-parcels,mn-metro-parcels';
+
+/** Names the program to the sources, which a web page cannot do. */
+export const landFetch: typeof fetch = (input, init) =>
+  fetch(input, { ...init, headers: { 'user-agent': 'land-lookup' } });

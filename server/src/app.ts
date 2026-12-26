@@ -1,9 +1,9 @@
 import { STATUS_CODES } from 'node:http';
+import type { LandSource } from '@mkfa/core/land';
 import { fastify, type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { addAuth, type AuthOptions } from './auth/routes.ts';
 import { landLookup } from './land/lookup.ts';
 import { addLandLookup } from './land/route.ts';
-import type { LandSource } from './land/source.ts';
 import type { Readiness } from './readiness.ts';
 import { addRecordings } from './recordings/routes.ts';
 

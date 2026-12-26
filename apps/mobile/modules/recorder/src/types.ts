@@ -1,4 +1,4 @@
-import type { ImportedRecording, SegmentedPoint } from '@mkfa/core';
+import type { ImportedRecording, SEGMENT_CAUSES, SegmentedPoint } from '@mkfa/core';
 
 /** The recordings on this device. Nothing in this file is specific to one platform. */
 export interface Recordings {
@@ -44,6 +44,15 @@ export interface Recorder extends Recordings {
   stop(): Promise<number | null>;
 }
 
+/** One position at a time, apart from any recording. */
+export interface Receiver {
+  access(): Promise<Access>;
+  /** Shows the system's question about the location alone, as far as it still shows it. */
+  requestLocation(): Promise<Access>;
+  /** Needs the precise location. Null when none arrives within about half a minute. */
+  position(): Promise<{ lat: number; lon: number; accuracy: number } | null>;
+}
+
 export interface Access {
   readonly location: 'precise' | 'approximate' | 'none';
   /** False when the system no longer shows its question, so that only its settings help. */
@@ -61,7 +70,11 @@ export interface RecorderState {
   /** The unfinished recording. */
   readonly recording?: Recording;
   /** Why a running recording stores nothing at the moment. */
-  readonly problem?: 'locationOff' | 'storage';
+  readonly problem?: 'locationOff' | 'storage' | 'denied' | 'noPosition';
+  /** Another page of the browser is recording, and only that one can pause or stop. */
+  readonly elsewhere?: boolean;
+  /** Recording ends when the screen turns off, and nothing keeps it on. */
+  readonly screenMayTurnOff?: boolean;
 }
 
 export interface Recording {
@@ -94,6 +107,8 @@ export interface Summary {
 /** A stretch between start, pause, resume and interruptions. */
 export interface RecordedSegment {
   readonly id: number;
+  /** What began it. */
+  readonly cause: (typeof SEGMENT_CAUSES)[number];
   readonly startedAt: number;
   /** Missing while it runs, and when it was cut off. */
   readonly endedAt?: number;

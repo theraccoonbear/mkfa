@@ -1,5 +1,16 @@
 import { describe, expect, test } from 'vitest';
-import { KILOMETRE, MILE, pace, routeStats, splits, type Point } from '../src/index.ts';
+import {
+  EMPTY_TRACK,
+  extendTrack,
+  KILOMETRE,
+  MILE,
+  pace,
+  routeStats,
+  splits,
+  trackSplits,
+  trackStats,
+  type Point,
+} from '../src/index.ts';
 import { destination, fix, track } from './track.ts';
 
 const near = (actual: number | undefined, expected: number, tolerance: number) => {
@@ -175,7 +186,53 @@ describe('splits', () => {
     near(sum(result.map((s) => s.movingTime)), stats.movingTime, 1e-6);
   });
 
+  test('the moving distance leaves out what is covered at rest', () => {
+    // 900 m moving, then 200 m in 1000 s: below 1 km/h.
+    const [first, last] = splits([fix(0, 0), fix(100, 900), fix(1100, 1100)]);
+    near(first?.movingDistance, 900, metresOff(900, 1));
+    expect(last?.movingDistance).toBe(0);
+  });
+
   test.each([0, -1, NaN])('a length of %s is refused', (length) => {
     expect(() => splits([], length)).toThrow(RangeError);
+  });
+});
+
+describe('a recording in stretches', () => {
+  const leg = (from: number, to: number, start: number, speed: number, segment: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => ({
+      ...fix(from + i, start + i * speed),
+      segment,
+    }));
+  // 700 m in 350 s, a pause of 10 minutes in which 5 km are covered, 1,500 m in 500 s,
+  // a loss of signal of 60 s, 100 s of rest.
+  const recording = extendTrack(EMPTY_TRACK, [
+    ...leg(0, 350, 0, 2, 1),
+    ...leg(950, 1450, 5700, 3, 2),
+    ...leg(1510, 1610, 7200, 0, 2),
+  ]);
+
+  test('nothing between them counts', () => {
+    const stats = trackStats(recording);
+    near(stats.distance, 2200, metresOff(2200, 850));
+    expect(stats.distance).toBeCloseTo(recording.distance, 9);
+    expect(stats.elapsedTime).toBe(950);
+    expect(stats.movingTime).toBe(850);
+  });
+
+  test('a split goes on after a pause without its time', () => {
+    const result = trackSplits(recording);
+    expect(result).toHaveLength(3);
+    // 700 m at 2 m/s and 300 m at 3 m/s; 1,000 m at 3 m/s; 200 m at 3 m/s and the rest.
+    near(result[0]?.movingTime, 350 + 100, 0.5);
+    near(result[1]?.movingTime, 1000 / 3, 0.5);
+    near(result[2]?.movingTime, 200 / 3, 0.5);
+    near(result[2]?.elapsedTime, 200 / 3 + 100, 0.5);
+  });
+
+  test('a single fix gives zeros and no splits', () => {
+    const one = extendTrack(EMPTY_TRACK, leg(0, 0, 0, 0, 1));
+    expect(trackStats(one)).toEqual(routeStats([]));
+    expect(trackSplits(one)).toEqual([]);
   });
 });

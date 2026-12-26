@@ -112,8 +112,31 @@ test('the style is asked for with growing pauses, and announced once', async () 
     await tick(1);
     if (fetchStyle.mock.calls.length > before) asked.push(second);
   }
-  expect(asked).toEqual([2, 6, 14, 30, 62, 122, 182, 242]);
+  expect(asked).toEqual([2, 6, 14, 30, 60, 90, 120, 150, 180, 210, 240]);
   expect(announce.mock.calls).toEqual([[MISSING]]);
+});
+
+test('a request that is given up counts towards the pause', async () => {
+  await tell('onDidFailLoadingMap');
+  await tell('onDidFinishLoadingStyle');
+  await tick(30);
+  expect(fetchStyle).toHaveBeenCalledTimes(4);
+  // Given up after 20 s, as when the answer takes too long.
+  fetchStyle.mockImplementation(
+    (_, init) =>
+      new Promise((_, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(new Error('given up'))),
+      ),
+  );
+  await tick(30);
+  expect(fetchStyle).toHaveBeenCalledTimes(5);
+  answer();
+  await tick(29);
+  expect(fetchStyle).toHaveBeenCalledTimes(5);
+  expect(shown().sources).toEqual({});
+  await tick(1);
+  expect(fetchStyle).toHaveBeenCalledTimes(6);
+  expect(Object.values(shown().sources)).toEqual([remote.sources.tiles]);
 });
 
 test('a second map without the style is not announced again', async () => {

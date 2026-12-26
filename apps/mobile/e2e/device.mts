@@ -5,12 +5,14 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { HOST, land } from './stand-in.mts';
+import { hasPosition } from './log.mts';
+import { HOST, land, TERRAIN_HOST } from './stand-in.mts';
 
 const run = promisify(execFile);
 export const APP = 'io.github.theraccoonbear.mkfa';
 const TESTS = `${APP}.recorder.test`;
 const DATABASE = `/data/data/${APP}/no_backup/recordings.db`;
+const COPY = '/data/local/tmp/recordings-copy';
 
 export async function adb(...args: string[]): Promise<string> {
   const { stdout } = await run('adb', args, { maxBuffer: 1 << 28, timeout: 600_000 });
@@ -43,9 +45,12 @@ export async function booted(): Promise<void> {
     async () => (await shell('getprop sys.boot_completed')) === '1',
     300,
   );
-  await adb('root');
-  await adb('wait-for-device');
-  await until('root', async () => (await shell('id -u')) === '0');
+  // Asked again: right after a boot the connection can be closed or the device offline.
+  await until('root', async () => {
+    if ((await shell('id -u')) === '0') return true;
+    await adb('root');
+    return false;
+  });
   // A slow machine makes the system itself miss its deadlines; the dialog would cover the app.
   await shell('settings put global hide_error_dialogs 1');
   await shell('wm dismiss-keyguard');
@@ -63,6 +68,18 @@ export async function instrument(name: string, args: Record<string, string> = {}
 
 /** `text` is a regular expression for the whole text. */
 export const see = (text: string) => instrument('Screen', { text });
+/** As `see`, but the text also has to have a size and be in view. */
+export const read = (text: string) => instrument('Screen', { text, readable: '1' });
+/** Where a text that can be read is on the screen, in pixels. */
+export async function bounds(text: string) {
+  const edges = /bounds=(\d+) (\d+) (\d+) (\d+)/
+    .exec(await read(text))
+    ?.slice(1)
+    .map(Number);
+  if (!edges) throw new Error(`no bounds of ${text}`);
+  const [left = 0, top = 0, right = 0, bottom = 0] = edges;
+  return { left, top, right, bottom };
+}
 export const tap = (text: string) => instrument('Screen', { text, tap: '1' });
 
 export const back = () => shell('input keyevent BACK');
@@ -107,6 +124,21 @@ export async function whiteness(left: number, top: number, right: number, bottom
     if (colour.every((value) => value === 0xff)) white++;
   });
   return white / ((right - left) * (bottom - top));
+}
+
+/** Waits until the outline of a parcel is on the map, above the row `bottom` of the screen. */
+export async function outlined(what: string, bottom: number): Promise<void> {
+  try {
+    await until(what, async () => {
+      let dark = 0;
+      await pixels([0, 180, 720, bottom], (_x, _y, colour) => {
+        if (near(colour, [0x21, 0x25, 0x29])) dark++;
+      });
+      return dark > 1000;
+    });
+  } finally {
+    await screenshot(what.replaceAll(' ', '-'));
+  }
 }
 
 /** The part of the map that neither the numbers nor the buttons cover. */
@@ -166,8 +198,12 @@ export async function standIn(directory: string): Promise<() => Promise<() => vo
     '-subject_hash_old',
   ]);
   const hosts = join(directory, 'hosts');
-  await writeFile(hosts, `127.0.0.1 localhost ${HOST}\n`);
+  const names = [HOST, TERRAIN_HOST, 'services.arcgis.com', 'services3.arcgis.com'];
+  await writeFile(hosts, `127.0.0.1 localhost ${names.join(' ')}\n`);
   const work = '/data/local/tmp/tiles';
+  // What an earlier call has put there would point to files that are gone.
+  await shell(`umount /system/etc/hosts; for pid in $(pidof zygote64 zygote); do nsenter \
+    --mount=/proc/$pid/ns/mnt -- umount /apex/com.android.conscrypt/cacerts; done; true`);
   await shell(`rm -rf ${work}; mkdir -p ${work}`);
   await shell(`cp -r /apex/com.android.conscrypt/cacerts ${work}/cacerts`);
   await adb('push', hosts, `${work}/hosts`);
@@ -200,11 +236,11 @@ async function serveTiles(directory: string): Promise<() => void> {
   return () => void server.kill();
 }
 
-/** Lines of the log with a position of the walks, which all are at Devil's Lake. */
+/** Lines of the log with a position of the walks. */
 export async function positionsInLog(): Promise<string[]> {
   const log = await adb('logcat', '-d', '-b', 'main,system,crash,events');
   if (!log.includes(APP)) throw new Error('the log does not cover the app');
-  return log.split('\n').filter((line) => /43\.4\d{4}|89\.7\d{4}/.test(line));
+  return log.split('\n').filter(hasPosition);
 }
 
 export const notifications = () => shell('dumpsys notification --noredact');
@@ -246,16 +282,33 @@ export async function replaceDatabase(file: string): Promise<void> {
   await shell(`restorecon ${DATABASE}`);
 }
 
+/**
+ * Copies the app's database and its write-ahead log on the device. The app is
+ * paused meanwhile: a checkpoint between the two copies would leave a database
+ * and a log that do not belong together. One command on the device, so that the
+ * app goes on also when the connection breaks. Done again when the app has
+ * started or ended meanwhile, because a new process is not paused.
+ */
+const copyDatabase = () =>
+  shell(`trap '[ -z "$pid" ] || kill -CONT $pid 2>/dev/null' EXIT
+    while
+      rm -rf ${COPY}
+      mkdir ${COPY} || exit 1
+      pid=$(pidof ${APP})
+      [ -z "$pid" ] || kill -STOP $pid
+      cp ${DATABASE} ${COPY}/copy.db || exit 1
+      # Without a log everything is in the database file.
+      [ ! -e ${DATABASE}-wal ] || cp ${DATABASE}-wal ${COPY}/copy.db-wal || exit 1
+      [ -z "$pid" ] || kill -CONT $pid
+      [ "$(pidof ${APP})" != "$pid" ]
+    do :; done`);
+
 /** Reads a copy of the app's database, with its write-ahead log. */
 export async function query<T>(sql: string): Promise<T[]> {
   const directory = await mkdtemp(join(tmpdir(), 'recordings-'));
   try {
-    for (const suffix of ['', '-wal']) {
-      await adb('pull', DATABASE + suffix, join(directory, `copy.db${suffix}`)).catch((error) => {
-        // Without a log everything is in the database file.
-        if (suffix === '') throw error;
-      });
-    }
+    await copyDatabase();
+    await adb('pull', `${COPY}/.`, directory);
     const database = new DatabaseSync(join(directory, 'copy.db'));
     try {
       return database.prepare(sql).all() as T[];

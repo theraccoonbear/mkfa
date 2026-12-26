@@ -13,4 +13,6 @@ Merging is pre-authorised, so the gate must hold without a person watching. GitH
 
 ## Consequences
 
-The rule is versioned and tested with the code. GitHub itself does not stop a merge made another way.
+The rule is versioned and tested with the code.
+
+Since 2026-12-25 a ruleset on `main` backs it up: GitHub requires a pull request and a passing `gate`, refuses force-pushes and deletion, and lets nobody bypass this. It does not require the branch to be up to date with `main`, and it does not run `make` and `make test` on the head. Only the script does that, so it remains the way to merge.

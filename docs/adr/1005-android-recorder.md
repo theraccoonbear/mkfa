@@ -31,6 +31,8 @@ ADR-0001 asks for a native recorder that stores each fix before JavaScript sees 
 
 Altitude is in metres above the WGS84 ellipsoid, not sea level. The difference follows from the position, so nothing is lost. Fixes are not filtered.
 
+**A fix from before the segment** is not stored (#75), as in the browser (ADR-1059). It is recognised by [`getElapsedRealtimeNanos`](https://developer.android.com/reference/android/location/Location#getElapsedRealtimeNanos()), not by its time, which comes from another clock than the start of the segment. Android 16 hands a new listener an old location only for intervals of [more than 30 s](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/services/core/java/com/android/server/location/provider/LocationProviderManager.java), so this is a precaution against a fix on its way at Start and against other versions.
+
 **Gaps.** A pause and an interruption each begin a new segment. Within a segment, `extendTrack` in `packages/core` cuts where two fixes are more than 15 s apart, the window of ADR-1002. Nothing is drawn or counted between the pieces. This differs from ADR-1002, where a gap is a straight line: that rule stays for a route given as one list of points, whose sampling is unknown. Elapsed time leaves pauses out and counts interruptions.
 
 **Permissions** are requested when a recording starts, after a sentence that says why. Approximate location is refused, because it is useless for a route. A refused notification does not stop a recording; the app mentions it. `blockedPermissions` in `app.json` removes the permissions of the template that nothing uses.
@@ -44,7 +46,7 @@ Altitude is in metres above the WGS84 ellipsoid, not sea level. The difference f
 ## Consequences
 
 - The first fix can take a while, and indoors there may be none.
-- Until sync (M4) or export (M3), recordings are lost with the phone or the app.
+- Until sync (M4), recordings are lost with the phone, unless they were shared before. When the app is uninstalled, Android 10 and later offers to keep its data ([`hasFragileUserData`](https://developer.android.com/reference/android/R.attr#hasFragileUserData), #108), and the app installed again has the recordings. The box is not ticked by itself; whoever leaves it so loses them. Kept data belongs to the app's signing key: an app signed with another key cannot be installed until they are removed.
 - An interruption is only as short as the system's restart delay, and some vendors do not restart services at all.
 - Mock locations take neither the wake lock nor the radio, so accuracy, battery use and sleep are checked by hand on a phone.
 - Older Android versions than 16 are not tested.

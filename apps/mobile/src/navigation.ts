@@ -1,12 +1,19 @@
+import { Platform } from 'react-native';
+
 /** Every screen but the first has one parent, where "back" leads (ADR-1040). */
 export type Screen =
+  /** The first screen in the browser and on Android (ADR-1058, ADR-1094). */
+  | { readonly name: 'map' }
   | { readonly name: 'record' }
   | { readonly name: 'recordings' }
   | { readonly name: 'recording'; readonly id: number }
+  /** The made-up recordings, apart from the real ones. */
+  | { readonly name: 'examples' }
+  | { readonly name: 'example'; readonly id: number }
   /** A GPX file that has been opened, before it is added. */
   | { readonly name: 'import' };
 
-export const HOME: Screen = { name: 'record' };
+export const HOME: Screen = Platform.OS === 'ios' ? { name: 'record' } : { name: 'map' };
 
 export interface Navigation {
   readonly screen: Screen;
@@ -19,13 +26,18 @@ export interface Navigation {
 
 export function parentOf(screen: Screen): Screen | undefined {
   switch (screen.name) {
-    case 'record':
+    case 'map':
       return undefined;
+    case 'record':
+      return HOME.name === 'record' ? undefined : HOME;
     case 'recordings':
       return HOME;
     case 'recording':
+    case 'examples':
     case 'import':
       return { name: 'recordings' };
+    case 'example':
+      return { name: 'examples' };
   }
 }
 
@@ -37,12 +49,18 @@ export function lineage(screen: Screen): Screen[] {
 
 export function pathOf(screen: Screen): string {
   switch (screen.name) {
-    case 'record':
+    case 'map':
       return '';
+    case 'record':
+      return HOME.name === 'record' ? '' : 'record';
     case 'recordings':
       return 'recordings';
     case 'recording':
       return `recordings/${screen.id}`;
+    case 'examples':
+      return 'examples';
+    case 'example':
+      return `examples/${screen.id}`;
     case 'import':
       return 'recordings/import';
   }
@@ -50,8 +68,11 @@ export function pathOf(screen: Screen): string {
 
 /** The first screen for a path that means nothing. */
 export function screenAt(path: string): Screen {
+  if (path === 'record') return { name: 'record' };
   if (path === 'recordings') return { name: 'recordings' };
   if (path === 'recordings/import') return { name: 'import' };
-  const id = /^recordings\/(\d{1,15})$/.exec(path)?.[1];
-  return id === undefined ? HOME : { name: 'recording', id: Number(id) };
+  if (path === 'examples') return { name: 'examples' };
+  const [, list, id] = /^(recordings|examples)\/(\d{1,15})$/.exec(path) ?? [];
+  if (id === undefined) return HOME;
+  return { name: list === 'examples' ? 'example' : 'recording', id: Number(id) };
 }

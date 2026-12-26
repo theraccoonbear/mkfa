@@ -28,10 +28,10 @@ test('missing database settings are all named', () => {
   );
 });
 
-test('only PAD-US is used unless LAND_SOURCES says otherwise', () => {
+test('every land source is used unless LAND_SOURCES says otherwise', () => {
   const read = (env: Record<string, string>) =>
     readLandSources(env, Object.keys(LAND_SOURCES), DEFAULT_LAND_SOURCES);
-  expect(read({ LAND_SOURCES: '' })).toEqual(['pad-us']);
+  expect(read({ LAND_SOURCES: '' })).toEqual(Object.keys(LAND_SOURCES));
   expect(read({ LAND_SOURCES: 'pad-us, wi-parcels' })).toEqual(['pad-us', 'wi-parcels']);
   expect(() => read({ LAND_SOURCES: 'toString' })).toThrow('LAND_SOURCES');
 });

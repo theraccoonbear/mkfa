@@ -1,7 +1,7 @@
+import { minnesotaParcels } from '@mkfa/core/land';
 import { expect, test } from 'vitest';
+import { isPublicBody } from '../../../packages/core/src/land/minnesota-public-bodies.ts';
 import { landLookup } from '../../src/land/lookup.ts';
-import { minnesotaParcels } from '../../src/land/minnesota-parcels.ts';
-import { isPublicBody } from '../../src/land/minnesota-public-bodies.ts';
 import { recordingLogger } from '../logs.ts';
 import { LANDMARKS } from './landmarks.ts';
 import { fetchFrom, replay } from './replay.ts';

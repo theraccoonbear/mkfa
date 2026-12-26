@@ -1,31 +1,54 @@
 import { useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { recorder, type Access } from '../../modules/recorder';
+import { recorder, type Access, type Fix } from '../../modules/recorder';
 import { Attribution } from '../Attribution';
 import { Button } from '../Button';
+import { formatRadius } from '../format';
 import { summarize } from '../history/summary';
+import { ParcelLine, useParcelHere } from '../land/ParcelHere';
 import { Numbers } from '../Numbers';
 import { TrackMap } from '../RouteMap';
-import { blockerOf, explanations, type Blocker } from './access';
+import { readSetting, writeSetting } from '../setting';
+import { useUnits } from '../units';
+import { blockerOf, type Blocker } from './access';
+import { AppLink } from './AppLink';
 import { elapsedMs } from './elapsed';
+import type { Shown } from './read';
 import { RecordingUnavailable } from './RecordingUnavailable';
+import { beforeStart, cutOffBy, explanations, failure } from './texts';
 import { useRecording } from './useRecording';
 
-export function RecordScreen({ openRecordings }: { openRecordings: () => void }) {
+const EXPLAINED = 'recording-explained';
+
+interface Ways {
+  readonly openRecordings: () => void;
+  /** To the map, where that is the first screen. */
+  readonly openMap?: (() => void) | undefined;
+}
+
+export function RecordScreen({ openRecordings, openMap }: Ways) {
   return recorder.available ? (
-    <Recorder openRecordings={openRecordings} />
+    <Recorder openRecordings={openRecordings} openMap={openMap} />
   ) : (
     <RecordingUnavailable openRecordings={openRecordings} />
   );
 }
 
-function Recorder({ openRecordings }: { openRecordings: () => void }) {
+function Recorder({ openRecordings, openMap }: Ways) {
   const insets = useSafeAreaInsets();
+  const units = useUnits();
   const { state, shown, now, failed, act, show } = useRecording();
   const [blocked, setBlocked] = useState<{ by: Blocker; canAskAgain: boolean }>();
   const [notice, setNotice] = useState<string>();
   const [access, setAccess] = useState<Access>();
+  const [room, setRoom] = useState(0);
+  const [needed, setNeeded] = useState(0);
+
+  const parcel = useParcelHere(
+    state?.status === 'recording' && !state.elsewhere ? recent(shown) : undefined,
+    now,
+  );
 
   /** Starts or resumes, once nothing is in the way. */
   const begin = (asked: boolean) =>
@@ -33,7 +56,8 @@ function Recorder({ openRecordings }: { openRecordings: () => void }) {
       setNotice(undefined);
       const answer = asked ? await recorder.requestAccess() : await recorder.access();
       setAccess(answer);
-      const by = blockerOf(answer, asked);
+      if (asked) writeSetting(EXPLAINED, 'yes');
+      const by = blockerOf(answer, asked, readSetting(EXPLAINED) !== undefined);
       setBlocked(by && { by, canAskAgain: answer.canAskAgain });
       if (by) return;
       // Asked again at each action: a second tap arrives after the first one has worked.
@@ -68,15 +92,28 @@ function Recorder({ openRecordings }: { openRecordings: () => void }) {
     return act(async () => show(null));
   };
 
-  if (!state) return failed ? <Text style={styles.failed}>{FAILED}</Text> : null;
-  const { status, problem } = state;
+  if (!state) return failed ? <Text style={styles.failed}>{failure}</Text> : null;
+  const { status, problem, elsewhere = false } = state;
   const running = status === 'recording';
+  const accuracy = shown?.last?.accuracy ?? 0;
   const messages = [
-    failed && FAILED,
+    failed && failure,
+    ...(status === 'idle' && !blocked ? beforeStart : []),
+    elsewhere &&
+      'Another tab or window of this browser is recording this route. Pause or stop it there.',
     status === 'interrupted' && interruption(shown?.last?.time),
     problem === 'locationOff' && 'Location is switched off: nothing is being recorded.',
     problem === 'storage' &&
       'The route cannot be saved: nothing is being recorded. Is the storage full?',
+    problem === 'denied' &&
+      'The browser no longer allows this page your location: nothing is being recorded.',
+    problem === 'noPosition' &&
+      'No position is arriving: nothing is being recorded until one does. This works best outdoors.',
+    running && state.screenMayTurnOff && 'Keep the screen on: this browser does not do it for you.',
+    running &&
+      accuracy > ROUGH_M &&
+      `The position is only accurate to about ${formatRadius(accuracy, units)}, so the route and its distance ` +
+        'are not reliable. A phone outdoors does better than a computer.',
     running &&
       !problem &&
       !shown?.last &&
@@ -95,24 +132,34 @@ function Recorder({ openRecordings }: { openRecordings: () => void }) {
           stretches={shown?.track.stretches ?? []}
           live={status !== 'idle'}
           id={shown?.recording.id}
+          parcels={parcel.outlines}
+          above={
+            <View style={{ paddingTop: insets.top + 12 }} pointerEvents="box-none">
+              {shown && (
+                <Numbers
+                  distance={shown.track.distance}
+                  duration={elapsedMs(shown.recording, running ? now : (shown.last?.time ?? 0))}
+                  style={styles.numbers}
+                />
+              )}
+            </View>
+          }
         />
-        {shown && (
-          <Numbers
-            distance={shown.track.distance}
-            duration={elapsedMs(shown.recording, running ? now : (shown.last?.time ?? 0))}
-            style={[styles.numbers, { top: insets.top + 12 }]}
-          />
-        )}
         <View
-          style={[styles.attribution, { left: insets.left, right: insets.right }]}
+          style={[styles.attribution, { marginLeft: insets.left, marginRight: insets.right }]}
           pointerEvents="box-none"
         >
           <Attribution />
         </View>
       </View>
-      <View
-        style={[
+      <ScrollView
+        style={styles.below}
+        onLayout={({ nativeEvent }) => setRoom(nativeEvent.layout.height)}
+        onContentSizeChange={(_, height) => setNeeded(height)}
+        contentContainerStyle={[
           styles.panel,
+          // Otherwise large text would push the buttons out of view.
+          needed > room + 1 && styles.buttonsFirst,
           {
             paddingLeft: insets.left + 12,
             paddingRight: insets.right + 12,
@@ -120,33 +167,49 @@ function Recorder({ openRecordings }: { openRecordings: () => void }) {
           },
         ]}
       >
-        {messages.map((message) => (
-          <Text key={message} style={styles.message}>
-            {message}
-          </Text>
-        ))}
+        <View style={styles.messages}>
+          {messages.map((message) => (
+            <Text key={message} style={styles.message}>
+              {message}
+            </Text>
+          ))}
+          {status === 'idle' && !blocked && <AppLink />}
+          {!blocked && !elsewhere && (
+            <ParcelLine parcel={parcel} status={status} accuracy={accuracy} />
+          )}
+        </View>
         <View style={styles.buttons}>
           {blocked && <Remedy {...blocked} ask={() => begin(true)} />}
           {status === 'idle' && !blocked && <Button label="Start" onPress={() => begin(false)} />}
-          {running && <Button label="Pause" onPress={pause} plain />}
+          {running && !elsewhere && <Button label="Pause" onPress={pause} plain />}
           {(status === 'paused' || status === 'interrupted') && !blocked && (
             <Button label="Resume" onPress={() => begin(false)} />
           )}
-          {status !== 'idle' && <Button label="Stop" onPress={stop} plain={!running} />}
+          {status !== 'idle' && !elsewhere && (
+            <Button label="Stop" onPress={stop} plain={!running} />
+          )}
           {blocked && <Button label="Not now" onPress={() => setBlocked(undefined)} plain />}
           {!blocked && <Button label="Recordings" onPress={openHistory} plain />}
+          {!blocked && openMap && <Button label="Map" onPress={openMap} plain />}
         </View>
-      </View>
+      </ScrollView>
     </View>
   );
 }
 
-const FAILED = 'The recorder does not answer.';
+/** The last fix, unless it is from long before the recording was started or resumed. */
+function recent(shown: Shown | undefined): Fix | undefined {
+  const since = shown?.recording.segments.at(-1)?.startedAt ?? 0;
+  return shown?.last && shown.last.time > since - 60_000 ? shown.last : undefined;
+}
+
+/** Metres from which on an accuracy is worth a warning. */
+const ROUGH_M = 100;
 
 function interruption(lastFix: number | undefined): string {
   const until = lastFix === undefined ? '' : ` at ${new Date(lastFix).toLocaleTimeString()}`;
   return (
-    `The recording was interrupted${until}: the app was closed or the device restarted. ` +
+    `The recording was interrupted${until}: ${cutOffBy}. ` +
     'What was recorded until then is kept. Resume or stop it.'
   );
 }
@@ -158,7 +221,8 @@ function Remedy({ by, canAskAgain, ask }: { by: Blocker; canAskAgain: boolean; a
     return <Button label="Location settings" onPress={() => recorder.openLocationSettings()} />;
   }
   if (by === 'ask') return <Button label="Continue" onPress={ask} />;
-  return canAskAgain ? (
+  // No page can open the settings of its browser, but asking again finds out what they say now.
+  return canAskAgain || Platform.OS === 'web' ? (
     <Button label="Ask again" onPress={ask} />
   ) : (
     <Button label="App settings" onPress={() => Linking.openSettings()} />
@@ -167,10 +231,10 @@ function Remedy({ by, canAskAgain, ask }: { by: Blocker; canAskAgain: boolean; a
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  map: { flex: 1 },
+  // At least as high as what lies on it: with large text the panel below gives way and scrolls.
+  map: { flexGrow: 1 },
   failed: { marginTop: 96, textAlign: 'center' },
   numbers: {
-    position: 'absolute',
     alignSelf: 'center',
     maxWidth: '94%',
     paddingHorizontal: 16,
@@ -178,8 +242,11 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: 'white',
   },
-  attribution: { position: 'absolute', bottom: 0, alignItems: 'flex-end' },
-  panel: { gap: 12, paddingTop: 12, backgroundColor: 'white' },
+  attribution: { alignItems: 'flex-end' },
+  below: { flexGrow: 0, backgroundColor: 'white' },
+  panel: { gap: 12, paddingTop: 12 },
+  buttonsFirst: { flexDirection: 'column-reverse' },
+  messages: { gap: 12 },
   message: { color: 'black', fontSize: 15 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
 });

@@ -15,10 +15,15 @@ interface Tools {
 const START = Date.UTC(2026, 4, 1, 12);
 const STEP = 1.5;
 
-/** A straight walk of 1.5 m/s in Devil's Lake State Park, one point a second: computed, not recorded. */
-function walk(points: number): string {
+/**
+ * A straight walk of 1.5 m/s in Devil's Lake State Park, one point a second: computed, not
+ * recorded. `aside` moves a point by so many metres to the south-east.
+ */
+function walk(points: number, aside: (i: number) => number = () => 0): string {
   const lines = Array.from({ length: points }, (_, i) => {
-    const { lat2, lon2 } = geodesic.Geodesic.WGS84.Direct(43.418, -89.745, 60, i * STEP);
+    const way = geodesic.Geodesic.WGS84.Direct(43.418, -89.745, 60, i * STEP);
+    if (way.lat2 === undefined || way.lon2 === undefined) throw new Error('no point');
+    const { lat2, lon2 } = geodesic.Geodesic.WGS84.Direct(way.lat2, way.lon2, 150, aside(i));
     const time = new Date(START + i * 1000).toISOString();
     return `<trkpt lat="${lat2}" lon="${lon2}"><ele>${(290 + (i % 60) / 4).toFixed(2)}</ele><time>${time}</time></trkpt>`;
   });
@@ -89,6 +94,35 @@ export async function checkGpx({ page, press, becomes, look }: Tools): Promise<v
   const distance = await page.evaluate(kilometres);
   await press('Add to recordings');
   await becomes(kilometres, distance, 'the added recording is shown');
+  await press('Delete recording');
+  await press('Delete');
+
+  // A receiver that is 300 m off for 12 points, and then slides away and comes back at once.
+  const flaw = (i: number) =>
+    i >= 300 && i < 312 ? 300 : i >= 600 && i < 620 ? (i - 599) * 20 : 0;
+  const bad = walk(900, flaw);
+  await choose(bad);
+  const real = `${((899 * STEP) / 1000).toFixed(2)} km`;
+  await becomes(kilometres, real, 'the length of the walk without the errors');
+  await press('Add to recordings');
+  await becomes(text('32 of 900 points corrected'), true, 'it says how many are corrected');
+  await both('judged');
+  const toggle = () => page.evaluate(`document.querySelector('[role=switch]').click()`);
+  await toggle();
+  await becomes(text('left out, ●'), true, 'it says what was done with them');
+  assert.equal(await page.evaluate(kilometres), real, 'the numbers stay');
+  await both('received');
+  await toggle();
+  await press('Download as GPX');
+  await becomes(text('900 points as received, not corrected'), true, 'the file is not corrected');
+  await page.evaluate('delete window.downloaded');
+  await press('Download file');
+  await becomes('typeof window.downloaded', 'string', 'the file is downloaded');
+  const places = (content: string) =>
+    readGpx(content).tracks.flatMap(({ segments }) =>
+      segments.flat().map(({ lat, lon, time }) => [lat, lon, time]),
+    );
+  assert.deepEqual(places(String(await page.evaluate('window.downloaded'))), places(bad));
   await press('Delete recording');
   await press('Delete');
 

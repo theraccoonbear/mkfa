@@ -1,6 +1,9 @@
 # mkfa
 
-A route tracker for iOS and Android with land-ownership lookup. Early development: nothing to install yet.
+A route tracker for iOS and Android with land-ownership lookup. Early development.
+
+- **Android:** [the latest build](https://github.com/theraccoonbear/mkfa/releases/latest), replaced after every green CI run of `main` ([ADR-1106](docs/adr/1106-latest-android-build-as-a-release.md)). Update by installing over the app; uninstalling deletes the recordings unless Android is told to keep the app's data
+- **Browser:** <https://theraccoonbear.github.io/mkfa/>
 
 Needs Docker, make and git.
 
@@ -39,7 +42,7 @@ scripts/ios.sh scripts/ios-smoke.sh build/ios/mkfa-simulator.zip
 
 ## Browser build
 
-The app without recording, showing a made-up route and a history of made-up recordings. `main` is live at <https://theraccoonbear.github.io/mkfa/>; each pull request from a branch of this repository gets a preview, linked in a comment ([ADR-1010](docs/adr/1010-web-previews-on-github-pages.md)).
+The app for the browser. It records while the page is open and the screen on, and keeps the recordings in the browser ([ADR-1059](docs/adr/1059-recording-in-the-browser.md)). `main` is live at <https://theraccoonbear.github.io/mkfa/>; each pull request from a branch of this repository gets a preview, linked in a comment ([ADR-1010](docs/adr/1010-web-previews-on-github-pages.md)).
 
 ```sh
 make web        # build/web, to be served under /mkfa/; MKFA_WEB_BASE=/other changes the path
@@ -72,7 +75,7 @@ The image has the commands `serve` (default), `migrate` and `healthcheck [PATH]`
 | `SERVE_USER`, `SERVE_PASSWORD` | Required by `migrate`: the role `serve` connects as, which `migrate` creates and updates ([ADR-1017](docs/adr/1017-serve-has-its-own-database-role.md)) |
 | `HOST`, `PORT` | Listening address, default `0.0.0.0` and `3000` |
 | `LOG_LEVEL` | Default `info` |
-| `LAND_SOURCES` | Default `pad-us`; read [ADR-1008](docs/adr/1008-land-sources.md) before adding `wi-parcels` and [ADR-1019](docs/adr/1019-minnesota-parcels.md) before adding `mn-metro-parcels` |
+| `LAND_SOURCES` | Default `pad-us,wi-parcels,mn-metro-parcels`, which are all there are ([ADR-1008](docs/adr/1008-land-sources.md), [ADR-1019](docs/adr/1019-minnesota-parcels.md)) |
 | `TRUSTED_PROXIES` | Addresses or CIDR ranges of the proxy in front, as the server sees them. Without it all clients behind a proxy share one rate limit |
 | `AUTH_BASE_URL`, `AUTH_REDIRECTS` | Required once a provider has keys: the public origin of the server, and the exact URLs of the app and the web build that a sign-in may return to |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and the same for `FACEBOOK` and `GITHUB` | Optional; a provider with both is offered for signing in ([ADR-1014](docs/adr/1014-sign-in-with-providers.md)) |

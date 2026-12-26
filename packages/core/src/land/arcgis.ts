@@ -1,14 +1,32 @@
-import type { LatLon } from '@mkfa/core';
-import { ExpiringCache } from '../expiring-cache.ts';
-import { SafeError } from '../log.ts';
+import type { LatLon } from '../latlon.ts';
+import { SafeError } from '../safe-error.ts';
+import { ExpiringCache } from './expiring-cache.ts';
 import { dayOf } from './fields.ts';
+import { toOutline, type Outline } from './outline.ts';
 
 /** Room for the largest pages seen (105 kB) and for a building with hundreds of parcels. */
 const MAX_BYTES = 512 * 1024;
 const MAX_ATTRIBUTION = 1000;
 const INFO_MS = 60 * 60 * 1000;
+/**
+ * WGS 84, which the service generalises by at most 0.00001 degrees: 1.1 m from north to south,
+ * less from east to west. Rounding to six places adds 0.06 m. Parameters of
+ * https://developers.arcgis.com/rest/services-reference/enterprise/query-feature-service-layer/
+ */
+const OUTLINE = {
+  returnGeometry: 'true',
+  outSR: '4326',
+  geometryPrecision: '6',
+  maxAllowableOffset: '0.00001',
+};
 
 export type Attributes = Readonly<Record<string, unknown>>;
+
+/** A record of a layer; `outline` only when it was asked for and could be had. */
+export interface Feature {
+  readonly attributes: Attributes;
+  readonly outline: Outline | undefined;
+}
 
 export interface LayerInfo {
   /** Day of the last change of the data, YYYY-MM-DD. */
@@ -70,12 +88,32 @@ export class ArcgisLayer {
     return day;
   }
 
-  /** The attributes of every feature that covers the point, with coded values spelled out. */
+  /**
+   * Every feature that covers the point, with coded values spelled out. When the service refuses
+   * the outlines or they are too large, the features come without them.
+   */
   async at(
+    point: LatLon,
+    fields: readonly string[],
+    signal: AbortSignal,
+    outlines = false,
+  ): Promise<Feature[]> {
+    if (outlines) {
+      try {
+        return await this.#askAt(point, fields, signal, OUTLINE);
+      } catch (err) {
+        if (!(err instanceof SafeError)) throw err;
+      }
+    }
+    return this.#askAt(point, fields, signal, { returnGeometry: 'false' });
+  }
+
+  async #askAt(
     { lat, lon }: LatLon,
     fields: readonly string[],
     signal: AbortSignal,
-  ): Promise<Attributes[]> {
+    geometry: Record<string, string>,
+  ): Promise<Feature[]> {
     const answer = await this.#request(
       '/query',
       {
@@ -86,7 +124,7 @@ export class ArcgisLayer {
         inSR: '4326',
         spatialRel: 'esriSpatialRelIntersects',
         outFields: fields.join(','),
-        returnGeometry: 'false',
+        ...geometry,
       },
       signal,
     );
@@ -98,19 +136,22 @@ export class ArcgisLayer {
     return answer.features.map((feature: unknown) => {
       const attributes = isObject(feature) ? feature.attributes : undefined;
       if (!isObject(attributes)) throw new SafeError('source sent a malformed record');
-      return Object.fromEntries(
-        fields.map((field) => {
-          const value = attributes[field];
-          if (value !== null && typeof value !== 'string' && typeof value !== 'number') {
-            throw new SafeError(`source sent no usable ${field}`);
-          }
-          return [field, names.get(field)?.get(value) ?? value];
-        }),
-      );
+      const spelled = fields.map((field) => {
+        const value = attributes[field];
+        if (value !== null && typeof value !== 'string' && typeof value !== 'number') {
+          throw new SafeError(`source sent no usable ${field}`);
+        }
+        return [field, names.get(field)?.get(value) ?? value];
+      });
+      const shape = isObject(feature) && isObject(feature.geometry) ? feature.geometry : undefined;
+      return { attributes: Object.fromEntries(spelled), outline: toOutline(shape?.rings) };
     });
   }
 
-  /** POST, so that the position is not in a URL that proxies and the source log. */
+  /**
+   * POST, so that the position is not in a URL that proxies and the source log.
+   * No header of its own: the service allows a web page only a few (ADR-1058).
+   */
   async #request(
     path: string,
     form: Record<string, string>,
@@ -118,7 +159,6 @@ export class ArcgisLayer {
   ): Promise<Record<string, unknown>> {
     const response = await this.#fetch(this.#url + path, {
       method: 'POST',
-      headers: { 'user-agent': 'land-lookup' },
       body: new URLSearchParams(form),
       redirect: 'error',
       signal,
@@ -139,17 +179,36 @@ export class ArcgisLayer {
 }
 
 async function readJson(response: Response): Promise<unknown> {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of response.body ?? []) {
-    size += chunk.length;
-    if (size > MAX_BYTES) throw new SafeError('source answered with too much data');
-    chunks.push(chunk);
-  }
+  const text = await readText(response);
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return JSON.parse(text);
   } catch {
     throw new SafeError('source did not answer with JSON');
+  }
+}
+
+/** With a reader, because not every browser can iterate over a body. */
+async function readText(response: Response): Promise<string> {
+  const tooMuch = () => new SafeError('source answered with too much data');
+  // React Native has no streams.
+  if (!response.body) {
+    const text = await response.text();
+    if (text.length > MAX_BYTES) throw tooMuch();
+    return text;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.length;
+    if (size > MAX_BYTES) {
+      await reader.cancel();
+      throw tooMuch();
+    }
+    text += decoder.decode(value, { stream: true });
   }
 }
 

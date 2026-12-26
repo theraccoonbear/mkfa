@@ -29,6 +29,14 @@ test.each<[Partial<Access>, boolean, string | undefined]>([
   expect(blockerOf({ ...ready, ...access }, asked)).toBe(expected);
 });
 
+test('a location allowed for something else does not skip what a recording needs', () => {
+  const quiet = { ...ready, notifications: false };
+  expect(blockerOf(quiet, false, false)).toBe('ask');
+  expect(blockerOf(quiet, true, false)).toBeUndefined();
+  expect(blockerOf(quiet, false, true)).toBeUndefined();
+  expect(blockerOf(ready, false, false)).toBeUndefined();
+});
+
 describe('elapsed time', () => {
   const recording = (
     segments: [startedAt: number, endedAt?: number][],
@@ -39,6 +47,7 @@ describe('elapsed time', () => {
     ...(endedAt !== undefined && { endedAt }),
     segments: segments.map(([startedAt, end], id) => ({
       id,
+      cause: id === 0 ? 'START' : 'RESUME',
       startedAt,
       ...(end !== undefined && { endedAt: end }),
     })),

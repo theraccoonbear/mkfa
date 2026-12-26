@@ -7,8 +7,16 @@ export interface GpxFile {
   readonly read: () => Promise<string | null>;
 }
 
+/** What a recording can be written as: for other apps, or everything that is stored (ADR-1076). */
+export type Format = 'gpx' | 'json';
+
+export const MIME_TYPES: Record<Format, string> = {
+  gpx: 'application/gpx+xml',
+  json: 'application/json',
+};
+
 /** A file that is being written, piece by piece. */
-export interface GpxExport {
+export interface FileExport {
   readonly append: (text: string) => Promise<void>;
   /** Hands the finished file to the system. */
   readonly share: () => Promise<void>;
@@ -17,9 +25,9 @@ export interface GpxExport {
 }
 
 /** By the local time of its start: the name must not tell a place. */
-export function exportName(startedAt: number): string {
+export function exportName(startedAt: number, format: Format): string {
   const date = new Date(startedAt);
   const two = (n: number) => String(n).padStart(2, '0');
   const day = [date.getFullYear(), two(date.getMonth() + 1), two(date.getDate())].join('-');
-  return `mkfa-${day}-${two(date.getHours())}${two(date.getMinutes())}.gpx`;
+  return `mkfa-${day}-${two(date.getHours())}${two(date.getMinutes())}.${format}`;
 }

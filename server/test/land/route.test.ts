@@ -1,6 +1,6 @@
+import { wisconsinParcels } from '@mkfa/core/land';
 import { expect, onTestFinished, test } from 'vitest';
 import { buildApp, type AppOptions } from '../../src/app.ts';
-import { wisconsinParcels } from '../../src/land/wisconsin-parcels.ts';
 import { recordingLogger } from '../logs.ts';
 import { LANDMARKS } from './landmarks.ts';
 import { replay } from './replay.ts';

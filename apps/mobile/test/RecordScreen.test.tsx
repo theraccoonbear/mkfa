@@ -1,8 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import type { Access, Fix, Recorder, RecorderState, Summary } from '../modules/recorder';
+import type { Access, Fix, Recorder, Recording, RecorderState, Summary } from '../modules/recorder';
 import { RecordScreen } from '../src/record/RecordScreen';
-import { RecordScreen as WebRecordScreen } from '../src/record/RecordScreen.web';
-import { recorder as webRecorder } from '../modules/recorder/src/recorder.web';
+import parcelsAt from '../../../server/test/land/recordings/wi-parcels.json';
 import { T0, walk } from './walk';
 
 const mockLines = new Map<string, unknown[]>();
@@ -14,8 +13,8 @@ jest.mock('@maplibre/maplibre-react-native', () => {
     LogManager: { onLog: () => undefined },
     Map: Stub,
     NetworkManager: { setConnected: () => undefined },
-    GeoJSONSource: ({ id, data }: { id: string; data: { coordinates: unknown[] } }) => {
-      mockLines.set(id, data.coordinates);
+    GeoJSONSource: ({ id, data }: { id: string; data: { [key: string]: unknown[] } }) => {
+      mockLines.set(id, data['coordinates'] ?? data['features'] ?? []);
       return null;
     },
   };
@@ -51,7 +50,7 @@ const mockRecorder: jest.Mocked<Recorder> = {
   start: jest.fn(async () => {
     state = {
       status: 'recording',
-      recording: { id: 1, startedAt: T0, segments: [{ id: 1, startedAt: T0 }] },
+      recording: { id: 1, startedAt: T0, segments: [{ id: 1, cause: 'START', startedAt: T0 }] },
     };
   }),
   pause: jest.fn(async () => {
@@ -65,11 +64,11 @@ const mockRecorder: jest.Mocked<Recorder> = {
     return stored.length > 0 ? 1 : null;
   }),
   finished: jest.fn(async () => []),
-  find: jest.fn(async (id) => ({
+  find: jest.fn(async (id): Promise<Recording> => ({
     id,
     startedAt: T0,
     endedAt: T0 + 60_000,
-    segments: [{ id: 1, startedAt: T0 }],
+    segments: [{ id: 1, cause: 'START', startedAt: T0 }],
   })),
   fixes: jest.fn(async (_, after) => stored.filter(({ id }) => id > after).slice(0, 10)),
   saveSummary: jest.fn<Promise<void>, [number, Summary]>(async () => undefined),
@@ -150,6 +149,35 @@ test('a gap is neither drawn nor counted', async () => {
   expect(lines.map(([, coordinates]) => coordinates.length)).toEqual([11, 11, 11]);
 });
 
+test('a jump far away is left out at once, and drawn when it proves to be true', async () => {
+  const away = (fix: Fix) => ({ ...fix, lat: fix.lat + 0.1 });
+  const last = () => (mockLines.get('last') as [number, number] | undefined)?.[1];
+  await show();
+  await press('Start');
+  stored = [...walk(0, 101), ...walk(101, 106).map(away)];
+  await tick();
+  expect(screen.getByText('1.00 km')).toBeTruthy();
+  expect(last()).toBe(stored[100]?.lat);
+  stored = [...stored, ...walk(106, 301).map(away)];
+  await tick();
+  // 199 steps there, and nothing for the way between.
+  expect(screen.getByText('2.99 km')).toBeTruthy();
+  expect(last()).toBe(stored.at(-1)?.lat);
+});
+
+test('a route corrected later is drawn anew with the same number of points', async () => {
+  await show();
+  await press('Start');
+  const fixes = walk(0, 61);
+  const [wrong] = walk(60, 61).map((fix) => ({ ...fix, lat: fix.lat + 0.0002 }));
+  stored = [...fixes.slice(0, 60), wrong as Fix];
+  await tick();
+  const before = mockLines.get('track-1-0-0');
+  stored = walk(0, 121).map((fix, i) => (i === 60 ? (wrong as Fix) : fix));
+  await tick();
+  expect(mockLines.get('track-1-0-0')).not.toEqual(before);
+});
+
 test('says why before the system asks, and what a refusal means', async () => {
   access = { ...granted, location: 'none' };
   await show();
@@ -181,13 +209,13 @@ test('an interrupted recording says so and can be resumed', async () => {
   stored = walk(0, 11);
   state = {
     status: 'interrupted',
-    recording: { id: 1, startedAt: T0, segments: [{ id: 1, startedAt: T0 }] },
+    recording: { id: 1, startedAt: T0, segments: [{ id: 1, cause: 'START', startedAt: T0 }] },
   };
   await show();
   expect(screen.getByText(/^The recording was interrupted at /)).toBeTruthy();
   // The clock stands at the last fix.
   await tick(30_000);
-  expect(screen.getByText('0:00:10')).toBeTruthy();
+  expect(screen.getByText('0:00:50')).toBeTruthy();
   await press('Resume');
   expect(mockRecorder.resume).toHaveBeenCalledTimes(1);
   expect(mockRecorder.start).not.toHaveBeenCalled();
@@ -196,6 +224,8 @@ test('an interrupted recording says so and can be resumed', async () => {
 test.each([
   ['locationOff', /^Location is switched off: nothing/],
   ['storage', /^The route cannot be saved/],
+  ['denied', /^The browser no longer allows/],
+  ['noPosition', /^No position is arriving/],
 ] as const)('a running recording that stores nothing says so: %s', async (problem, message) => {
   await show();
   await press('Start');
@@ -256,9 +286,78 @@ test('a failing recorder is reported without its error', async () => {
   expect(log).not.toHaveBeenCalled();
 });
 
-test('the web build says that recording is not available', async () => {
-  expect(webRecorder.available).toBe(false);
-  await expect(webRecorder.start()).rejects.toThrow('not available');
-  await render(<WebRecordScreen openRecordings={openRecordings} />);
+test('says so where nothing can be recorded', async () => {
+  jest.replaceProperty(mockRecorder, 'available', false);
+  await render(<RecordScreen openRecordings={openRecordings} />);
   expect(screen.getByText(/^Recording is not available here/)).toBeTruthy();
+  jest.restoreAllMocks();
+});
+
+test('the parcel is drawn under the route and named, once that is switched on', async () => {
+  const fetcher = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const form = String(init?.body);
+    const found = parcelsAt.find(
+      ({ url, form: asked }) =>
+        url === String(input) &&
+        (!url.endsWith('/query') ||
+          (asked.includes(encodeURIComponent('-89.72,')) && asked.includes('returnGeometry=true'))),
+    );
+    if (!found) throw new TypeError(`Network request failed: ${form}`);
+    return new Response(JSON.stringify(found.response));
+  });
+  const asked = () => fetcher.mock.calls.filter(([url]) => String(url).includes('arcgis')).length;
+  await show();
+  await press('Start');
+  stored = walk(0, 3).map((fix) => ({ ...fix, lat: 43.413, lon: -89.72, accuracy: 5 }));
+  await tick();
+  expect(mockLines.get('parcels')).toEqual([]);
+  await press('Show whose land I am on');
+  expect(asked()).toBe(0);
+  await press('Show owners');
+  await tick();
+  // By GeographicLib 26.5 m from the southern boundary, as in web-test/record.ts.
+  expect(screen.getByText('WIS DEPT NATL RESOURCES, boundary in 20 m')).toBeTruthy();
+  expect(mockLines.get('parcels')).toHaveLength(1);
+  // Layers lie on top of those that were there before.
+  expect([...mockLines.keys()][0]).toBe('parcels');
+  const once = asked();
+  await tick(60_000);
+  expect(asked()).toBe(once);
+});
+
+test('leads to the map where there is one', async () => {
+  const openMap = jest.fn();
+  await render(<RecordScreen openRecordings={openRecordings} openMap={openMap} />);
+  await tick();
+  await press('Map');
+  expect(openMap).toHaveBeenCalledTimes(1);
+});
+
+test('what another tab records can be watched but not stopped', async () => {
+  stored = walk(0, 26);
+  state = {
+    status: 'recording',
+    recording: { id: 1, startedAt: T0, segments: [{ id: 1, cause: 'START', startedAt: T0 }] },
+    elsewhere: true,
+  };
+  await show();
+  expect(screen.getByText(/^Another tab or window/)).toBeTruthy();
+  expect(screen.getByText('0.25 km')).toBeTruthy();
+  for (const label of ['Start', 'Pause', 'Resume', 'Stop']) {
+    expect(screen.queryByText(label)).toBeNull();
+  }
+});
+
+test.each([
+  [99, undefined],
+  [850.4, /accurate to about 850 m,/],
+  [1430, /accurate to about 1\.4 km,/],
+])('a position accurate to %s m is kept, with a warning if it is rough', async (accuracy, text) => {
+  await show();
+  await press('Start');
+  stored = walk(0, 3).map((fix) => ({ ...fix, accuracy }));
+  await tick();
+  if (text) expect(screen.getByText(text)).toBeTruthy();
+  else expect(screen.queryByText(/accurate to about/)).toBeNull();
+  expect(screen.getByText('Stop')).toBeTruthy();
 });

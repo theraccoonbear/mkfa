@@ -1,23 +1,22 @@
 import type { LatLon } from '@mkfa/core';
-import { getVersion, Map, setWorkerUrl } from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
-import { useEffect, useMemo, useRef } from 'react';
-import { bounds, toLineString } from './geo';
+import type { Outline } from '@mkfa/core/land';
+import type { GeoJSONSource, Map } from 'maplibre-gl';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { createMap, setStyle, uncached, type Overlay } from './browserMap';
+import { bounds, toLineString, toMultiPoint } from './geo';
+import { parcelLayers, parcelShapes } from './land/shapes';
 import { MapNotice } from './MapNotice';
 import {
+  correctedDots,
   EXAMPLE_NOTICE_BOTTOM,
   examplePadding,
   routeLine,
   routePadding,
+  type Corrected,
   type Padding,
 } from './mapStyle';
 import { useMapStyle } from './useMapStyle';
-
-const uncached: RequestInit = { cache: 'no-cache' };
-
-// Metro cannot bundle MapLibre's worker, so `npm run web:worker` puts it beside
-// the page. The version keeps a cached worker from meeting a newer library.
-setWorkerUrl(`${process.env['EXPO_BASE_URL'] ?? ''}/maplibre-gl-worker.mjs?v=${getVersion()}`);
 
 /** RouteMap for the browser. The credit is drawn by Attribution. */
 export function RouteMap({ route }: { route: readonly LatLon[] }) {
@@ -25,66 +24,221 @@ export function RouteMap({ route }: { route: readonly LatLon[] }) {
   return <LineMap lines={lines} padding={examplePadding} noticeBottom={EXAMPLE_NOTICE_BOTTOM} />;
 }
 
-/** TrackMap for the browser, which only ever shows whole recordings. */
+/**
+ * TrackMap for the browser: while `live` it follows the last point until it is
+ * moved by hand; otherwise it shows the whole recording. `id` tells recordings apart.
+ * `above` is as in RouteMap.tsx.
+ */
 export function TrackMap({
   stretches,
+  live,
+  id,
   padding = routePadding,
+  noticeTop,
+  above,
+  corrected,
+  parcels,
 }: {
   stretches: readonly (readonly LatLon[])[];
   live: boolean;
   id: number | undefined;
   padding?: Padding;
+  noticeTop?: number;
+  above?: ReactNode;
+  corrected?: Corrected | undefined;
+  /** The parcels around the last point. */
+  parcels?: readonly Outline[] | undefined;
 }) {
   // A new map also has to ask for its style anew.
-  return <LineMap key={Object.values(padding).join()} lines={stretches} padding={padding} />;
+  return (
+    <LineMap
+      key={Object.values(padding).join()}
+      lines={stretches}
+      padding={padding}
+      noticeTop={noticeTop}
+      above={above}
+      live={live}
+      id={id}
+      markLast
+      corrected={corrected}
+      parcels={parcels}
+    />
+  );
 }
+
+const NONE: readonly Outline[] = [];
+
+/** Close enough to see the path that is walked, as on Android. */
+const LIVE_ZOOM = 15;
+
+/** The line, its last point if that is marked, and the dots, each with its kind. */
+const shapes = (
+  lines: readonly (readonly LatLon[])[],
+  markLast: boolean,
+  corrected?: Corrected,
+): GeoJSON.GeoJSON => {
+  const last = markLast ? lines.at(-1)?.at(-1) : undefined;
+  const geometries: Record<string, GeoJSON.Geometry> = {
+    line: {
+      type: 'MultiLineString',
+      // A single point makes no line.
+      coordinates: lines
+        .filter((line) => line.length > 1)
+        .map((line) => toLineString(line).coordinates),
+    },
+    leftOut: toMultiPoint(corrected?.leftOut ?? []),
+    moved: toMultiPoint(corrected?.moved ?? []),
+    last: toMultiPoint(last ? [last] : []),
+  };
+  return {
+    type: 'FeatureCollection',
+    features: Object.entries(geometries).map(([kind, geometry]) => ({
+      type: 'Feature',
+      properties: { kind },
+      geometry,
+    })),
+  };
+};
 
 function LineMap({
   lines,
   padding: { top, right, bottom, left },
   noticeBottom,
+  noticeTop,
+  above,
+  live = false,
+  id,
+  markLast = false,
+  corrected,
+  parcels = NONE,
 }: {
   lines: readonly (readonly LatLon[])[];
   padding: Padding;
   noticeBottom?: number;
+  noticeTop?: number | undefined;
+  above?: ReactNode;
+  live?: boolean;
+  id?: number | undefined;
+  markLast?: boolean;
+  corrected?: Corrected | undefined;
+  parcels?: readonly Outline[] | undefined;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<Map>(null);
+  const data = useRef(shapes(lines, markLast, corrected));
+  const land = useRef(parcelShapes(parcels));
   const { style, state, reports } = useMapStyle(uncached);
+  const [moved, setMoved] = useState(false);
+  const last = lines.at(-1)?.at(-1);
+  const located = last !== undefined;
+
   useEffect(() => {
     if (!container.current) return;
-    const created = new Map({
-      container: container.current,
-      bounds: bounds(lines.flat()),
-      fitBoundsOptions: { padding: { top, right, bottom, left } },
-      attributionControl: false,
+    const created = createMap({ container: container.current }, reports);
+    // What has been recorded while the first style was loading.
+    created.once('style.load', () => {
+      created.getSource<GeoJSONSource>('route')?.setData(data.current);
+      created.getSource<GeoJSONSource>('parcels')?.setData(land.current);
     });
-    created.on('style.load', () => {
-      created.addSource('route', {
-        type: 'geojson',
-        data: {
-          type: 'MultiLineString',
-          coordinates: lines.map((line) => toLineString(line).coordinates),
-        },
-      });
-      created.addLayer({ id: 'route-line', type: 'line', source: 'route', ...routeLine });
-      reports.styleLoaded();
-    });
-    created.on('error', (event) => {
-      if ('sourceId' in event) reports.dataFailed();
-      else reports.styleFailed();
-    });
-    created.on('idle', reports.finished);
+    // Only a movement by hand comes from an event of the browser.
+    created.on('movestart', ({ originalEvent }) => originalEvent && setMoved(true));
     map.current = created;
     return () => created.remove();
-  }, [lines, top, right, bottom, left, reports]);
+  }, [reports]);
+
   useEffect(() => {
-    map.current?.setStyle(style, { diff: false });
-  }, [lines, top, right, bottom, left, style]);
+    if (map.current) setStyle(map.current, style, drawing(data.current, land.current));
+  }, [style]);
+
+  useEffect(() => {
+    data.current = shapes(lines, markLast, corrected);
+    map.current?.getSource<GeoJSONSource>('route')?.setData(data.current);
+  }, [lines, markLast, corrected]);
+
+  useEffect(() => {
+    land.current = parcelShapes(parcels);
+    map.current?.getSource<GeoJSONSource>('parcels')?.setData(land.current);
+  }, [parcels]);
+
+  // Where the map begins, for each recording and again when it is finished.
+  const newest = useRef(lines);
+  newest.current = lines;
+  useEffect(() => {
+    const points = newest.current.flat();
+    const end = points.at(-1);
+    if (!located || !end) return;
+    setMoved(false);
+    if (live) map.current?.jumpTo({ center: end, zoom: LIVE_ZOOM });
+    else {
+      map.current?.fitBounds(bounds(points), {
+        padding: { top, right, bottom, left },
+        animate: false,
+      });
+    }
+  }, [located, live, id, top, right, bottom, left]);
+
+  const follows = live && !moved;
+  useEffect(() => {
+    if (follows && last) map.current?.easeTo({ center: last, duration: 500 });
+  }, [follows, last]);
+
   return (
     <>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
-      <MapNotice state={state} bottom={noticeBottom} />
+      {above === undefined ? (
+        <MapNotice state={state} bottom={noticeBottom} top={noticeTop} />
+      ) : (
+        <View style={styles.over} pointerEvents="box-none">
+          {above}
+          <MapNotice state={state} between />
+        </View>
+      )}
+      {live && moved && (
+        <Pressable accessibilityRole="button" style={styles.follow} onPress={() => setMoved(false)}>
+          <Text style={styles.followText}>Follow</Text>
+        </Pressable>
+      )}
     </>
   );
 }
+
+const drawing = (data: GeoJSON.GeoJSON, land: GeoJSON.GeoJSON): Overlay => ({
+  sources: { parcels: { type: 'geojson', data: land }, route: { type: 'geojson', data } },
+  layers: [
+    ...parcelLayers('parcels'),
+    { id: 'route-line', type: 'line', source: 'route', ...routeLine },
+    ...(['leftOut', 'moved'] as const).map((kind): Overlay['layers'][number] => ({
+      id: `${kind}-dots`,
+      type: 'circle',
+      source: 'route',
+      filter: ['==', ['get', 'kind'], kind],
+      paint: correctedDots[kind],
+    })),
+    {
+      id: 'last-point',
+      type: 'circle',
+      source: 'route',
+      filter: ['==', ['get', 'kind'], 'last'],
+      paint: {
+        'circle-radius': 7,
+        'circle-color': routeLine.paint['line-color'],
+        'circle-stroke-color': 'white',
+        'circle-stroke-width': 2,
+      },
+    },
+  ],
+});
+
+const styles = StyleSheet.create({
+  over: { flexGrow: 1, justifyContent: 'space-between', gap: 8, paddingBottom: 8 },
+  follow: {
+    position: 'absolute',
+    top: 120,
+    right: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+    backgroundColor: 'white',
+  },
+  followText: { color: '#a61e4d', fontSize: 16, fontWeight: '600' },
+});

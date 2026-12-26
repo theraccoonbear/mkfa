@@ -15,13 +15,16 @@ import {
   appPid,
   back,
   booted,
+  bounds,
   drawn,
   instrument,
   notifications,
   open,
   positionsInLog,
+  read,
   query,
   reachTiles,
+  screenshot,
   see,
   standIn,
   shell,
@@ -60,6 +63,57 @@ const feed = (from: number, to: number) =>
 const expected = (from: number, to: number, segment: number) =>
   track.slice(from, to).map((fix) => ({ segment, ...fix }));
 const kilometres = (points: number) => ((points * 1.5) / 1000).toFixed(2);
+/** With text of twice the size nothing on the recorder lies on something else (#56). */
+async function checkLargeText() {
+  const texts = [
+    `${kilometres(9)} km`,
+    '\\d:\\d\\d:\\d\\d',
+    'The map is not available.',
+    'Resume',
+    'Stop',
+  ];
+  try {
+    await shell('settings put system font_scale 2.0');
+    // The emulator ignores a rotation, so it gets a wide screen instead.
+    // 320 is the density of the emulator; 360 makes its screen 320 dp wide.
+    for (const density of [320, 360]) {
+      for (const turned of [0, 1]) {
+        await shell(`am force-stop ${APP}`);
+        await shell(`wm density ${density}`);
+        await shell(`wm size ${turned ? '1280x720' : '720x1280'}`);
+        await open();
+        await see('The recording was interrupted at .*');
+        const name = `large-text-${density}-${turned ? 'landscape' : 'portrait'}`;
+        try {
+          const size = turned ? 'cur=1280x720' : 'cur=720x1280';
+          await until(`the screen to have ${size}`, async () =>
+            (await shell('dumpsys window displays')).includes(size),
+          );
+          // The last to appear, which can move the others.
+          await read('The map is not available.');
+          const boxes = [];
+          for (const text of texts) boxes.push({ text, ...(await bounds(text)) });
+          for (const [i, a] of boxes.entries()) {
+            for (const b of boxes.slice(i + 1)) {
+              const apart =
+                a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+              assert(apart, `${name}: ${JSON.stringify(a)} lies on ${JSON.stringify(b)}`);
+            }
+          }
+        } finally {
+          await screenshot(name);
+        }
+      }
+    }
+  } finally {
+    await shell('wm size reset');
+    await shell('wm density reset');
+    await shell('settings put system font_scale 1.0');
+    await shell(`am force-stop ${APP}`);
+    await open();
+  }
+  await see('The recording was interrupted at .*');
+}
 const stateOf = (rows: readonly Row[]) => rows.map((row) => ({ ...row }));
 
 await booted();
@@ -108,6 +162,7 @@ test('only the permissions that the app uses are requested', async () => {
 test('refusal, approximate location and location switched off are shown', async () => {
   await shell('cmd location set-location-enabled false');
   await open();
+  await tap('Record');
   await tap('Start');
   await see('To draw and measure your route, .*');
   await tap('Continue');
@@ -123,6 +178,7 @@ test('refusal, approximate location and location switched off are shown', async 
   await shell(`pm grant ${APP} android.permission.ACCESS_FINE_LOCATION`);
   await shell(`am force-stop ${APP}`);
   await open();
+  await tap('Record');
   await tap('Start');
   await see('Location is switched off on this device.*');
   await tap('Not now');
@@ -212,6 +268,7 @@ test('after a stop by the user or a reboot the app says that it was interrupted'
   await open();
   await see('The recording was interrupted at .*');
   assert.deepEqual(stateOf(await storedFixes()), expected(220, 230, 0));
+  await checkLargeText();
 
   await tap('Resume');
   await see('Pause');
@@ -246,6 +303,7 @@ test('a recording is drawn in airplane mode, and the map appears when there is a
   const serveTiles = await standIn(join(root, 'build/emulator/tiles'));
   await open();
   await feed(0, 0);
+  await tap('Record');
   await tap('Start');
   await see('Pause');
   await feed(255, 295);
@@ -305,6 +363,50 @@ test('location switched off and access taken away while recording are shown', as
   await see('The recording was interrupted at .*');
   await tap('Stop');
   await see('Start');
+});
+
+test('raw data are every stored fix and segment', async () => {
+  await tap('Recordings');
+  // The newest is the first in the list.
+  await tap('.*, (.* kilometres, .*|distance not calculated yet)');
+  await tap('Share raw data');
+  await see('The file will contain:');
+  await screenshot('share-raw');
+  const file = JSON.parse(await shell(`cat /data/data/${APP}/cache/gpx-export/*/mkfa-*.json`));
+  const [recording] = await query<{ id: number; startedAt: number; endedAt: number }>(
+    'SELECT id, started_at AS startedAt, ended_at AS endedAt FROM recording ORDER BY id DESC LIMIT 1',
+  );
+  assert(recording);
+  assert.deepEqual([file.startedAt, file.endedAt], [recording.startedAt, recording.endedAt]);
+  const segments = await query<object>(
+    `SELECT id, cause, started_at AS startedAt, ended_at AS endedAt FROM segment
+      WHERE recording_id = ${recording.id} ORDER BY id`,
+  );
+  assert.deepEqual(
+    file.segments,
+    segments.map((segment) => ({ ...segment })),
+  );
+  const fixes = await query<object>(
+    `SELECT fix.id, segment_id AS segment, time, lat, lon, accuracy, altitude,
+      altitude_accuracy AS altitudeAccuracy, speed, speed_accuracy AS speedAccuracy
+      FROM fix JOIN segment ON segment.id = segment_id
+      WHERE recording_id = ${recording.id} ORDER BY fix.id`,
+  );
+  assert.equal(fixes.length, 10);
+  // What the receiver did not give is left out.
+  assert.deepEqual(
+    file.fixes,
+    fixes.map((fix) =>
+      Object.fromEntries(Object.entries(fix).filter(([, value]) => value !== null)),
+    ),
+  );
+  assert.match(file.system, /^android \d+$/);
+  assert.match(file.app.commit, /^[0-9a-f]{40}(-dirty)?$/);
+  await tap('Cancel');
+  await back();
+  await see('Open GPX file');
+  await back();
+  await see('Where am I');
 });
 
 test('no position of the track is in the log', async () =>

@@ -3,9 +3,11 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { FinishedRecording, Recordings } from '../../modules/recorder';
 import { Button } from '../Button';
-import { dateAndTime, kilometres, spokenDuration, spokenKilometres } from '../format';
+import { dateAndTime, formatDistance, spokenDistance, spokenDuration } from '../format';
 import { Header } from '../Header';
 import { formatDuration } from '../record/elapsed';
+import { useUnits } from '../units';
+import { UnitsSwitch } from '../UnitsSwitch';
 import { ExamplesNotice } from './ExamplesNotice';
 import { useHistory } from './useHistory';
 
@@ -14,14 +16,20 @@ export function RecordingsScreen({
   source,
   covered,
   open,
+  openExamples,
   openFile,
   back,
+  openRecorder = back,
 }: {
   source: Recordings;
   covered: boolean;
   open: (id: number) => void;
+  /** Offered while there are no recordings. */
+  openExamples?: (() => void) | undefined;
   /** Lets the user choose a GPX file. */
-  openFile: () => void;
+  openFile?: (() => void) | undefined;
+  /** To the unfinished recording. */
+  openRecorder?: () => void;
   back: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -29,7 +37,7 @@ export function RecordingsScreen({
   return (
     <View style={styles.screen}>
       <Header title="Recordings" back={back} />
-      <ExamplesNotice />
+      <ExamplesNotice source={source} />
       {failed && <Text style={styles.message}>The recordings cannot be read.</Text>}
       {list && (
         <FlatList
@@ -40,19 +48,29 @@ export function RecordingsScreen({
           ListHeaderComponent={
             <>
               <View style={styles.actions}>
-                <Button label="Open GPX file" onPress={openFile} plain />
+                <UnitsSwitch />
+                {openFile && <Button label="Open GPX file" onPress={openFile} plain />}
               </View>
               {unfinished && (
                 <View style={styles.unfinished}>
                   <Text style={styles.text}>
                     One recording is not finished. It is listed here once it is stopped.
                   </Text>
-                  <Button label="Show it" onPress={back} plain />
+                  <Button label="Show it" onPress={openRecorder} plain />
                 </View>
               )}
             </>
           }
-          ListEmptyComponent={<Text style={styles.message}>There are no recordings yet.</Text>}
+          ListEmptyComponent={
+            <>
+              <Text style={styles.message}>There are no recordings yet.</Text>
+              {openExamples && (
+                <View style={styles.examples}>
+                  <Button label="Show made-up examples" onPress={openExamples} plain />
+                </View>
+              )}
+            </>
+          }
           contentContainerStyle={{
             paddingLeft: insets.left,
             paddingRight: insets.right,
@@ -71,9 +89,10 @@ const Row = memo(function Row({
   recording: FinishedRecording;
   open: (id: number) => void;
 }) {
+  const units = useUnits();
   const date = dateAndTime(startedAt);
   const spoken = summary
-    ? `${spokenKilometres(summary.distance)}, ${spokenDuration(summary.duration)}`
+    ? `${spokenDistance(summary.distance, units)}, ${spokenDuration(summary.duration)}`
     : 'distance not calculated yet';
   return (
     <Pressable
@@ -84,7 +103,9 @@ const Row = memo(function Row({
     >
       <Text style={styles.date}>{date}</Text>
       <View style={styles.numbers}>
-        <Text style={styles.text}>{summary ? kilometres(summary.distance) : 'Calculating…'}</Text>
+        <Text style={styles.text}>
+          {summary ? formatDistance(summary.distance, units) : 'Calculating…'}
+        </Text>
         {summary && <Text style={styles.text}>{formatDuration(summary.duration)}</Text>}
       </View>
     </Pressable>
@@ -106,7 +127,14 @@ const Separator = () => <View style={styles.separator} />;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   message: { padding: 16, color: 'black', fontSize: 16 },
-  actions: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 8 },
+  examples: { flexDirection: 'row', paddingHorizontal: 16 },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
   unfinished: { gap: 12, padding: 16, backgroundColor: '#f1f3f5' },
   row: {
     minHeight: 64,

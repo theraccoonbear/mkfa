@@ -11,7 +11,9 @@ A finished recording is to leave the app as a GPX file, and a GPX file from anot
 
 **What a file keeps.** Each segment becomes a track segment, positions and times stay exact, and altitudes become elevations with `loadGeoid()`, rounded to 0.01 m. An import adds the height of sea level again. So a round trip gives the same positions and milliseconds, and altitudes within 0.005 m, half of the last decimal written.
 
-**What it does not keep.** GPX 1.1 has no element for accuracy or speed. Extensions of our own would be read by nobody else, and `hdop` is not a distance, so both are left out, and the app says so before sharing. Also lost are the time before the first and after the last fix of a segment, why a segment began, and the sign of longitude 180.
+**The points are as received,** not as judged, and the app says so before sharing. ADR-1074 has the reason.
+
+**What it does not keep.** GPX 1.1 has no element for accuracy or speed. Extensions of our own would be read by nobody else, and `hdop` is not a distance, so both are left out, and the app says so before sharing. A file of raw data has them (ADR-1076). Also lost are the time before the first and after the last fix of a segment, why a segment began, and the sign of longitude 180.
 
 **Gaps.** The recorder's fixes are not connected across more than 15 s (ADR-1005). In a file a gap like that begins a new track segment, or another program would draw a line there. In the other direction, many programs write a point only every 30 s or where the route bends, and a GPX track segment is by definition [connected](https://www.topografix.com/GPX/1/1/#type_trksegType). The rule of 15 s would leave such a route without a line and without a length. So imported segments have the cause `IMPORT`, and within them only a time that goes back separates. The cause is a value in a column that exists, so there is no migration. A recording has either only such segments or none.
 
@@ -23,7 +25,7 @@ A finished recording is to leave the app as a GPX file, and a GPX file from anot
 | Points without a time | Left out and counted on the screen. No time is made up |
 | No point with a time | Refused: a recording needs times |
 | Only routes or waypoints | Refused: they are plans and places, not a recording |
-| Times that go back | Kept in the order of the file, not connected there, and counted on the screen |
+| Times that go back | Kept in the order of the file, and counted on the screen. The judgement leaves out a wrong time, or does not connect the route there (ADR-1074) |
 | Times in the future | Kept, and the screen says so. The clock of this device may be the wrong one |
 | No elevation | No altitude |
 | Names, descriptions, links, extensions | Not read into the recording, and never shown |
@@ -44,7 +46,7 @@ A finished recording is to leave the app as a GPX file, and a GPX file from anot
 | `expo-document-picker` 58.0 | Choosing a file | The same on two platforms by hand |
 | `expo-file-system` 58.0 | Writing the export page by page | Already installed as a part of `expo` |
 
-**Browser build.** The export is a download, the import opens a file into the list in memory. The file stays in the page, and the screen says so.
+**Browser build.** The export is a download, the import adds to the recordings in the browser (ADR-1059), or to the list in memory where nothing can be recorded. The file is sent nowhere, and the screen says so.
 
 **iOS** has no recorder before M6. Sharing, choosing and "Open with" use the same code, but only the made-up recordings can be shared, and what is added is gone when the app is closed; the screen says so. Receiving through the share sheet needs an extension with an app group, and so an Apple account; it is off.
 

@@ -1,16 +1,28 @@
-import { ArcgisLayer, type Attributes } from './arcgis.ts';
+import { ArcgisLayer, type Feature } from './arcgis.ts';
 import { isoDate, present, text } from './fields.ts';
-import type { LandRecord, LandSource } from './source.ts';
+import type { LandRecord, LandSource, ParcelOptions } from './source.ts';
+import { isPublicBody } from './wisconsin-public-bodies.ts';
 
 const LAYER =
   'https://services3.arcgis.com/n6uYoouQZW75n5WI/arcgis/rest/services/Wisconsin_Statewide_Parcels_DB/FeatureServer/0';
 /** No mailing address or tax values: nothing here needs them. */
-const FIELDS = ['PARCELID', 'OWNERNME1', 'OWNERNME2', 'CONAME', 'LOADDATE'];
+const FIELDS = [
+  'PARCELID',
+  'OWNERNME1',
+  'OWNERNME2',
+  'AUXCLASS',
+  'CONAME',
+  'PLACENAME',
+  'LOADDATE',
+];
 /** The schema's word for a redacted owner name. */
 const REDACTED = /^not available$/i;
 
-/** Parcels and owners in Wisconsin. Off by default: ADR-1008 says what enabling it requires. */
-export function wisconsinParcels(fetcher: typeof fetch): LandSource {
+/** Parcels and owners in Wisconsin (ADR-1008). */
+export function wisconsinParcels(
+  fetcher: typeof fetch,
+  { outlines }: ParcelOptions = {},
+): LandSource {
   const layer = new ArcgisLayer(LAYER, fetcher);
   return {
     id: 'wi-parcels',
@@ -22,26 +34,39 @@ export function wisconsinParcels(fetcher: typeof fetch): LandSource {
     async lookup(point, signal) {
       const [info, parcels] = await Promise.all([
         layer.info(signal),
-        layer.at(point, FIELDS, signal),
+        layer.at(point, FIELDS, signal, outlines),
       ]);
       return { ...info, records: parcels.map(toRecord) };
     },
   };
 }
 
-function toRecord(parcel: Attributes): LandRecord {
+function toRecord({ attributes: parcel, outline }: Feature): LandRecord {
   const names = [parcel.OWNERNME1, parcel.OWNERNME2]
     .map((name) => text(name, REDACTED))
     .filter((name) => name !== undefined);
+  const county = text(parcel.CONAME);
+  const place = { county, municipality: text(parcel.PLACENAME), exempt: isExempt(parcel.AUXCLASS) };
+  const isPublic = names.every((name) => isPublicBody(name, place));
   return {
     kind: 'parcel',
     ...present({
       parcelId: text(parcel.PARCELID),
-      county: text(parcel.CONAME),
-      owner: names.length > 0 ? { names } : undefined,
+      county,
+      owner: names.length > 0 ? { names, ...(isPublic && { public: true }) } : undefined,
       date: date(parcel.LOADDATE),
+      outline,
     }),
   };
+}
+
+/**
+ * Whether a class says federal (X1), state (X2) or county land (X3, W4). "Other exempt" (X4) can
+ * be a church. The V12 schema documentation defines the codes:
+ * https://www.sco.wisc.edu/parcels/data/assets/V12/V12_Wisconsin_Statewide_Parcels_Schema_Documentation.pdf
+ */
+function isExempt(classes: unknown): boolean {
+  return (text(classes) ?? '').split(',').some((one) => /^(X[123]|W4)$/.test(one.trim()));
 }
 
 /** The day on which the county's data was loaded, given as M/DD/YYYY. */

@@ -1,6 +1,6 @@
-# ADR-1019: Minnesota metro parcels are built but off until the rules on judges' data are settled
+# ADR-1019: Minnesota metro parcels come from the Metropolitan Council's regional dataset
 
-- **Status:** Accepted
+- **Status:** Accepted; turned on by the owner on 2026-12-25
 - **Date:** 2026-12-24
 
 ## Context
@@ -26,7 +26,7 @@ An owner's name at a point can amount to a home address. Whether that is covered
 
 ## Decision
 
-**Off by default.** `mn-metro-parcels` is an id for `LAND_SOURCES`, and the default stays `pad-us`. Issue #26 lists what a person must settle first.
+**On by default.** `mn-metro-parcels` is an id for `LAND_SOURCES` and part of its default. It was off at first because of the questions above. On 2026-12-25 the owner of the project decided that it is on and that owner names are shown.
 
 **Layers.** Only layers 2 (Dakota), 3 (Hennepin) and 4 (Ramsey) of the seven are used. A layer is asked when the point lies in the extent of its parcels, which the service gave on 2026-12-24 (`returnExtentOnly`, in WGS 84), plus 0.01 degrees, about a kilometre. No parcel lies outside its layer's extent, so no owner is missed at a county line, which a simplified county outline could not promise. The price is a needless request where the boxes overlap. In a neighbouring county that is not enabled the answer is "unknown".
 
@@ -44,7 +44,6 @@ An owner's name at a point can amount to a home address. Whether that is covered
 
 ## Consequences
 
-- These counties have no parcel owners until #26 is settled.
 - Many public owners lack the flag, for example "CSP COMO PARK PR33063". The list can grow.
 - Dakota has one polygon for a condominium; its units are only in a separate points dataset, so their owners are not found.
 - Parcels that grow beyond the margin in a later release would be missed there. The extents need a look when the dataset changes.

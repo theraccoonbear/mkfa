@@ -1,0 +1,32 @@
+# Replaces the release "android-latest" with the newest green build of main
+# (ADR-1106). It runs main's version of this file and of the script, and only
+# copies a file that CI built.
+name: Release
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+permissions: {}
+# A waiting run is replaced by a newer one, which publishes the same or more.
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  android:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: scripts/release-android.sh build/release
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,7 +1,7 @@
 import {
-  extendTrack,
   EMPTY_TRACK,
   GpxError,
+  JudgedRoute,
   loadGeoid,
   MAX_GPX_RECORDINGS,
   MAX_SEGMENTS,
@@ -12,16 +12,16 @@ import {
   type GpxRecordings,
   type ImportedRecording,
   type LatLon,
+  type SegmentedFix,
+  type Track,
 } from '@mkfa/core';
 import type { Recording, Recordings } from '../../modules/recorder';
 import { elapsedMs } from '../record/elapsed';
-import { maxGapOf } from '../record/read';
-import type { GpxFile } from './limits';
-
-/** Longest time in one go, so that the app still answers to touch. */
-const BUSY_MS = 40;
-
-const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+import { addInTurns } from '../record/judge';
+import { extendJudged, maxGapOf } from '../record/read';
+import { BUSY_MS, nextTask } from '../turns';
+import type { Format, GpxFile } from './limits';
+import { rawWriter } from './raw';
 
 /** What a file would add, for a look before it does. */
 export interface Preview {
@@ -86,7 +86,7 @@ export async function preview(
         const made = recordingsFrom(step.value, geoid);
         if (typeof made === 'string') throw new Refusal(OBSTACLES[made]);
         await nextTask();
-        return summed(made);
+        return await summed(made, stopped);
       }
       if (Date.now() - since < BUSY_MS) continue;
       progress(step.value);
@@ -99,7 +99,13 @@ export async function preview(
   return undefined;
 }
 
-function summed({ recordings, withoutTime }: GpxRecordings): Preview {
+/** Fixes judged before it is asked whether somebody still waits. */
+const PAGE = 2000;
+
+async function summed(
+  { recordings, withoutTime }: GpxRecordings,
+  stopped: () => boolean,
+): Promise<Preview | undefined> {
   const stretches: (readonly LatLon[])[] = [];
   let distance = 0;
   let duration = 0;
@@ -110,22 +116,27 @@ function summed({ recordings, withoutTime }: GpxRecordings): Preview {
   for (const recording of recordings) {
     const segments = recording.segments.map(({ endedAt: end, ...segment }, i) => ({
       id: i,
+      cause: segment.cause,
       startedAt: segment.startedAt,
       ...(end !== null && { endedAt: end }),
     }));
-    let from = 0;
-    for (const { fixes: count } of recording.segments) {
-      const fixes = recording.fixes.slice(from, from + count);
-      const track = extendTrack(
-        EMPTY_TRACK,
-        fixes.map((fix) => ({ ...fix, segment: 0 })),
-        Infinity,
-      );
-      for (const stretch of track.stretches) stretches.push(stretch);
-      backwards += track.stretches.length - 1;
-      distance += track.distance;
-      from += count;
+    const fixes: SegmentedFix[] = [];
+    for (const [segment, { fixes: count }] of recording.segments.entries()) {
+      for (const fix of recording.fixes.slice(fixes.length, fixes.length + count)) {
+        const last = fixes.at(-1);
+        if (last?.segment === segment && fix.time < last.time) backwards++;
+        fixes.push({ ...fix, segment });
+      }
     }
+    const route = new JudgedRoute(Infinity);
+    let track: Track = EMPTY_TRACK;
+    for (let from = 0; from < fixes.length; from += PAGE) {
+      if (stopped()) return undefined;
+      track = extendJudged(track, (await addInTurns(route, fixes.slice(from, from + PAGE))).points);
+    }
+    track = extendJudged(track, route.provisional().points);
+    for (const stretch of track.stretches) stretches.push(stretch);
+    distance += track.distance;
     duration += elapsedMs({ ...recording, id: 0, segments }, recording.endedAt);
     points += recording.fixes.length;
     startedAt = Math.min(startedAt, recording.startedAt);
@@ -147,6 +158,7 @@ function summed({ recordings, withoutTime }: GpxRecordings): Preview {
 /** What a written file contains, for a look before it is shared. */
 export interface Contents {
   readonly points: number;
+  /** Above sea level, which only a GPX file has. */
   readonly elevations: boolean;
   readonly times: readonly [number, number] | undefined;
 }
@@ -155,17 +167,20 @@ export interface Contents {
 export async function writeRecording(
   source: Recordings,
   recording: Recording,
+  format: Format,
   append: (text: string) => Promise<void>,
   stopped: () => boolean,
 ): Promise<Contents | undefined> {
-  const writer = recordingWriter(await loadGeoid(), maxGapOf(recording));
+  const gpx =
+    format === 'gpx' ? recordingWriter(await loadGeoid(), maxGapOf(recording)) : undefined;
+  const writer = gpx ?? rawWriter(recording);
   for (let after = 0; !stopped();) {
     const fixes = await source.fixes(recording.id, after);
     const last = fixes.at(-1);
     if (!last) {
       await append(writer.end());
-      const { points, elevations, times } = writer;
-      return { points, elevations, times };
+      const { points, times } = writer;
+      return { points, elevations: gpx?.elevations ?? false, times };
     }
     await append(writer.add(fixes));
     after = last.id;

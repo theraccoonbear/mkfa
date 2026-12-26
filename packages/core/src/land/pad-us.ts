@@ -32,7 +32,7 @@ export function padUs(fetcher: typeof fetch): LandSource {
         layer.info(signal),
         layer.at(point, FIELDS, signal),
       ]);
-      return { ...info, records: areas.map(toRecord) };
+      return { ...info, records: areas.map(({ attributes }) => toRecord(attributes)) };
     },
   };
 }

@@ -8,11 +8,14 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import geodesic from 'geographiclib-geodesic';
-import { MAP_STYLE_URL, examplePadding, plainColour } from '../src/mapStyle.ts';
+import { MAP_STYLE_URL, plainColour } from '../src/mapStyle.ts';
 import { syntheticRoute } from '../src/syntheticRoute.ts';
 import { openPage } from './browser.ts';
 import { checkGpx } from './gpx.ts';
-import { answer, ground, land, SERVICE, STYLE_URL } from '../e2e/stand-in.mts';
+import { checkRecorder } from './record.ts';
+import { checkLand } from './land.ts';
+import { answerLand, LAND_SERVICES } from '../e2e/land-stand-in.mts';
+import { answer, ground, land, SERVICE, STYLE_URL, TERRAIN } from '../e2e/stand-in.mts';
 
 const [root, base] = process.argv.slice(2);
 if (!root || base === undefined) throw new Error('usage: page.ts DIRECTORY BASE_PATH');
@@ -23,8 +26,10 @@ const types: Record<string, string> = {
   '.js': 'text/javascript',
   '.mjs': 'text/javascript',
 };
+const requested: string[] = [];
 const server = createServer(async (request, response) => {
   const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+  requested.push(pathname);
   try {
     if (!pathname.startsWith(`${base}/`)) throw new Error('outside the base path');
     const path = normalize(pathname.slice(base.length)).replace(/\/$/, '/index.html');
@@ -42,6 +47,7 @@ const page = await openPage('http://127.0.0.1:9222');
 const errors: string[] = [];
 /** When the style was asked for, in milliseconds. */
 let styleRequests: number[] = [];
+const landAsked: string[] = [];
 let down: 'nothing' | 'everything' | 'answers' | 'tiles' = 'nothing';
 page.on('Runtime.exceptionThrown', (event) => errors.push(JSON.stringify(event)));
 page.on('Runtime.consoleAPICalled', (event: { type: string }) => {
@@ -49,15 +55,23 @@ page.on('Runtime.consoleAPICalled', (event: { type: string }) => {
 });
 page.on('Log.entryAdded', ({ entry }: { entry: { level: string; text: string; url?: string } }) => {
   // The browser itself reports the requests that are made to fail here.
-  if (entry.url?.startsWith(SERVICE) && entry.text.includes('ERR_INTERNET_DISCONNECTED')) return;
+  const outside = [SERVICE, TERRAIN, ...LAND_SERVICES].some((service) =>
+    entry.url?.startsWith(service),
+  );
+  if (outside && entry.text.includes('ERR_INTERNET_DISCONNECTED')) return;
   if (entry.level === 'error') errors.push(JSON.stringify(entry));
 });
 page.on(
   'Fetch.requestPaused',
-  ({ requestId, request }: { requestId: string; request: { url: string } }) => {
+  ({ requestId, request }: { requestId: string; request: { url: string; postData?: string } }) => {
     const isStyle = request.url === MAP_STYLE_URL;
     if (isStyle) styleRequests.push(Date.now());
-    const answered = answer(request.url);
+    const form = request.postData ?? '';
+    const found = answerLand(request.url, form);
+    if (found) landAsked.push(form);
+    const answered = found
+      ? { type: 'application/json', body: Buffer.from(JSON.stringify(found)) }
+      : answer(request.url);
     if (answered && down === 'answers') return;
     if (answered && (down === 'everything' || (down === 'tiles' && !isStyle))) {
       void page.send('Fetch.failRequest', { requestId, errorReason: 'InternetDisconnected' });
@@ -90,23 +104,48 @@ await page.send('Emulation.setDeviceMetricsOverride', {
   deviceScaleFactor: 1,
   mobile: false,
 });
-async function open(state: typeof down) {
+// Without locks nothing can be recorded, so that the list has the examples.
+const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', {
+  source: 'delete Navigator.prototype.locks',
+});
+async function open(state: typeof down, path = '') {
   down = state;
   styleRequests = [];
-  // A screenshot during the navigation fails.
-  const loaded = new Promise<void>((resolve) => page.on('Page.loadEventFired', () => resolve()));
-  await page.send('Page.navigate', { url: `${origin}${base}/` });
-  await loaded;
+  // By way of an empty page, because another fragment alone does not load the page again.
+  for (const url of ['about:blank', `${origin}${base}/${path}`]) {
+    // A screenshot during the navigation fails.
+    const loaded = new Promise<void>((resolve) => page.on('Page.loadEventFired', () => resolve()));
+    await page.send('Page.navigate', { url });
+    await loaded;
+  }
 }
 
 const hex = (colour: string) => [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16));
-const colours = { ground, land, plain: hex(plainColour) };
+const colours = {
+  ground,
+  land,
+  plain: hex(plainColour),
+  position: hex('#1864ab'),
+  parcel: hex('#212529'),
+};
 type Seen = Record<keyof typeof colours | 'route' | 'left' | 'top' | 'right' | 'bottom', number>;
 
-/** Pixels per colour in a screenshot, and the box around those of the route. */
-async function look(name = 'web-test') {
-  const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+async function look(name = 'web-test', mapOnly = false) {
+  const clip = mapOnly && {
+    ...((await page.evaluate(`(({ x, y, width, height }) => ({ x, y, width, height }))(
+      document.querySelector('canvas').getBoundingClientRect())`)) as object),
+    scale: 1,
+  };
+  const { data } = await page.send('Page.captureScreenshot', {
+    format: 'png',
+    ...(clip && { clip }),
+  });
   await writeFile(`build/${name}.png`, Buffer.from(String(data), 'base64'));
+  return measure(String(data));
+}
+
+/** Pixels per colour in a picture of the page, and the box around those of the route. */
+async function measure(data: string) {
   return (await page.evaluate(`(async () => {
     const colours = Object.entries(${JSON.stringify(colours)});
     const image = new Image();
@@ -117,7 +156,7 @@ async function look(name = 'web-test') {
     context.drawImage(image, 0, 0);
     const { data } = context.getImageData(0, 0, image.width, image.height);
     const near = (i, colour) => colour.every((c, k) => Math.abs(data[i + k] - c) < 8);
-    const seen = { ground: 0, land: 0, plain: 0, route: 0, left: image.width, top: image.height, right: 0, bottom: 0 };
+    const seen = { ground: 0, land: 0, plain: 0, position: 0, parcel: 0, route: 0, left: image.width, top: image.height, right: 0, bottom: 0 };
     for (let i = 0; i < data.length; i += 4) {
       for (const [name, colour] of colours) if (near(i, colour)) seen[name]++;
       if (!near(i, [0xd6, 0x33, 0x6c])) continue;
@@ -130,6 +169,23 @@ async function look(name = 'web-test') {
   })()`)) as Seen;
 }
 
+/** What the browser has shown since a screencast began. A look alone misses what is gone for a moment. */
+let frames: string[] = [];
+page.on('Page.screencastFrame', ({ data, sessionId }: { data: string; sessionId: number }) => {
+  frames.push(data);
+  void page.send('Page.screencastFrameAck', { sessionId });
+});
+
+async function checkFrames(name: string) {
+  await page.send('Page.stopScreencast');
+  assert.ok(frames.length > 1, 'the change of the map was seen');
+  for (const frame of frames) {
+    if ((await measure(frame)).route > 500) continue;
+    await writeFile(`build/${name}.png`, Buffer.from(frame, 'base64'));
+    assert.fail('the route is in every frame while the map changes');
+  }
+}
+
 /**
  * Looks until most of the page, or of the map if it is smaller, has a colour,
  * with the route on it.
@@ -138,11 +194,22 @@ async function wait(
   colour: keyof typeof colours,
   { routeStays = false, area = width * height, name = 'web-test' } = {},
 ): Promise<Seen> {
+  // The route is drawn tile by tile, so it counts once two looks give the same.
+  let before = '';
+  if (routeStays) {
+    frames = [];
+    await page.send('Page.startScreencast', { format: 'png' });
+  }
   for (let tries = 0; ; tries++) {
     const seen = await look(name);
+    const settled = before === JSON.stringify(where(seen));
+    before = JSON.stringify(where(seen));
     const drawn = seen.route > 500;
     if (routeStays) assert.ok(drawn, 'the route stays while the map changes');
-    if (seen[colour] > area / 2 && drawn) return seen;
+    if (seen[colour] > area / 2 && drawn && settled) {
+      if (routeStays) await checkFrames(name);
+      return seen;
+    }
     assert.ok(tries < 60, `the map shows ${colour} and the route: ${JSON.stringify(seen)}`);
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
@@ -160,13 +227,15 @@ const readable = (texts: string[]) =>
 /** The line about the map: what a screen reader is told, and which other texts it covers. */
 const notice = () =>
   page.evaluate(`(() => {
-    const live = document.querySelectorAll('#root [aria-live=polite]');
+    const live = document.querySelectorAll('#root [aria-live=polite]:not([role=status])');
     if (live.length !== 1) return live.length + ' live regions';
     const line = live[0].firstElementChild;
     if (!line) return null;
     const a = line.getBoundingClientRect();
     const covered = [...document.querySelectorAll('#root *')].filter((element) => {
       if (element === line || element.childElementCount || !element.textContent.trim()) return false;
+      // A covered screen.
+      if (getComputedStyle(element).visibility !== 'visible') return false;
       const b = element.getBoundingClientRect();
       return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     });
@@ -176,9 +245,13 @@ const notice = () =>
 const where = ({ left, top, right, bottom }: Seen) => ({ left, top, right, bottom });
 
 /** Repeats an expression in the page until it gives what is expected. */
-async function becomes(expression: string, expected: unknown, what: string) {
+async function becomes(expression: string, expected: unknown, what: string, seconds = 5) {
   let value = await page.evaluate(expression);
-  for (let tries = 0; tries < 20 && JSON.stringify(value) !== JSON.stringify(expected); tries++) {
+  for (
+    let tries = 0;
+    tries < seconds * 4 && JSON.stringify(value) !== JSON.stringify(expected);
+    tries++
+  ) {
     await new Promise((resolve) => setTimeout(resolve, 250));
     value = await page.evaluate(expression);
   }
@@ -189,16 +262,38 @@ async function becomes(expression: string, expected: unknown, what: string) {
 const buttons = `[...document.querySelectorAll('[role=button]')]
   .filter((button) => getComputedStyle(button).visibility === 'visible')`;
 const labels = `${buttons}.map((button) => button.ariaLabel ?? button.textContent)`;
-const press = (label: string) =>
-  page.evaluate(`${buttons}.find((button) => 
-    (button.ariaLabel ?? button.textContent).includes(${JSON.stringify(label)})).click()`);
+/** Waits for the button, since the screen that has it may still be opening. */
+async function press(label: string) {
+  const pressed = `((button) => (button?.click(), !!button))(${buttons}.find((button) =>
+    (button.ariaLabel ?? button.textContent).includes(${JSON.stringify(label)})))`;
+  await becomes(pressed, true, `the button "${label}" is there`);
+}
 const rows = `${labels}.filter((label) => label.includes('kilometres')).length`;
+const says = (text: string) => `document.body.innerText.includes('${text}')`;
+const byGround = says('Height of the ground under the route');
+const byGps = says('An estimate by GPS');
 const examplesNotice = `document.body.innerText.includes('Examples: these recordings are made up')`;
 
 try {
-  await open('nothing');
-  const seen = await wait('land');
+  await checkLand({
+    page,
+    press,
+    becomes,
+    look,
+    labels,
+    asked: landAsked,
+    open,
+    restore: () => (down = 'nothing'),
+  });
   assert.deepEqual(errors, [], 'the page logged errors');
+
+  await open('nothing');
+  await becomes('document.querySelectorAll("canvas").length', 1, 'the map is there');
+  // The canvas is there before the request arrives here, so the map is drawn first.
+  for (let tries = 0; (await look('web-test-first')).land < 100_000; tries++) {
+    assert.ok(tries < 60, 'the first map is drawn');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
   assert.equal(styleRequests.length, 1, 'the map asks for its style once');
 
   let metres = 0;
@@ -208,28 +303,11 @@ try {
     if (s12 === undefined) throw new Error('GeographicLib returned no distance');
     metres += s12;
   });
-  const distance = `${(metres / 1000).toFixed(2)} km`;
   const credit = ['OpenFreeMap', '© OpenMapTiles', 'Data from OpenStreetMap'];
-  const texts = [distance, ...credit];
-  assert.deepEqual(await readable(texts), texts, 'the distance and the credit are readable');
+  assert.deepEqual(await readable(credit), credit, 'the credit is readable');
 
-  const canvas = await page.evaluate(`(() => {
-    const { x, y, width, height } = document.querySelector('canvas').getBoundingClientRect();
-    return [x, y, width, height];
-  })()`);
-  assert.deepEqual(canvas, [0, 0, width, height], 'the map fills the window');
-
-  // The camera fits the route's bounds inside the padding; the line is 5 px wide.
-  const { left, top, right, bottom } = examplePadding;
-  const gaps = [
-    seen.left - left,
-    seen.top - top,
-    width - right - 1 - seen.right,
-    height - bottom - 1 - seen.bottom,
-  ];
-  assert.ok(Math.min(...gaps) >= -4, `the route stays inside the padding: ${gaps}`);
-  assert.ok(Math.min(...gaps) <= 4, `the route fills the window: ${gaps}`);
-
+  const models = () => requested.filter((path) => path.includes('geoid')).length;
+  assert.equal(models(), 0, 'the first screen does not load the model of sea level');
   await press('Recordings');
   await becomes(rows, 3, 'the list shows the examples with their numbers');
   await look('web-test-list');
@@ -249,6 +327,27 @@ try {
   const small = { area: Number(await page.evaluate(canvasArea)), name: 'web-test-recording' };
   const recording = await wait('land', small);
   assert.equal(await page.evaluate(examplesNotice), true, 'it is marked as an example');
+  const profile = `document.querySelector('[role=img][aria-label^="Elevation profile"]')`;
+  const inUnits = (length: number, unit: string) =>
+    becomes(
+      `${profile}?.ariaLabel.startsWith('Elevation profile over ${(metres / length).toFixed(2)} ${unit}')`,
+      true,
+      `the elevation profile is there, in ${unit}`,
+    );
+  await inUnits(1000, 'kilometres');
+  await becomes(byGround, true, 'its heights are those of the ground');
+  const credits = await page.evaluate(
+    `[...document.querySelectorAll('[role=link]')].some((link) => link.textContent === 'Terrain Tiles')`,
+  );
+  assert.equal(credits, true, 'the credit of the terrain tiles');
+  await page.evaluate(`${profile}.scrollIntoView()`);
+  await look('web-test-profile');
+  const choose = (units: string) =>
+    page.evaluate(`[...document.querySelectorAll('[role=radio]')].findLast((radio) =>
+      radio.textContent === '${units}').click()`);
+  await choose('Miles');
+  await inUnits(1609.344, 'miles');
+  await choose('Kilometres');
   await page.evaluate('history.back()');
   await becomes(rows, 3, 'the back button of the browser leads to the list');
 
@@ -256,7 +355,7 @@ try {
   await becomes(rows, 3, 'the list has the examples again');
 
   await press('1 hour 24 minutes');
-  await becomes(`${labels}.length`, 3, 'the list cannot be reached under the recording');
+  await becomes(`${labels}.length`, 4, 'the list cannot be reached under the recording');
   await press('Delete recording');
   await becomes(labels, ['Back', 'Delete', 'Keep'], 'deleting asks first');
   await press('Delete');
@@ -268,68 +367,71 @@ try {
   await page.evaluate("location.replace('#/recordings/2')");
   await becomes(
     labels,
-    ['Back', 'Download as GPX', 'Delete recording'],
+    ['Back', 'Download as GPX', 'Download raw data', 'Delete recording'],
     'a link opens the recording',
   );
   await press('Back');
   await becomes(rows, 2, 'and back leads to the list');
+  assert.equal(models(), 1, 'the model of sea level is loaded once');
 
   // Without a network, which comes back later.
-  await open('everything');
-  const alone = await wait('plain');
-  assert.deepEqual(where(alone), where(seen), 'the route is where it is on the map');
-  assert.deepEqual(await readable(texts), [distance], 'no credit where there is no map');
   const missing = { text: 'The map is not available.', covered: [] };
+  await open('everything', '#/recordings/3');
+  const drawnAlone = await wait('plain', small);
+  assert.deepEqual(where(drawnAlone), where(recording));
   assert.deepEqual(await notice(), missing);
+  const noticeEnd = `document.querySelector('#root [aria-live=polite]').getBoundingClientRect().bottom`;
+  assert.ok(
+    Number(await page.evaluate(noticeEnd)) < drawnAlone.top,
+    'the notice is above the route',
+  );
+  assert.deepEqual(await readable(credit), [], 'no credit where there is no map');
+  await becomes(byGps, true, 'without a network the climb is one by GPS');
   while (styleRequests.length < 3) await new Promise((resolve) => setTimeout(resolve, 100));
   const [first = 0, second = 0, third = 0] = styleRequests;
   assert.ok(second - first > 1900 && third - second > 3900, `growing pauses: ${styleRequests}`);
   down = 'nothing';
-  const back = await wait('land', { routeStays: true });
-  assert.deepEqual(where(back), where(seen), 'the route has not moved');
-  assert.deepEqual(await readable(texts), texts, 'the credit is back');
-  assert.equal(await notice(), null);
-
-  // The map of a recording.
-  await open('everything');
-  await becomes(labels, ['Recordings'], 'the page is there');
-  await press('Recordings');
-  await becomes(rows, 3, 'the list needs no network');
-  await press('1 hour 24 minutes');
-  // On this small map the notice may lie on the lower end of the route.
-  assert.deepEqual(
-    { ...where(await wait('plain', small)), bottom: 0 },
-    { ...where(recording), bottom: 0 },
-  );
-  assert.deepEqual(await notice(), missing);
-  assert.deepEqual(await readable(credit), []);
-  down = 'nothing';
   const mapped = await wait('land', { ...small, routeStays: true });
-  assert.deepEqual(where(mapped), where(recording));
-  assert.deepEqual(await readable(credit), credit);
+  assert.deepEqual(where(mapped), where(recording), 'the route has not moved');
+  assert.deepEqual(await readable(credit), credit, 'the credit is back');
   assert.equal(await notice(), null);
+  await becomes(byGround, true, 'the heights of the ground come by themselves', 40);
 
   // With a server that takes the request and says nothing.
-  await open('answers');
-  assert.deepEqual(where(await wait('plain')), where(seen));
+  await open('answers', '#/recordings/3');
+  await wait('plain', small);
+  await becomes(byGps, true, 'the climb does not wait for the heights of the ground');
   down = 'nothing';
-  assert.deepEqual(where(await wait('land', { routeStays: true })), where(seen));
+  assert.deepEqual(where(await wait('land', { ...small, routeStays: true })), where(recording));
 
   // With the style, but without its tiles.
-  await open('tiles');
-  assert.deepEqual(where(await wait('ground')), where(seen));
+  await open('tiles', '#/recordings/3');
+  await wait('ground', small);
   assert.deepEqual(await notice(), { text: 'Parts of the map are not available.', covered: [] });
-  assert.deepEqual(await readable(texts), texts, 'a map with gaps keeps its credit');
+  assert.deepEqual(await readable(credit), credit, 'a map with gaps keeps its credit');
   down = 'nothing';
-  assert.deepEqual(where(await wait('land', { routeStays: true })), where(seen));
+  await wait('land', { ...small, routeStays: true });
   await new Promise((resolve) => setTimeout(resolve, 1000));
   assert.equal(await notice(), null);
+  assert.deepEqual(errors, [], 'the page logged errors');
+
+  await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+  await checkRecorder({
+    page,
+    url: `${origin}${base}/`,
+    press,
+    labels,
+    becomes,
+    look,
+    asked: landAsked,
+    connected: (on) => (down = on ? 'nothing' : 'everything'),
+  });
   assert.deepEqual(errors, [], 'the page logged errors');
 } catch (error) {
   console.error(`FAIL ${base}/`, error, errors);
   process.exit(1);
 }
 console.log(
-  `ok   ${base}/ shows the distance, the credit, the route and the recordings, with the map and without it`,
+  `ok   ${base}/ shows the map, answers from PAD-US, the credit and the recordings, with a network and without, and records`,
 );
 process.exit(0);

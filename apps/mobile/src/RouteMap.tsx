@@ -5,18 +5,23 @@ import {
   LogManager,
   Map,
   NetworkManager,
+  type MapProps,
 } from '@maplibre/maplibre-react-native';
 import type { LatLon } from '@mkfa/core';
-import { memo, useEffect, useState, type ReactNode } from 'react';
-import { AppState, Pressable, StyleSheet, Text } from 'react-native';
+import type { Outline } from '@mkfa/core/land';
+import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { bounds, toLineString } from './geo';
+import { bounds, toLineString, toMultiPoint } from './geo';
+import { parcelLayers, parcelShapes } from './land/shapes';
 import { MapNotice } from './MapNotice';
 import {
+  correctedDots,
   EXAMPLE_NOTICE_BOTTOM,
   examplePadding,
   routeLine,
   routePadding,
+  type Corrected,
   type Padding,
 } from './mapStyle';
 import { useMapStyle } from './useMapStyle';
@@ -38,8 +43,8 @@ function readLog({ message }: { message: string }): boolean {
 }
 
 /**
- * The only file that imports MapLibre Native; the browser build takes
- * RouteMap.web.tsx instead. The credit is drawn by Attribution.
+ * Only this file and land/PlaceMap.tsx import MapLibre Native; the browser build
+ * takes RouteMap.web.tsx instead. The credit is drawn by Attribution.
  */
 export function RouteMap({ route }: { route: readonly LatLon[] }) {
   const insets = useSafeAreaInsets();
@@ -56,17 +61,30 @@ export function RouteMap({ route }: { route: readonly LatLon[] }) {
  * A recording, with nothing drawn between its stretches. While `live` the map
  * follows the last point until it is moved by hand; otherwise it shows the
  * whole recording, with `padding` around it. `id` tells recordings apart.
+ * With `noticeTop` the notice about the map is that far below its upper edge.
+ * What is `above` the notice lies on the map too, and the view around the map
+ * is at least as high as both.
+ * Another line for the same recording does not move the map.
  */
 export function TrackMap({
   stretches,
   live,
   id,
   padding = routePadding,
+  noticeTop,
+  above,
+  parcels,
+  corrected,
 }: {
   stretches: readonly (readonly LatLon[])[];
   live: boolean;
   id: number | undefined;
   padding?: Padding;
+  noticeTop?: number;
+  above?: ReactNode;
+  corrected?: Corrected | undefined;
+  /** The parcels around the last point. */
+  parcels?: readonly Outline[] | undefined;
 }) {
   const [moved, setMoved] = useState(false);
   const last = stretches.at(-1)?.at(-1);
@@ -74,7 +92,7 @@ export function TrackMap({
   const pieces = chunks(stretches);
   return (
     <>
-      <BaseMap onMove={() => setMoved(true)}>
+      <BaseMap onMove={() => setMoved(true)} noticeTop={noticeTop} above={above}>
         {center &&
           (live ? (
             <Camera
@@ -88,6 +106,7 @@ export function TrackMap({
               initialViewState={{ bounds: bounds(stretches.flat()), padding }}
             />
           ))}
+        {live && <Parcels parcels={parcels} />}
         {pieces.length > MAX_SOURCES ? (
           <GeoJSONSource
             id={`track-${id}`}
@@ -103,6 +122,12 @@ export function TrackMap({
             <Line key={`${id}-${key}`} id={`track-${id}-${key}`} points={points} />
           ))
         )}
+        {corrected &&
+          (['leftOut', 'moved'] as const).map((kind) => (
+            <GeoJSONSource key={kind} id={kind} data={toMultiPoint(corrected[kind])}>
+              <Layer id={`${kind}-dots`} type="circle" paint={correctedDots[kind]} />
+            </GeoJSONSource>
+          ))}
         {center && (
           <GeoJSONSource id="last" data={{ type: 'Point', coordinates: center }}>
             <Layer
@@ -140,15 +165,21 @@ function useConnection() {
   }, []);
 }
 
-function BaseMap({
+/** A map with its notice. `onMove` is called when somebody moves it by hand. */
+export function BaseMap({
   children,
   onMove,
   noticeBottom,
+  noticeTop,
+  above,
+  ...more
 }: {
   children: ReactNode;
   onMove?: () => void;
   noticeBottom?: number;
-}) {
+  noticeTop?: number | undefined;
+  above?: ReactNode;
+} & Pick<MapProps, 'onPress' | 'onRegionDidChange' | 'touchPitch' | 'touchRotate'>) {
   const { style, state, givenUp, reports } = useMapStyle(uncached);
   useConnection();
   useEffect(() => {
@@ -174,15 +205,37 @@ function BaseMap({
         onRegionWillChange={(event) => {
           if (event.nativeEvent.userInteraction) onMove?.();
         }}
+        {...more}
       >
         {children}
       </Map>
-      <MapNotice state={state} bottom={noticeBottom} />
+      {above === undefined ? (
+        <MapNotice state={state} bottom={noticeBottom} top={noticeTop} />
+      ) : (
+        <View style={styles.over} pointerEvents="box-none">
+          {above}
+          <MapNotice state={state} between />
+        </View>
+      )}
     </>
   );
 }
 
-/** Points are only ever added, so an equal number of them means no change. */
+/** On the map even when it is empty: layers lie in the order in which they were added. */
+function Parcels({ parcels = NONE }: { parcels: readonly Outline[] | undefined }) {
+  const shapes = useMemo(() => parcelShapes(parcels), [parcels]);
+  return (
+    <GeoJSONSource id="parcels" data={shapes}>
+      {parcelLayers('parcels').map((layer) => (
+        <Layer key={layer.id} {...layer} />
+      ))}
+    </GeoJSONSource>
+  );
+}
+
+const NONE: readonly Outline[] = [];
+
+/** While recording, the newest part is judged anew each time and mostly comes out the same. */
 const Line = memo(
   function Line({ id, points }: { id: string; points: readonly LatLon[] }) {
     return (
@@ -191,7 +244,13 @@ const Line = memo(
       </GeoJSONSource>
     );
   },
-  (a, b) => a.id === b.id && a.points.length === b.points.length,
+  (a, b) =>
+    a.id === b.id &&
+    a.points.length === b.points.length &&
+    a.points.every((point, i) => {
+      const other = b.points[i];
+      return point.lat === other?.lat && point.lon === other.lon;
+    }),
 );
 
 /** Each stretch in pieces that share their end points. A single point makes no line. */
@@ -206,6 +265,7 @@ export function chunks(stretches: readonly (readonly LatLon[])[]) {
 }
 
 const styles = StyleSheet.create({
+  over: { flexGrow: 1, justifyContent: 'space-between', gap: 8, paddingBottom: 8 },
   follow: {
     position: 'absolute',
     top: 120,

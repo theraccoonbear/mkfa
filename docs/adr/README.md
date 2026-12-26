@@ -6,25 +6,36 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | ADR | Status | Decision |
 |---|---|---|
 | [0001](0001-typescript-with-a-native-recorder.md) | Accepted | TypeScript everywhere except a native GPS recorder |
-| [0002](0002-land-lookup-through-the-backend.md) | Accepted | Land and owner lookups go through the backend, and no match is "unknown" |
+| [0002](0002-land-lookup-through-the-backend.md) | Accepted, with an exception for the browser build in ADR-1058 and for the Android app in ADR-1094 | Land and owner lookups go through the backend, and no match is "unknown" |
 | [0003](0003-merge-gate-in-the-script.md) | Accepted | The merge gate lives in the merge script, not in repository settings |
 | [0004](0004-containers-for-development-and-deployment.md) | Accepted | Containers for development and deployment |
-| [1002](1002-moving-time-and-elevation-noise.md) | Accepted | Moving time from a 15 s window, elevation gain between turning points |
+| [1002](1002-moving-time-and-elevation-noise.md) | Accepted; the climb of a recording is that of the ground, with a threshold of 3 m, by ADR-1110 | Moving time from a 15 s window, elevation gain between turning points |
 | [1003](1003-gpx-with-a-reader-of-our-own.md) | Accepted | GPX is read with a small strict XML reader of our own |
 | [1004](1004-openfreemap-and-a-generated-android-project.md) | Accepted | OpenFreeMap for tiles, and an Android project generated in a pinned image |
 | [1005](1005-android-recorder.md) | Accepted | Android recorder on the platform's GPS provider, restarted by the system, honest about gaps |
 | [1006](1006-ios-simulator-build-on-a-macos-runner.md) | Accepted | iOS builds and starts in a simulator, on GitHub's macOS runner |
 | [1007](1007-backend-runtime-and-migrations.md) | Accepted | Backend runs TypeScript directly, plain SQL through postgres.js, own migration runner |
-| [1008](1008-land-sources.md) | Accepted | PAD-US is on by default, Wisconsin parcels are built but off |
+| [1008](1008-land-sources.md) | Accepted; the Wisconsin parcels were turned on by the owner on 2026-12-25 | PAD-US and the Wisconsin parcels are the first land sources |
 | [1010](1010-web-previews-on-github-pages.md) | Accepted | The live page and all previews are one GitHub Pages site, assembled again for each publication |
 | [1014](1014-sign-in-with-providers.md) | Accepted | The backend signs users in and hands the app a session of its own |
 | [1017](1017-serve-has-its-own-database-role.md) | Accepted | `migrate` creates the database role of `serve` and grants its rights |
-| [1019](1019-minnesota-parcels.md) | Accepted | Minnesota metro parcels are built but off until the rules on judges' data are settled |
+| [1019](1019-minnesota-parcels.md) | Accepted; turned on by the owner on 2026-12-25 | Minnesota metro parcels come from the Metropolitan Council's regional dataset |
 | [1024](1024-images-from-the-first-registry-that-answers.md) | Accepted | Images come by digest from the first registry that answers |
 | [1032](1032-the-route-without-the-map.md) | Accepted | Without the tile server the route is drawn on a style of the app's own |
 | [1036](1036-egm2008-on-a-20-minute-grid.md) | Accepted | Sea level from EGM2008 on a 20' grid that ships with the app |
-| [1040](1040-history-of-recordings.md) | Accepted | The list reads stored summaries, TypeScript calculates them, and screens have parents instead of a navigation library |
+| [1040](1040-history-of-recordings.md) | Accepted; the first screen on Android changed by ADR-1094 | The list reads stored summaries, TypeScript calculates them, and screens have parents instead of a navigation library |
+| [1041](1041-statistics-of-a-recording.md) | Accepted; elevations are those of the ground by ADR-1110 | Statistics are calculated when a recording is opened, and the profile is drawn with plain views |
 | [1042](1042-gpx-files-in-the-app.md) | Accepted | GPX files are shown before they are shared or added, and an imported recording has a segment cause of its own |
 | [1043](1043-upload-and-download-of-recordings.md) | Accepted | Recordings are uploaded in numbered pieces and downloaded by a cursor per account |
 | [1055](1055-cloudflare-free-plan.md) | Proposed | The backend fits Cloudflare's free plan if it is rewritten around one Durable Object per account |
+| [1058](1058-the-browser-asks-pad-us-itself.md) | Accepted; extended to the county parcels on 2026-12-25 (#69) and to the Android app by ADR-1094 | The browser build opens on a map and asks the land sources itself |
+| [1059](1059-recording-in-the-browser.md) | Accepted | The browser records while the page is open, one tab at a time, into IndexedDB |
+| [1074](1074-plausible-fixes.md) | Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25; its route is smoothed by ADR-1099 | Fixes are judged by the cheapest explanation at the pace of the moment |
+| [1076](1076-raw-data-of-a-recording.md) | Accepted | Raw data leave the app as one JSON file with every stored fix unchanged |
+| [1078](1078-parcel-outlines.md) | Accepted | The browser build draws the parcel that was asked about |
+| [1083](1083-the-parcel-while-recording.md) | Accepted; extended to the Android app by ADR-1094 | While recording, the browser follows the parcel around the position, once that is switched on |
+| [1094](1094-land-in-the-app.md) | Accepted | The Android app opens on the map and asks the land services itself |
+| [1099](1099-smoothing.md) | Accepted; the climb shown is that of the ground by ADR-1110 | The judged route is smoothed by a local fit in time |
+| [1106](1106-latest-android-build-as-a-release.md) | Accepted | The latest Android build is one public release that is replaced |
+| [1110](1110-climb-from-the-ground.md) | Accepted | Climb and profile use the height of the ground from terrain tiles |
 <!-- adr-index:end -->

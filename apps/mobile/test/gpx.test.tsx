@@ -104,9 +104,9 @@ const rows = () => screen.queryAllByRole('button', { name: /kilometres|not calcu
 const PICKED = 'file:///cache/DocumentPicker/x.gpx';
 const gpx = (content: string) =>
   `<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="test">${content}</gpx>`;
-/** 10 m a second along one line, so many seconds apart. */
-const track = (seconds: number, every = 1) =>
-  `<trk><name>Secret place</name><trkseg>${walk(0, seconds + 1)
+/** So many steps of 10 m along one line, with a point every so many steps. */
+const track = (steps: number, every = 1) =>
+  `<trk><name>Secret place</name><trkseg>${walk(0, steps + 1)
     .filter((_, i) => i % every === 0)
     .map(
       ({ lat, lon, time }) =>
@@ -166,7 +166,9 @@ describe('sharing', () => {
     const points = readGpx(mockDisk.get(uri) ?? '').tracks.flatMap(({ segments }) =>
       segments.flat(),
     );
-    expect(screen.getByText(new RegExp(`start and end: ${points.length} points`))).toBeTruthy();
+    expect(
+      screen.getByText(new RegExp(`start and end: ${points.length} points as received`)),
+    ).toBeTruthy();
     expect(screen.getByText(/the time of every point, from Sat, Sep 12, 2026/)).toBeTruthy();
     expect(mockShare).not.toHaveBeenCalled();
 
@@ -178,6 +180,27 @@ describe('sharing', () => {
     expect(files()).toEqual([uri]);
     await tick(10 * 60_000);
     expect(files()).toEqual([]);
+  });
+
+  test('raw data is every stored fix, shown and shared like a GPX file', async () => {
+    await openList();
+    await fireEvent.press(rows()[0] as ReturnType<typeof rows>[number]);
+    await tick();
+    await press('Share raw data');
+    const [uri = ''] = files();
+    expect(uri).toMatch(/\/mkfa-2026-09-12-0805\.json$/);
+    const [newest] = await examples.finished();
+    const stored = await examples.fixes(newest?.id ?? 0, 0);
+    expect(JSON.parse(mockDisk.get(uri) ?? '').fixes).toEqual(stored);
+    expect(screen.getByText(new RegExp(`start and end: ${stored.length} points`))).toBeTruthy();
+    expect(screen.getByText(/accuracy, altitude and measured speed/)).toBeTruthy();
+    expect(screen.queryByText(/left out/)).toBeNull();
+    expect(mockShare).not.toHaveBeenCalled();
+    await press('Share file');
+    expect(mockShare).toHaveBeenCalledWith(
+      uri,
+      expect.objectContaining(Platform.OS === 'ios' ? {} : { mimeType: 'application/json' }),
+    );
   });
 
   test('leaves no file when it is cancelled or the screen is left', async () => {
@@ -205,7 +228,9 @@ describe('sharing', () => {
   });
 
   test('names a file by the local time of its start', () => {
-    expect(exportName(new Date(2026, 0, 2, 3, 4).getTime())).toBe('mkfa-2026-01-02-0304.gpx');
+    expect(exportName(new Date(2026, 0, 2, 3, 4).getTime(), 'gpx')).toBe(
+      'mkfa-2026-01-02-0304.gpx',
+    );
   });
 });
 
@@ -216,7 +241,7 @@ describe('opening', () => {
     expect(mockDisk.has(PICKED)).toBe(false);
     // 120 steps of 10 m, placed with GeographicLib.
     expect(screen.getByText('1.20 km')).toBeTruthy();
-    expect(screen.getByText('0:02:00')).toBeTruthy();
+    expect(screen.getByText('0:10:00')).toBeTruthy();
     expect(screen.getByText(/^121 points, from Thu, Jan 1, 2026/)).toBeTruthy();
     expect(screen.queryByText(/Secret/)).toBeNull();
     await press('Add to recordings');
@@ -265,7 +290,7 @@ describe('opening', () => {
     for (const note of [
       'The file has 2 tracks. Each becomes a recording.',
       'Left out, because the time is missing: 1 point.',
-      'The time goes back 1 time in the file. The route is not connected there.',
+      'The time goes back 1 time in the file.',
       'The file has times in the future. They are kept as they are.',
     ]) {
       expect(screen.getByText(note)).toBeTruthy();
@@ -365,7 +390,7 @@ describe('conversion', () => {
       () => false,
     );
 
-  test('a file with a point every 30 s is connected, in the preview, the list and an export', async () => {
+  test('a file with a point every 150 s is connected, in the preview, the list and an export', async () => {
     const source = createExamples();
     const found = await read(gpx(track(600, 30)));
     expect(found?.points).toBe(21);
@@ -374,7 +399,7 @@ describe('conversion', () => {
     // 600 steps of 10 m, placed with GeographicLib; distance() is held to 1 mm a step.
     expect(Math.abs((summary?.distance ?? NaN) - 6000)).toBeLessThan(0.021);
     expect(summary?.distance).toBe(found?.distance);
-    expect(summary?.duration).toBe(600_000);
+    expect(summary?.duration).toBe(3_000_000);
 
     let text = '';
     const recording = await source.find(id);
@@ -382,12 +407,13 @@ describe('conversion', () => {
     const contents = await writeRecording(
       source,
       recording,
+      'gpx',
       async (more) => {
         text += more;
       },
       () => false,
     );
-    expect(contents).toEqual({ points: 21, elevations: true, times: [T0, T0 + 600_000] });
+    expect(contents).toEqual({ points: 21, elevations: true, times: [T0, T0 + 3_000_000] });
     expect((await read(text))?.distance).toBe(found?.distance);
   });
 

@@ -1,28 +1,92 @@
-import { EMPTY_TRACK, extendTrack, MAX_GAP_MS, type Track } from '@mkfa/core';
+import {
+  EMPTY_TRACK,
+  extendTrack,
+  JudgedRoute,
+  MAX_GAP_MS,
+  type LatLon,
+  type SegmentedPoint,
+  type Track,
+} from '@mkfa/core';
 import type { Fix, Recording, Recordings } from '../../modules/recorder';
+import { addInTurns } from './judge';
 
 /** A recording with as many of its fixes as have been read. */
 export interface Shown {
   readonly recording: Recording;
-  readonly track: Track<Fix>;
+  /** The judged route: what is drawn and measured (ADR-1074). The newest part can still change. */
+  readonly track: Track;
+  /** The same as received. */
+  readonly received: Track<Fix>;
+  /** Received positions that the judged route does not use, or has elsewhere. */
+  readonly leftOut: readonly LatLon[];
+  readonly moved: readonly LatLon[];
+  /** How many fixes have been read. */
+  readonly fixes: number;
+  /** The last one as received, which the judged route may leave out. */
   readonly last: Fix | undefined;
+  readonly reading: Reading;
+}
+
+/** How far the reading of a recording has got. It goes on from here after a failure too. */
+interface Reading {
+  readonly route: JudgedRoute;
+  /** What is final, without the provisional rest. */
+  track: Track;
+  received: Track<Fix>;
+  leftOut: readonly LatLon[];
+  moved: readonly LatLon[];
+  fixes: number;
+  last: Fix | undefined;
 }
 
 /** The longest time between two fixes of a segment that are connected (ADR-1042). */
 export const maxGapOf = ({ imported }: Recording) => (imported ? Infinity : MAX_GAP_MS);
 
-/** Reads the fixes that `before` does not have yet. */
+/** Judged points have a new segment after each gap already. */
+export const extendJudged = (track: Track, points: readonly SegmentedPoint[]) =>
+  extendTrack(track, points, Infinity);
+
+/** Reads the fixes that `before` does not have yet. Undefined once `stopped` says so. */
 export async function read(
   source: Recordings,
   recording: Recording,
   before: Shown | undefined,
-): Promise<Shown> {
-  let { track, last } =
-    before?.recording.id === recording.id ? before : { track: EMPTY_TRACK, last: undefined };
-  for (;;) {
-    const fixes = await source.fixes(recording.id, last?.id ?? 0);
-    if (fixes.length === 0) return { recording, track, last };
-    track = extendTrack<Fix>(track, fixes, maxGapOf(recording));
-    last = fixes.at(-1);
+  stopped = () => false,
+): Promise<Shown | undefined> {
+  const known = before?.recording.id === recording.id ? before : undefined;
+  const reading: Reading = known?.reading ?? {
+    route: new JudgedRoute(maxGapOf(recording)),
+    track: EMPTY_TRACK,
+    received: EMPTY_TRACK,
+    leftOut: [],
+    moved: [],
+    fixes: 0,
+    last: undefined,
+  };
+  while (!stopped()) {
+    const fixes = await source.fixes(recording.id, reading.last?.id ?? 0);
+    if (fixes.length === 0) {
+      if (known?.fixes === reading.fixes) return { ...known, recording };
+      const { route, track, received, leftOut, moved, last } = reading;
+      const open = route.provisional();
+      return {
+        recording,
+        track: extendJudged(track, open.points),
+        received,
+        leftOut: [...leftOut, ...open.leftOut],
+        moved: [...moved, ...open.moved],
+        fixes: reading.fixes,
+        last,
+        reading,
+      };
+    }
+    const final = await addInTurns(reading.route, fixes);
+    reading.track = extendJudged(reading.track, final.points);
+    reading.received = extendTrack<Fix>(reading.received, fixes, maxGapOf(recording));
+    reading.leftOut = [...reading.leftOut, ...final.leftOut];
+    reading.moved = [...reading.moved, ...final.moved];
+    reading.fixes += fixes.length;
+    reading.last = fixes.at(-1);
   }
+  return undefined;
 }

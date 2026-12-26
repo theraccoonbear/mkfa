@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests of scripts/ios.sh, ios-retry.sh and ios-smoke.sh with stand-ins for the
-# Mac's tools on PATH. The stand-in app is a process of this machine.
+# Tests of scripts/ios.sh, ios-retry.sh, ios-scan-limit.sh and ios-smoke.sh with
+# stand-ins for the Mac's tools on PATH. The stand-in app is a process of this machine.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
 T=$(mktemp -d)
@@ -47,6 +47,18 @@ retry "a missing prebuilt file is tried again" 1 "$prebuilt" 0 0 2
 retry "a build from source is not accepted" 9 "$prebuilt" 0 1 4
 rm "$T/bin/sleep"
 
+# --- ios-scan-limit.sh, on a copy of the installed Expo
+scan=expo-modules-autolinking/build/platforms/apple/moduleScanner.js
+mkdir -p "$T/modules/${scan%/*}"
+cp "$ROOT/node_modules/$scan" "$T/modules/$scan"
+"$ROOT/scripts/ios-scan-limit.sh" "$T/modules" && ! grep -q 'timeout: 5000' "$T/modules/$scan" && ok=1 || ok=0
+result "the limit of the installed Expo is raised" "$ok"
+"$ROOT/scripts/ios-scan-limit.sh" "$T/modules" && ok=1 || ok=0
+result "a limit that is already raised stays" "$ok"
+echo 'scanner.scanModules(roots, { timeout: 7000 });' >"$T/modules/$scan"
+"$ROOT/scripts/ios-scan-limit.sh" "$T/modules" 2>/dev/null && ok=0 || ok=1
+result "a limit that Expo has changed is reported" "$ok"
+
 # --- ios.sh: an Xcode directory, a Node archive with the wrong content
 mkdir -p "$T/xcode"
 MKFA_XCODE_DIR=$T/xcode "$ROOT/scripts/ios.sh" true >/dev/null 2>"$T/err"
@@ -74,7 +86,8 @@ got=$(MKFA_XCODE_DIR=$T/xcode "$T/copy/scripts/ios.sh" sh -c 'echo "$DEVELOPER_D
 result "the command gets the pinned tools" "$ok"
 
 # --- ios-smoke.sh: the app is a sleep of $STUB_LIVES seconds; the screen reads
-# $STUB_SCREEN, and $STUB_LATER once the tile server runs
+# $STUB_SCREEN, and $STUB_LATER once the tile server runs; the readings whose
+# numbers are in $STUB_MISREAD give something else
 printf '#!/bin/sh\n' | stub openssl
 stub node <<'STUB'
 #!/bin/sh
@@ -87,7 +100,12 @@ stub xcrun <<'STUB'
 echo "xcrun $*" >>"$STUB_LOG"
 case "$*" in
     *swiftc*)
-        printf '#!/bin/sh\n[ -e "$STUB_LOG.server" ] && echo "$STUB_LATER" || echo "$STUB_SCREEN"\n' >"$5"
+        cat >"$5" <<'OCR'
+#!/bin/sh
+echo >>"$STUB_LOG.readings"
+case " $STUB_MISREAD " in *" $(($(wc -l <"$STUB_LOG.readings"))) "*) echo misread; exit ;; esac
+[ -e "$STUB_LOG.server" ] && echo "$STUB_LATER" || echo "$STUB_SCREEN"
+OCR
         chmod +x "$5"
         ;;
     "simctl create"*) echo UDID ;;
@@ -99,11 +117,11 @@ case "$*" in
     "simctl io"*) echo png >"$5" ;;
 esac
 STUB
-smoke() { # NAME LIVES SCREEN WANT TEXT [LATER]
+smoke() { # NAME LIVES SCREEN WANT TEXT [LATER] [MISREAD]
     : >"$STUB_LOG"
-    rm -f "$STUB_LOG.server"
+    rm -f "$STUB_LOG.server" "$STUB_LOG.readings"
     SIM_DEVICE=d SIM_RUNTIME=r MKFA_SMOKE_LIMIT=4 MKFA_SMOKE_STAY=3 \
-        MKFA_SMOKE_OUT=$T/out MKFA_SMOKE_LOGS=$T/logs STUB_LIVES=$2 STUB_SCREEN=$3 STUB_LATER=${6:-} \
+        MKFA_SMOKE_OUT=$T/out MKFA_SMOKE_LOGS=$T/logs STUB_LIVES=$2 STUB_SCREEN=$3 STUB_LATER=${6:-} STUB_MISREAD=${7:-} \
         "$ROOT/scripts/ios-smoke.sh" app.zip >"$T/smoke" 2>&1
     status=$?
     [ "$status" -eq "$4" ] && grep -q "$5" "$T/smoke" && [ -s "$T/out/screenshot.png" ] &&
@@ -114,6 +132,10 @@ route=$'12.34 km\nRecording is not available here.\nroute 9000 100 300 900 1500'
 offline=$route$'\nThe map is not available.\nland 0'
 online=$route$'\nData from OpenStreetMap\nland 80'
 smoke "an app that shows the route, and later the map, passes" 20 "$offline" 0 "ok: the map appeared" "$online"
+smoke "a label that is misread once passes" 20 "$offline" 0 "picture 1: misread" "$online" "2"
+[ -s "$T/out/screenshot-unread-1.png" ] && ok=1 || ok=0
+result "the misread picture is kept" "$ok"
+smoke "a label that goes away fails" 20 "$offline" 1 "the distance label is gone" "$online" "2 3 4"
 smoke "an app without the route fails" 20 $'12.34 km\nThe map is not available.\nroute 0 1200 2600 0 0' 1 "no route without"
 smoke "an app that does not mention the missing map fails" 20 "$route" 1 "nothing says"
 smoke "an app that never shows the map fails" 20 "$offline" 1 "no map after" "$offline"

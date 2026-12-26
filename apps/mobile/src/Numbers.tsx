@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { kilometres, spokenDuration, spokenKilometres } from './format';
+import { formatDistance, spokenDistance, spokenDuration } from './format';
 import { formatDuration } from './record/elapsed';
+import { useUnits } from './units';
 
 /** Distance and duration of a recording, in large figures. */
 export function Numbers({
@@ -12,10 +13,14 @@ export function Numbers({
   duration: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const units = useUnits();
   return (
     <View style={[styles.numbers, style]}>
-      <Text accessibilityLabel={`Distance ${spokenKilometres(distance)}`} style={styles.number}>
-        {kilometres(distance)}
+      <Text
+        accessibilityLabel={`Distance ${spokenDistance(distance, units)}`}
+        style={styles.number}
+      >
+        {formatDistance(distance, units)}
       </Text>
       <Text accessibilityLabel={`Duration ${spokenDuration(duration)}`} style={styles.number}>
         {formatDuration(duration)}

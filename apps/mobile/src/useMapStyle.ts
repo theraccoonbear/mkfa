@@ -7,8 +7,10 @@ import { MAP_STYLE_URL, plainStyle } from './mapStyle';
 const PATIENCE_MS = 5000;
 /** After this a request for the style counts as failed. */
 const TIMEOUT_MS = 20_000;
-/** The pauses between requests double from 2 s up to a minute. */
-const pause = (failures: number) => Math.min(2000 * 2 ** failures, 60_000);
+/** The time from one request to the next doubles from 2 s up to 30 s. */
+const pause = (failures: number) => Math.min(2000 * 2 ** failures, 30_000);
+/** The least pause after a request that has itself taken long. */
+const MIN_PAUSE_MS = 2000;
 
 /** `gaps`: some of the map data did not load. `plain`: there is none. */
 export type MapState = 'ok' | 'gaps' | 'plain';
@@ -57,13 +59,14 @@ function follow(request: RequestInit, setView: (view: View) => void) {
     asking?.abort();
     waiting = asking = undefined;
   };
-  const retry = () => {
+  const retry = (spent = 0) => {
     if (waiting || asking || AppState.currentState === 'background') return;
-    waiting = setTimeout(() => void ask(), pause(failures++));
+    waiting = setTimeout(() => void ask(), Math.max(pause(failures++) - spent, MIN_PAUSE_MS));
   };
   const ask = async () => {
     rest();
     const attempt = (asking = new AbortController());
+    const start = Date.now();
     const timeout = setTimeout(() => attempt.abort(), TIMEOUT_MS);
     let answer: StyleSpecification | undefined;
     try {
@@ -77,7 +80,7 @@ function follow(request: RequestInit, setView: (view: View) => void) {
     if (asking !== attempt) return;
     asking = undefined;
     if (answer) show(answer, state);
-    else retry();
+    else retry(Date.now() - start);
   };
 
   return {
