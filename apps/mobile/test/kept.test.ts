@@ -204,6 +204,19 @@ test('a lost connection is said, and the requests are made anew after a while', 
   expect(kept.maps()[0]?.problem).toBeUndefined();
 });
 
+test('files that are counted late do not hide a lost connection', async () => {
+  const { kept } = load();
+  await kept.keep(BOX, STYLE, 9e6);
+  mockListeners.get('pack-0')?.[1]({ id: 'pack-0' }, {});
+  mockStatus = { completedResourceCount: 20 };
+  await second();
+  expect(kept.maps()).toMatchObject([{ problem: 'connection' }]);
+  await second(5);
+  mockStatus = { completedResourceCount: 21 };
+  await second();
+  expect(kept.maps()[0]?.problem).toBeUndefined();
+});
+
 test('kept maps are read again when the store failed, without a place in the log', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   mockPacks = [mockPack('a', [...BOX], { keptAt: 5, style: STYLE })];

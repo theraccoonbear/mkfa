@@ -12,6 +12,8 @@ import type { Kept, KeptMap } from './types';
 const WATCH_MS = 1000;
 /** After so long without anything new, the requests are made anew. */
 const STUCK_MS = 30_000;
+/** The number of files is told later than a request that failed. */
+const LATE_MS = 2000;
 /** Room that is left to the phone, and so to recordings. */
 const RESERVE = 100_000_000;
 
@@ -32,6 +34,8 @@ let watching: ReturnType<typeof setInterval> | undefined;
 let progress = { files: 0, at: 0 };
 /** The most files the download has had: when it goes on, it first counts those again. */
 let most = 0;
+/** When a request last failed. */
+let failedAt = 0;
 
 function change(next: readonly KeptMap[]) {
   maps = [...next].sort((a, b) => b.keptAt - a.keptAt);
@@ -93,7 +97,7 @@ function follow(id: string, status: OfflinePackStatus) {
     return;
   }
   if (files > progress.files) progress = { files, at: Date.now() };
-  const isNew = files > most;
+  const isNew = files > most && Date.now() - failedAt > LATE_MS;
   most = Math.max(most, files);
   const needed = Math.max(status.requiredResourceCount, countTiles(map.box, map.style.sources));
   update(id, {
@@ -139,6 +143,7 @@ async function watch() {
 const onProgress = ({ id }: OfflinePack, status: OfflinePackStatus) => follow(id, status);
 /** The text of the error is dropped: it is about a request, and so about a place. */
 const onError = ({ id }: OfflinePack) => {
+  failedAt = Date.now();
   const map = maps.find((one) => one.id === id);
   if (map?.state === 'loading' && !map.problem) update(id, { problem: 'connection' });
 };
