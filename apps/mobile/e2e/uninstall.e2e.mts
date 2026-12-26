@@ -17,7 +17,8 @@ const counts = async () =>
 test('Android offers to keep the recordings, and the app installed again has them', async () => {
   const before = await counts();
   assert(before && before.fixes > 0);
-  await shell(`am start -W -a android.intent.action.DELETE -d package:${APP}`);
+  // Android ignores the request when it comes from root.
+  await shell(`su 2000 am start -W -a android.intent.action.DELETE -d package:${APP}`);
   try {
     await see('Keep .* of app data\\.?');
   } finally {
