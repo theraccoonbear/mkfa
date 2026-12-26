@@ -38,17 +38,23 @@ const STORE = `/data/data/${APP}/files/mbgl-offline.db`;
 const PANEL = 600;
 const ROW = '\\d+\\.\\d km × \\d+\\.\\d km, \\d+\\.\\d MB';
 
-/** Stands at Devil's Lake, which "Where am I" then shows. */
-async function goThere() {
-  await see('Tap the map or press .*');
-  await tap('Where am I');
+/** Stands at Devil's Lake for some seconds. */
+async function stand(seconds: number) {
   const { lat, lon } = LANDMARKS.devilsLake;
   const now = Date.now();
-  const rows = [0, 1, 2].map((i) => `${now + i * 1000},${lat},${lon},5,,,,`);
+  const rows = Array.from({ length: seconds }, (_, i) => `${now + i * 1000},${lat},${lon},5,,,,`);
   await writeFile(join(work, 'kept.csv'), rows.join('\n'));
   await adb('push', join(work, 'kept.csv'), TRACK);
   await shell(`chmod 644 ${TRACK}`);
-  await instrument('Feed', { track: TRACK, from: '0', to: '3' });
+  await instrument('Feed', { track: TRACK, from: '0', to: String(seconds) });
+}
+
+/** The first screen begins there from then on. */
+async function goThere() {
+  await see('Tap the map or press .*');
+  await tap('Where am I');
+  await see('Waiting for the position.*');
+  await stand(3);
   await see('Position found, accurate to about 5 m\\.');
 }
 
@@ -92,6 +98,8 @@ await shell(`am force-stop ${APP}`);
 await shell(`rm -f ${STORE} ${STORE}-journal`);
 await shell(`pm grant ${APP} android.permission.ACCESS_COARSE_LOCATION`);
 await shell(`pm grant ${APP} android.permission.ACCESS_FINE_LOCATION`);
+// Replaces the emulator's own GPS.
+await stand(0);
 const serve = await standIn(join(work, 'kept-tiles'));
 let stop = () => {};
 // Also after a failure: this process would wait for the stand-in.
