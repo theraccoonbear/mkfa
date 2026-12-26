@@ -12,6 +12,9 @@ jest.mock(
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
 jest.mock('../src/land/MapScreen', () => ({ MapScreen: () => <MockText>the map</MockText> }));
+jest.mock('../src/kept/KeptScreen', () => ({ KeptScreen: () => null }));
+jest.mock('../src/kept/kept', () => ({ kept: { available: true, start: () => mockStart() } }));
+const mockStart = jest.fn();
 jest.mock('../src/record/RecordScreen', () => ({
   RecordScreen: ({ openMap }: { openMap?: () => void }) => (
     <MockText>the recorder{openMap && ', with a way to the map'}</MockText>
@@ -46,6 +49,8 @@ test('opens on the map otherwise, also when the recorder does not answer', async
   mockState = async () => ({ status: 'idle' });
   await open();
   expect(screen.getByText('the map')).toBeTruthy();
+  // Goes on with a map that was being kept.
+  expect(mockStart).toHaveBeenCalled();
   await screen.unmount();
   mockState = () => Promise.reject(new Error('disk full'));
   await open();
