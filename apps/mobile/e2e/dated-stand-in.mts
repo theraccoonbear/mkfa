@@ -1,11 +1,10 @@
 /**
  * A map as OpenFreeMap has it, for keeping it (ADR-1114): vector tiles whose address changes every
- * week, with letters and icons. Every tile is land, with icons and labels all over it.
+ * week, with letters and icons. Every tile is land, with icons behind letters all over it.
  */
 import { ground, land, png, SERVICE, STYLE_URL, type Answer } from './stand-in.mts';
 
 export const icon = [200, 40, 200] as const;
-export const label = [0, 0, 200] as const;
 
 /** What the server does: which week it has, and what it answers no more. */
 export interface Week {
@@ -38,14 +37,16 @@ const style = {
       layout: {
         'icon-image': 'spot',
         'icon-allow-overlap': true,
+        // The icon is as large as the letters on it, and tiny without them: the emulator does not
+        // draw letters (maplibre-native#3648).
+        'icon-text-fit': 'both',
         'text-field': ['get', 'name'],
         'text-font': ['Test'],
         'text-size': 24,
-        'text-anchor': 'top',
-        'text-offset': [0, 1],
         'text-allow-overlap': true,
       },
-      paint: { 'text-color': `rgb(${label.join()})` },
+      // By feature, because the emulator loses what is the same for all of them (as above).
+      paint: { 'icon-opacity': ['case', ['has', 'name'], 1, 0] },
     },
   ],
 };
@@ -78,7 +79,7 @@ const layer = (name: string, type: number, geometry: number[], ...more: Buffer[]
 const POINTS = Array.from({ length: 64 }, (_, i) =>
   i === 0 ? [256, 256] : i % 8 === 0 ? [-7 * 512, 512] : [512, 0],
 );
-const named = [bytes(3, 'name'), bytes(4, bytes(1, 'AAA'))];
+const named = [bytes(3, 'name'), bytes(4, bytes(1, 'A'))];
 /** The specification of vector tiles 2.1: a square over the tile, and eight by eight points. */
 const tile = Buffer.concat([
   layer(
@@ -105,8 +106,9 @@ function letters(range: string): Buffer {
   return bytes(1, bytes(1, 'Test'), bytes(2, range), ...glyphs);
 }
 
+const SPOT = 4;
 const spot = (scale: number) => ({
-  spot: { x: 0, y: 0, width: 24 * scale, height: 24 * scale, pixelRatio: scale },
+  spot: { x: 0, y: 0, width: SPOT * scale, height: SPOT * scale, pixelRatio: scale },
 });
 const json = (value: unknown): Answer => ({
   type: 'application/json',
@@ -133,6 +135,6 @@ export function answerDated(url: string, now: Week): Answer | 'lost' | undefined
   const [, double, type] = /\/sprites\/icons(@2x)?\.(json|png)$/.exec(url) ?? [];
   const scale = double ? 2 : 1;
   if (type === 'json') return json(spot(scale));
-  if (type === 'png') return { type: 'image/png', body: png(24 * scale, icon) };
+  if (type === 'png') return { type: 'image/png', body: png(SPOT * scale, icon) };
   return undefined;
 }

@@ -16,12 +16,20 @@ class KeptMapModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("MkfaKeptMap")
 
-    AsyncFunction("putStyle") { url: String, style: String ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      MapLibre.getInstance(context)
-      FileSource.getInstance(context).activate()
-      OfflineManager.getInstance(context)
-        .putResourceWithUrl(url, style.toByteArray(), 0, NEVER, null, false)
+    AsyncFunction("ready") {
+      store()
+      Unit
     }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("putStyle") { url: String, style: String ->
+      store().putResourceWithUrl(url, style.toByteArray(), 0, NEVER, null, false)
+    }.runOnQueue(Queues.MAIN)
+  }
+
+  private fun store(): OfflineManager {
+    val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+    MapLibre.getInstance(context)
+    FileSource.getInstance(context).activate()
+    return OfflineManager.getInstance(context)
   }
 }

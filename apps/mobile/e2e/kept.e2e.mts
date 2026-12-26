@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { LANDMARKS } from '../../../server/test/land/landmarks.ts';
-import { icon, label } from './dated-stand-in.mts';
+import { icon } from './dated-stand-in.mts';
 import {
   adb,
   airplane,
@@ -37,19 +37,20 @@ const STORE = `/data/data/${APP}/files/mbgl-offline.db`;
 const PANEL = 600;
 const ROW = '\\d+\\.\\d km × \\d+\\.\\d km, \\d+\\.\\d MB';
 
-/** Waits until the land, the icons and the letters of the map are drawn. */
+/**
+ * Waits until the land and the icons with their letters are drawn. Without letters the icons that
+ * are in view would have 64 pixels each, 2,000 at the most.
+ */
 async function drawn(what: string) {
   let found: number[] = [];
   try {
     await until(what, async () => {
-      found = await painted(PANEL, [land, icon, label]);
-      const [area = 0, icons = 0, letters = 0] = found;
-      return area > 720 * (PANEL - 180) * 0.5 && icons > 300 && letters > 300;
+      found = await painted(PANEL, [land, icon]);
+      const [area = 0, icons = 0] = found;
+      return area > 720 * (PANEL - 180) * 0.5 && icons > 20_000;
     });
   } catch (error) {
-    throw new Error(`${what}: land, icons and letters have ${found.join(', ')} pixels`, {
-      cause: error,
-    });
+    throw new Error(`${what}: land and icons have ${found.join(', ')} pixels`, { cause: error });
   } finally {
     await screenshot(what.replaceAll(' ', '-'));
   }

@@ -30,6 +30,9 @@ type Listener = (pack: { id: string }, more: unknown) => void;
 let mockPacks: Pack[];
 let mockStatus: Partial<OfflinePackStatus>;
 let mockFree: number;
+/** How often the store still fails, and whether MapLibre was set up before it was asked. */
+let mockFailures = 0;
+let mockReady = false;
 const mockListeners = new Map<string, [Listener, Listener]>();
 const mockCalls: string[] = [];
 const mockPack = (id: string, bounds: number[], metadata: Record<string, unknown>): Pack => ({
@@ -53,7 +56,11 @@ const status = (id: string): OfflinePackStatus => ({
 });
 jest.mock('@maplibre/maplibre-react-native', () => ({
   OfflineManager: {
-    getPacks: async () => mockPacks,
+    getPacks: async () => {
+      if (!mockReady) throw new Error('Using MapView requires calling MapLibre.getInstance');
+      if (mockFailures-- > 0) throw new Error('at 43.418, -89.745');
+      return mockPacks;
+    },
     createPack: async (
       options: { mapStyle: string; bounds: number[]; metadata: Record<string, unknown> },
       progress: Listener,
@@ -77,7 +84,10 @@ jest.mock('@maplibre/maplibre-react-native', () => ({
   },
 }));
 jest.mock('../modules/kept-map', () => ({
-  keptMap: { putStyle: async (url: string) => void mockCalls.push(`put ${url}`) },
+  keptMap: {
+    ready: async () => void (mockReady = true),
+    putStyle: async (url: string) => void mockCalls.push(`put ${url}`),
+  },
 }));
 jest.mock('expo-file-system', () => ({
   Paths: {
@@ -111,6 +121,8 @@ beforeEach(() => {
   mockPacks = [];
   mockStatus = {};
   mockFree = 5e9;
+  mockFailures = 0;
+  mockReady = false;
   mockCalls.length = 0;
 });
 afterEach(() => jest.useRealTimers());
@@ -180,11 +192,50 @@ test('a lost connection is said, and the requests are made anew after a while', 
   expect(mockCalls).not.toContain('pause');
   await second(3);
   expect(mockCalls.slice(-2)).toEqual(['pause', 'resume']);
-  // It begins to count again, but the share does not fall.
+  // It counts what it has again: the share does not fall, and that is no connection.
   const { share } = kept.maps()[0] ?? {};
-  mockStatus = { completedResourceCount: 10 };
+  for (const completedResourceCount of [10, 100]) {
+    mockStatus = { completedResourceCount };
+    await second();
+    expect(kept.maps()).toMatchObject([{ problem: 'connection', share }]);
+  }
+  mockStatus = { completedResourceCount: 101 };
   await second();
-  expect(kept.maps()).toMatchObject([{ problem: undefined, share }]);
+  expect(kept.maps()[0]?.problem).toBeUndefined();
+});
+
+test('kept maps are read again when the store failed, without a place in the log', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  mockPacks = [mockPack('a', [...BOX], { keptAt: 5, style: STYLE })];
+  mockStatus = { ...DONE, state: 'inactive' };
+  mockFailures = 2;
+  const { kept } = load();
+  kept.start();
+  await second(0);
+  expect(kept.maps()).toEqual([]);
+  await second(3);
+  expect(kept.maps()).toMatchObject([{ id: 'a', state: 'kept' }]);
+  expect(warn).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(warn.mock.calls)).not.toMatch(/43|89/);
+  warn.mockRestore();
+});
+
+test('one map that cannot be read does not hide the others, and comes later', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const [bad, good] = [6, 5].map((keptAt) =>
+    mockPack(`at ${keptAt}`, [...BOX], { keptAt, style: STYLE }),
+  ) as [Pack, Pack];
+  mockPacks = [bad, good];
+  mockStatus = { ...DONE, state: 'inactive' };
+  bad.status = async () => Promise.reject(new Error('Status is null'));
+  const { kept } = load();
+  kept.start();
+  await second(0);
+  expect(kept.maps().map(({ id }) => id)).toEqual(['at 5']);
+  bad.status = async () => status(bad.id);
+  await second();
+  expect(kept.maps().map(({ id }) => id)).toEqual(['at 6', 'at 5']);
+  warn.mockRestore();
 });
 
 test('a full phone pauses it until there is space', async () => {

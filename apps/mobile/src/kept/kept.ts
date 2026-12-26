@@ -30,6 +30,8 @@ let stopped = false;
 let watching: ReturnType<typeof setInterval> | undefined;
 /** When and at how many files the download last went on. */
 let progress = { files: 0, at: 0 };
+/** The most files the download has had: when it goes on, it first counts those again. */
+let most = 0;
 
 function change(next: readonly KeptMap[]) {
   maps = [...next].sort((a, b) => b.keptAt - a.keptAt);
@@ -90,8 +92,9 @@ function follow(id: string, status: OfflinePackStatus) {
     update(id, { state: hasAll(map, status) ? 'kept' : 'broken', share: 1, bytes, letters });
     return;
   }
-  const isNew = files > progress.files;
-  if (isNew) progress = { files, at: Date.now() };
+  if (files > progress.files) progress = { files, at: Date.now() };
+  const isNew = files > most;
+  most = Math.max(most, files);
   const needed = Math.max(status.requiredResourceCount, countTiles(map.box, map.style.sources));
   update(id, {
     // It counts from the beginning again when it goes on.
@@ -140,30 +143,45 @@ const onError = ({ id }: OfflinePack) => {
   if (map?.state === 'loading' && !map.problem) update(id, { problem: 'connection' });
 };
 
-async function start() {
-  if (started || !keptMap) return;
-  started = true;
+/** Lists a map of the store, and goes on with it if it is not complete. */
+async function list(pack: OfflinePack) {
+  const map = read(pack);
+  if (!keptMap || !map || maps.some(({ id }) => id === map.id)) return;
+  const status = await pack.status();
+  if (hasAll(map, status)) {
+    const bytes = status.completedTileSize;
+    const letters = status.completedResourceSize - bytes;
+    change([...maps, { ...map, state: 'kept', share: 1, bytes, letters }]);
+    return;
+  }
+  await keptMap.putStyle(styleUrl(map.keptAt), JSON.stringify(map.style));
+  // Also makes MapLibre go on with it.
+  await OfflineManager.addListener(map.id, onProgress, onError);
+  progress = { files: 0, at: Date.now() };
+  most = status.completedResourceCount;
+  change([...maps, map]);
+}
+
+async function readStore(wait = 1000) {
+  let failed = false;
   try {
-    const found: KeptMap[] = [];
+    await keptMap?.ready();
     for (const pack of await OfflineManager.getPacks()) {
-      const map = read(pack);
-      if (!map) continue;
-      const status = await pack.status();
-      const bytes = status.completedTileSize;
-      const letters = status.completedResourceSize - bytes;
-      found.push(hasAll(map, status) ? { ...map, state: 'kept', share: 1, bytes, letters } : map);
-    }
-    change([...maps, ...found]);
-    for (const { id, state, keptAt, style } of found) {
-      if (state !== 'loading') continue;
-      progress = { files: 0, at: Date.now() };
-      await keptMap.putStyle(styleUrl(keptAt), JSON.stringify(style));
-      // Also makes MapLibre go on with it.
-      await OfflineManager.addListener(id, onProgress, onError);
+      await list(pack).catch(() => (failed = true));
     }
   } catch {
-    // Read again when the app is started the next time.
+    failed = true;
   }
+  if (!failed) return;
+  // Without the error, which could name a place.
+  console.warn('The kept maps could not be read. They are read again.');
+  setTimeout(() => void readStore(wait * 2), wait);
+}
+
+function start() {
+  if (started || !keptMap) return;
+  started = true;
+  void readStore();
 }
 
 async function remove(id: string) {
@@ -175,7 +193,7 @@ async function remove(id: string) {
 
 export const kept: Kept = {
   available: keptMap !== undefined,
-  start: () => void start(),
+  start,
   maps: () => maps,
   subscribe(listener) {
     listeners.add(listener);
@@ -190,6 +208,7 @@ export const kept: Kept = {
       const keptAt = Date.now();
       await keptMap.putStyle(styleUrl(keptAt), JSON.stringify(style));
       progress = { files: 0, at: Date.now() };
+      most = 0;
       const pack = await OfflineManager.createPack(
         {
           mapStyle: styleUrl(keptAt),
