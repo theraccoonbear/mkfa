@@ -74,17 +74,20 @@ async function checkLargeText() {
   ];
   try {
     await shell('settings put system font_scale 2.0');
-    await shell('settings put system accelerometer_rotation 0');
     // 320 is the density of the emulator; 360 makes its screen 320 dp wide.
     for (const density of [320, 360]) {
       for (const turned of [0, 1]) {
         await shell(`am force-stop ${APP}`);
         await shell(`wm density ${density}`);
-        await shell(`settings put system user_rotation ${turned}`);
+        await shell(`cmd window user-rotation lock ${turned}`);
         await open();
         await see('The recording was interrupted at .*');
         const name = `large-text-${density}-${turned ? 'landscape' : 'portrait'}`;
         try {
+          const size = turned ? 'cur=1280x720' : 'cur=720x1280';
+          await until(`the screen to have ${size}`, async () =>
+            (await shell('dumpsys window displays')).includes(size),
+          );
           // The last to appear, which can move the others.
           await read('The map is not available.');
           const boxes = [];
@@ -102,7 +105,7 @@ async function checkLargeText() {
       }
     }
   } finally {
-    await shell('settings put system user_rotation 0');
+    await shell('cmd window user-rotation lock 0');
     await shell('wm density reset');
     await shell('settings put system font_scale 1.0');
     await shell(`am force-stop ${APP}`);
