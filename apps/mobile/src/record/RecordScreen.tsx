@@ -4,6 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { recorder, type Access, type Fix } from '../../modules/recorder';
 import { Attribution } from '../Attribution';
 import { Button } from '../Button';
+import { stopFollowing, useFollowed } from '../follow/followed';
+import { FollowLine } from '../follow/FollowLine';
+import { useProgress } from '../follow/useProgress';
 import { formatRadius } from '../format';
 import { summarize } from '../history/summary';
 import { ParcelLine, useParcelHere } from '../land/ParcelHere';
@@ -39,6 +42,8 @@ function Recorder({ openRecordings, openMap }: Ways) {
   const insets = useSafeAreaInsets();
   const units = useUnits();
   const { state, shown, now, failed, act, show } = useRecording();
+  const { choice, followed } = useFollowed(recorder);
+  const progress = useProgress(followed?.route, shown);
   const [blocked, setBlocked] = useState<{ by: Blocker; canAskAgain: boolean }>();
   const [notice, setNotice] = useState<string>();
   const [access, setAccess] = useState<Access>();
@@ -74,6 +79,7 @@ function Recorder({ openRecordings, openMap }: Ways) {
       if ((await recorder.state()).status === 'idle') return;
       setBlocked(undefined);
       const id = await recorder.stop();
+      stopFollowing();
       if (id === null) {
         setNotice('No position was received, so nothing was kept.');
         show(null);
@@ -133,6 +139,7 @@ function Recorder({ openRecordings, openMap }: Ways) {
           live={status !== 'idle'}
           id={shown?.recording.id}
           parcels={parcel.outlines}
+          followed={followed?.stretches ?? NOTHING}
           above={
             <View style={{ paddingTop: insets.top + 12 }} pointerEvents="box-none">
               {shown && (
@@ -168,6 +175,7 @@ function Recorder({ openRecordings, openMap }: Ways) {
         ]}
       >
         <View style={styles.messages}>
+          {choice && !blocked && <FollowLine followed={followed} progress={progress} />}
           {messages.map((message) => (
             <Text key={message} style={styles.message}>
               {message}
@@ -202,6 +210,8 @@ function recent(shown: Shown | undefined): Fix | undefined {
   const since = shown?.recording.segments.at(-1)?.startedAt ?? 0;
   return shown?.last && shown.last.time > since - 60_000 ? shown.last : undefined;
 }
+
+const NOTHING: readonly [] = [];
 
 /** Metres from which on an accuracy is worth a warning. */
 const ROUGH_M = 100;

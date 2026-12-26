@@ -38,4 +38,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1099](1099-smoothing.md) | Accepted; the climb shown is that of the ground by ADR-1110 | The judged route is smoothed by a local fit in time |
 | [1106](1106-latest-android-build-as-a-release.md) | Accepted | The latest Android build is one public release that is replaced |
 | [1110](1110-climb-from-the-ground.md) | Accepted | Climb and profile use the height of the ground from terrain tiles |
+| [1119](1119-following-a-route.md) | Accepted | A followed route is matched step by step along itself, and being off it takes 40 m for 30 s |
 <!-- adr-index:end -->

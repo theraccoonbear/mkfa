@@ -5,6 +5,7 @@ import { recorder } from '../modules/recorder';
 import { account } from './account/account';
 import { AccountScreen } from './account/AccountScreen';
 import { useReturn } from './account/browser';
+import { follow } from './follow/followed';
 import { pickFile, removeOldExports } from './gpx/files';
 import { ImportScreen } from './gpx/ImportScreen';
 import type { GpxFile } from './gpx/limits';
@@ -77,7 +78,21 @@ export function App() {
           />
         );
       case 'recording':
-        return <RecordingScreen source={source} id={layer.id} back={back} />;
+        return (
+          <RecordingScreen
+            source={source}
+            id={layer.id}
+            follow={
+              recorder.available
+                ? (recording) => {
+                    follow(recording);
+                    open({ name: 'record' });
+                  }
+                : undefined
+            }
+            back={back}
+          />
+        );
       case 'examples':
         return (
           <RecordingsScreen
