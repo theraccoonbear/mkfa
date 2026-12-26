@@ -30,7 +30,8 @@ const style = {
       paint: { 'fill-color': `rgb(${land.join()})`, 'fill-antialias': false },
     },
     {
-      id: 'place',
+      // Not "place": the app has a layer of that name, which would replace it.
+      id: 'name',
       type: 'symbol',
       source: 'map',
       'source-layer': 'place',

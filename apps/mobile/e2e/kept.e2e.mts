@@ -16,7 +16,6 @@ import {
   APP,
   asked,
   back,
-  instrument,
   kill,
   open,
   painted,
@@ -32,31 +31,11 @@ import {
 import { land } from './stand-in.mts';
 
 const work = join(import.meta.dirname, '../../../build/emulator');
-const TRACK = '/data/local/tmp/kept.csv';
+const PLACE = `/data/data/${APP}/cache/last-place`;
 const STORE = `/data/data/${APP}/files/mbgl-offline.db`;
 /** Where the panel below the map begins. */
 const PANEL = 600;
 const ROW = '\\d+\\.\\d km × \\d+\\.\\d km, \\d+\\.\\d MB';
-
-/** Stands at Devil's Lake for some seconds. */
-async function stand(seconds: number) {
-  const { lat, lon } = LANDMARKS.devilsLake;
-  const now = Date.now();
-  const rows = Array.from({ length: seconds }, (_, i) => `${now + i * 1000},${lat},${lon},5,,,,`);
-  await writeFile(join(work, 'kept.csv'), rows.join('\n'));
-  await adb('push', join(work, 'kept.csv'), TRACK);
-  await shell(`chmod 644 ${TRACK}`);
-  await instrument('Feed', { track: TRACK, from: '0', to: String(seconds) });
-}
-
-/** The first screen begins there from then on. */
-async function goThere() {
-  await see('Tap the map or press .*');
-  await tap('Where am I');
-  await see('Waiting for the position.*');
-  await stand(3);
-  await see('Position found, accurate to about 5 m\\.');
-}
 
 /** Waits until the land, the icons and the letters of the map are drawn. */
 async function drawn(what: string) {
@@ -96,10 +75,10 @@ await airplane(true);
 await shell(`am force-stop ${APP}`);
 // Without what the tests before have left in MapLibre's cache.
 await shell(`rm -f ${STORE} ${STORE}-journal`);
-await shell(`pm grant ${APP} android.permission.ACCESS_COARSE_LOCATION`);
-await shell(`pm grant ${APP} android.permission.ACCESS_FINE_LOCATION`);
-// Replaces the emulator's own GPS.
-await stand(0);
+// Every start of the app begins there, as after somebody has looked at the place.
+await writeFile(join(work, 'last-place'), JSON.stringify({ ...LANDMARKS.devilsLake, zoom: 13 }));
+await adb('push', join(work, 'last-place'), PLACE);
+await shell(`chown $(stat -c %u:%g /data/data/${APP}) ${PLACE}; restorecon ${PLACE}`);
 const serve = await standIn(join(work, 'kept-tiles'));
 let stop = () => {};
 // Also after a failure: this process would wait for the stand-in.
@@ -110,7 +89,6 @@ test('the size is said before, and a lost connection while loading', async () =>
   await airplane(false);
   await reachTiles();
   await open();
-  await goThere();
   await tap('Offline maps');
   await see('The area shown, .* km × .* km, in full detail: about \\d+ MB');
   await screenshot('kept-size');
