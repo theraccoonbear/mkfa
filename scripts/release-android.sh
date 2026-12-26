@@ -48,7 +48,7 @@ changes=$(api "repos/$repo/commits?sha=$sha&per_page=100" --jq '[.[].commit.mess
 cat >"$dir/notes.md" <<NOTES
 Download **mkfa.apk** below on an arm64 Android phone and open it. Android asks to allow installing from this source.
 
-An update installs over the app and keeps its recordings. Stop a running recording first.
+**To update, do not uninstall the app.** Stop a running recording, then open the new file: it installs over the app and keeps the recordings. Uninstalling deletes them, unless you choose to keep the app's data when Android asks. To be safe, share the raw data of a recording first.
 
 This is a test build, replaced whenever \`main\` passes all its checks. It is signed with a publicly known key, so install it only from this page.
 
