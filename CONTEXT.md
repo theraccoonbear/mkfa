@@ -8,12 +8,13 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 |---|---|
 | `packages/core` | Route logic shared by app and backend; no I/O |
 | `packages/core/src/land` | Adapters of the land sources and the lookup, for backend and browser, with `fetch` passed in (ADR-1058) |
+| `packages/core/src/terrain` | Height of the ground from terrain tiles (ADR-1110) |
 | `apps/mobile` | The app: Expo, React Native, MapLibre (ADR-1004), and its browser build (ADR-1010) |
 | `apps/mobile/modules/recorder` | The recorder: Kotlin module (ADR-1005), the one for the browser (ADR-1059), their TypeScript interface and the stand-in for platforms without one |
 | `apps/mobile/src/land` | First screen in the browser and on Android: the map, and whether a place is public land and who owns it (ADR-1058, ADR-1094); the parcel around the position while recording (ADR-1083) |
 | `apps/mobile/src/history` | List of recordings, their summaries, the statistics of one (ADR-1041), and made-up examples (ADR-1040, ADR-1059) |
 | `apps/mobile/src/gpx` | Sharing a recording as a GPX file or as raw data (ADR-1076), and opening a GPX file (ADR-1042) |
-| `apps/mobile/e2e` | Tests of the recorder, the history, GPX files, the map and the land lookup on an emulator, and the stand-ins for the tile server and the land services that the tests of all platforms use |
+| `apps/mobile/e2e` | Tests of the recorder, the history, GPX files, the map, the land lookup and the climb on an emulator, and the stand-ins for the tile servers and the land services that the tests of all platforms use |
 | `server` | Fastify backend, its image and SQL migrations (ADR-1007) |
 | `compose.yaml` | The backend with PostGIS, for development and as the reference deployment |
 | `docker/android` | Android toolchain image |
@@ -26,6 +27,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 
 - **Point**: one GPS fix: position, time, and accuracy or altitude when known.
 - **Altitude**: metres above the WGS84 ellipsoid, as recorded and stored. **Elevation**: metres above sea level, as shown and as in GPX files (ADR-1036).
+- **Ground**: the height of the terrain under the judged route, from tiles; climb, descent and the profile use it, or the altitudes by GPS while it is not there (ADR-1110).
 - **Judgement**: whether a fix is kept, moved to an estimated position or left out, and why. Calculated from the stored fixes, which never change (ADR-1074). The **judged route** is what is drawn and calculated with, smoothed (ADR-1099); files hold the received points.
 - **Route**: the ordered points of one recording. Private by default.
 - **Recorder**: the native module that writes points to on-device storage (ADR-0001, ADR-1005), or what does it in the browser while the page is open (ADR-1059).

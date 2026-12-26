@@ -29,15 +29,18 @@ export async function checkRecorder({
   becomes,
   look,
   asked,
+  connected,
 }: {
   page: Page;
   url: string;
   press: (label: string) => Promise<unknown>;
   labels: string;
-  becomes: (expression: string, expected: unknown, what: string) => Promise<void>;
+  becomes: (expression: string, expected: unknown, what: string, seconds?: number) => Promise<void>;
   look: (name: string, mapOnly?: boolean) => Promise<{ route: number; parcel: number }>;
   /** The form of every request to the land services. */
   asked: readonly string[];
+  /** Whether the map, the terrain and the land services answer. */
+  connected: (on: boolean) => void;
 }) {
   const says = (text: string) => `!!document.body?.innerText.includes(${JSON.stringify(text)})`;
   const size = (width: number, height: number) =>
@@ -289,7 +292,7 @@ export async function checkRecorder({
     ['Back', 'Download as GPX', 'Download raw data', 'Delete recording'],
     'the recording',
   );
-  await becomes(says('This recording has no elevation data.'), true, 'its statistics');
+  await becomes(profile, true, 'it has a profile without any altitude, by the ground');
   await choose('Miles');
   await becomes(says(`${(expected / 1609.344).toFixed(2)} mi`), true, 'its distance in miles');
   await choose('Kilometres');
@@ -358,7 +361,8 @@ export async function checkRecorder({
   await press('Stop');
   await becomes(labels, ['Start', 'Recordings', 'Map'], 'stopped');
 
-  // The statistics give back the height above sea level that the browser gave.
+  // Without a connection the statistics give back the height above sea level that the browser gave.
+  connected(false);
   await press('Recordings');
   await becomes(`${labels}.length`, 3, 'the recording is in the list');
   await press('kilometres');
@@ -367,6 +371,24 @@ export async function checkRecorder({
     await becomes(says(`${label}\n300 m`), true, `${label} is the height of the browser`);
   }
   await look('web-test-recorder-statistics');
+  // By USGS 3DEP it is 26 m up from 369 to 396 m: 3dep.json, straight walk, its first 200 m.
+  connected(true);
+  await becomes(says('Height of the ground under the route'), true, 'then by the ground', 70);
+  const number = async (label: string) =>
+    Number(
+      new RegExp(`${label}\\n(\\d+) m`).exec(
+        String(await page.evaluate('document.body.innerText')),
+      )?.[1],
+    );
+  for (const [label, metres] of [
+    ['Climb', 26],
+    ['Lowest', 369],
+    ['Highest', 396],
+  ] as const) {
+    const shown = await number(label);
+    assert.ok(Math.abs(shown - metres) <= 4, `${label}: ${shown} m, by 3DEP ${metres} m`);
+  }
+  await look('web-test-recorder-ground');
 
   // Whose land it is, only once that has been switched on.
   assert.equal(asked.length, askedBefore, 'recording sends no position');

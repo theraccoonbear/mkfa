@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { hasPosition } from './log.mts';
-import { HOST, land } from './stand-in.mts';
+import { HOST, land, TERRAIN_HOST } from './stand-in.mts';
 
 const run = promisify(execFile);
 export const APP = 'io.github.theraccoonbear.mkfa';
@@ -198,7 +198,8 @@ export async function standIn(directory: string): Promise<() => Promise<() => vo
     '-subject_hash_old',
   ]);
   const hosts = join(directory, 'hosts');
-  await writeFile(hosts, `127.0.0.1 localhost ${HOST} services.arcgis.com services3.arcgis.com\n`);
+  const names = [HOST, TERRAIN_HOST, 'services.arcgis.com', 'services3.arcgis.com'];
+  await writeFile(hosts, `127.0.0.1 localhost ${names.join(' ')}\n`);
   const work = '/data/local/tmp/tiles';
   // What an earlier call has put there would point to files that are gone.
   await shell(`umount /system/etc/hosts; for pid in $(pidof zygote64 zygote); do nsenter \
