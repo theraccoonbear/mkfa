@@ -10,9 +10,10 @@ import {
 import type { LatLon } from '@mkfa/core';
 import type { Outline } from '@mkfa/core/land';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { bounds, toLineString, toMultiPoint } from './geo';
+import { CentreButton } from './CentreButton';
+import { bounds, toLines, toLineString, toMultiPoint } from './geo';
 import { kept } from './kept/kept';
 import { keptFor, type Shown } from './kept/useKept';
 import { parcelLayers, parcelShapes } from './land/shapes';
@@ -21,6 +22,7 @@ import {
   correctedDots,
   EXAMPLE_NOTICE_BOTTOM,
   examplePadding,
+  followedLines,
   routeLine,
   routePadding,
   type Corrected,
@@ -73,6 +75,7 @@ function middle(route: readonly LatLon[]): LatLon | undefined {
  * What is `above` the notice lies on the map too, and the view around the map
  * is at least as high as both.
  * Another line for the same recording does not move the map.
+ * The route that is `followed` lies under the recording, and is shown whole until that has a point.
  */
 export function TrackMap({
   stretches,
@@ -83,6 +86,7 @@ export function TrackMap({
   above,
   parcels,
   corrected,
+  followed,
 }: {
   stretches: readonly (readonly LatLon[])[];
   live: boolean;
@@ -93,19 +97,37 @@ export function TrackMap({
   corrected?: Corrected | undefined;
   /** The parcels around the last point. */
   parcels?: readonly Outline[] | undefined;
+  /** Given from the start, even if empty: layers lie in the order in which they were added. */
+  followed?: readonly (readonly LatLon[])[];
 }) {
   const [moved, setMoved] = useState(false);
   const last = stretches.at(-1)?.at(-1);
   const center: [number, number] | undefined = last && [last.lon, last.lat];
   const pieces = chunks(stretches);
+  const ahead = useMemo(
+    () => followed && followed.length > 0 && bounds(followed.flat()),
+    [followed],
+  );
+  const over =
+    live && moved ? (
+      <>
+        {above}
+        <CentreButton onPress={() => setMoved(false)} />
+      </>
+    ) : (
+      above
+    );
   return (
     <>
       <BaseMap
         onMove={() => setMoved(true)}
         noticeTop={noticeTop}
-        above={above}
-        centre={live ? last : middle(stretches.flat())}
+        above={over}
+        centre={live ? (last ?? middle(followed?.flat() ?? [])) : middle(stretches.flat())}
       >
+        {!center && ahead && (
+          <Camera key="followed" initialViewState={{ bounds: ahead, padding }} />
+        )}
         {center &&
           (live ? (
             <Camera
@@ -119,7 +141,8 @@ export function TrackMap({
               initialViewState={{ bounds: bounds(stretches.flat()), padding }}
             />
           ))}
-        {live && <Parcels parcels={parcels} />}
+        {(live || followed) && <Parcels parcels={parcels} />}
+        {followed && <FollowedLine stretches={followed} />}
         {pieces.length > MAX_SOURCES ? (
           <GeoJSONSource
             id={`track-${id}`}
@@ -156,11 +179,6 @@ export function TrackMap({
           </GeoJSONSource>
         )}
       </BaseMap>
-      {live && moved && (
-        <Pressable accessibilityRole="button" style={styles.follow} onPress={() => setMoved(false)}>
-          <Text style={styles.followText}>Follow</Text>
-        </Pressable>
-      )}
     </>
   );
 }
@@ -279,6 +297,21 @@ function Parcels({ parcels = NONE }: { parcels: readonly Outline[] | undefined }
 
 const NONE: readonly Outline[] = [];
 
+/** On the map even when it is empty, as the parcels. */
+const FollowedLine = memo(function FollowedLine({
+  stretches,
+}: {
+  stretches: readonly (readonly LatLon[])[];
+}) {
+  return (
+    <GeoJSONSource id="followed" data={toLines(stretches)}>
+      {followedLines.map((layer) => (
+        <Layer key={layer.id} {...layer} />
+      ))}
+    </GeoJSONSource>
+  );
+});
+
 /** While recording, the newest part is judged anew each time and mostly comes out the same. */
 const Line = memo(
   function Line({ id, points }: { id: string; points: readonly LatLon[] }) {
@@ -310,14 +343,4 @@ export function chunks(stretches: readonly (readonly LatLon[])[]) {
 
 const styles = StyleSheet.create({
   over: { flexGrow: 1, justifyContent: 'space-between', gap: 8, paddingBottom: 8 },
-  follow: {
-    position: 'absolute',
-    top: 120,
-    right: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: 'white',
-  },
-  followText: { color: '#a61e4d', fontSize: 16, fontWeight: '600' },
 });

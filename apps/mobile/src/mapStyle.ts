@@ -19,6 +19,35 @@ export const routeLine = {
 } as const;
 
 /**
+ * The route that is followed, under the one that is recorded: a double line where that is a single
+ * one, and wider, so that they can be told apart without colours and where one lies on the other.
+ * Not a dashed line: the Android emulator did not draw one (ADR-1119).
+ */
+export const followedLines = [
+  {
+    id: 'followed-edge',
+    type: 'line' as const,
+    source: 'followed',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': 'white', 'line-width': 12 },
+  },
+  {
+    id: 'followed-line',
+    type: 'line' as const,
+    source: 'followed',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#1864ab', 'line-width': 9 },
+  },
+  {
+    id: 'followed-middle',
+    type: 'line' as const,
+    source: 'followed',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': 'white', 'line-width': 3 },
+  },
+] as const;
+
+/**
  * Dots for received positions that the judged route does not use, or has
  * elsewhere: hollow and full, so that they can be told apart without colours.
  */

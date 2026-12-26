@@ -15,6 +15,8 @@ export interface Shown {
   readonly recording: Recording;
   /** The judged route: what is drawn and measured (ADR-1074). The newest part can still change. */
   readonly track: Track;
+  /** The part of it that no longer changes: the same stretches, with fewer points at the end. */
+  readonly settled: Track;
   /** The same as received. */
   readonly received: Track<Fix>;
   /** Received positions that the judged route does not use, or has elsewhere. */
@@ -72,6 +74,7 @@ export async function read(
       return {
         recording,
         track: extendJudged(track, open.points),
+        settled: track,
         received,
         leftOut: [...leftOut, ...open.leftOut],
         moved: [...moved, ...open.moved],

@@ -38,4 +38,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1106](1106-latest-android-build-as-a-release.md) | Accepted | The latest Android build is one public release that is replaced |
 | [1110](1110-climb-from-the-ground.md) | Accepted | Climb and profile use the height of the ground from terrain tiles |
 | [1114](1114-offline-maps.md) | Accepted | The map of an area is kept in MapLibre's offline store, with a style of its own |
+| [1119](1119-following-a-route.md) | Accepted | A followed route is matched step by step along itself, and being off it takes 40 m for 30 s |
 <!-- adr-index:end -->

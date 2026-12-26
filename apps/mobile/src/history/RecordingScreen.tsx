@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Recordings } from '../../modules/recorder';
+import type { Recording, Recordings } from '../../modules/recorder';
 import { Attribution } from '../Attribution';
 import { Button } from '../Button';
 import { dateAndTime } from '../format';
@@ -23,10 +23,13 @@ import { useStatistics } from './useStatistics';
 export function RecordingScreen({
   source,
   id,
+  follow,
   back,
 }: {
   source: Recordings;
   id: number;
+  /** Absent where nothing can be recorded. */
+  follow?: ((recording: Recording) => void) | undefined;
   back: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -148,6 +151,9 @@ export function RecordingScreen({
                 </>
               ) : (
                 <>
+                  {follow && shown.fixes > 0 && (
+                    <Button label="Follow this route" onPress={() => follow(shown.recording)} />
+                  )}
                   <Button label={SHARE_LABELS.gpx} onPress={() => setSharing('gpx')} plain />
                   <Button label={SHARE_LABELS.json} onPress={() => setSharing('json')} plain />
                   <Button label="Delete recording" onPress={() => setAsking(true)} plain />
