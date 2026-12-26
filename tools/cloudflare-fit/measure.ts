@@ -6,21 +6,30 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { cpus, loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rootCertificates } from 'node:tls';
-import { deflateRawSync, gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
-import type { FixPiece } from '../../packages/core/src/recording.ts';
 import { createProvider } from '../../server/src/auth/providers.ts';
 import { CLIENTS, StandIn } from '../../server/test/auth/stand-in.ts';
 import { LANDMARKS } from '../../server/test/land/landmarks.ts';
 import { walk } from '../../server/test/recordings/track.ts';
+import {
+  kb,
+  longest,
+  longText,
+  pack,
+  part,
+  recording,
+  segments,
+  SENT,
+  text,
+  typical,
+} from './samples.ts';
 
 /** Fresh processes, for the first request to new code; and requests to code that has run often. */
 const PROCESSES = Number(process.env.PROCESSES || 8);
 const WARM_UP = 150;
 const WARM = 60;
 const FORMS = ['text', 'packed', 'deflated', 'text-deflated'];
-const PIECE = 1000;
 
 const here = import.meta.dirname;
 // workerd does not start without root certificates, and the image has none outside Node
@@ -146,51 +155,6 @@ interface Work {
   /** What has to be there first. */
   readonly before?: (runtime: Runtime) => Promise<unknown>;
 }
-
-// A walk like a real one, and about the longest JSON that is accepted.
-const typical = walk([PIECE]).pieces[0]!;
-const long = (value: number) => Array.from({ length: PIECE }, (_, i) => value * (1 + i * 1e-13));
-const longest: FixPiece = {
-  ...typical,
-  lat: long(-1.234567890123456e-101),
-  lon: long(-1.234567890123456e-102),
-  accuracy: long(1.234567890123456e-103),
-  altitude: long(-1.234567890123456e-104),
-  altitudeAccuracy: long(1.234567890123456e-105),
-  speed: long(1.234567890123456e-106),
-  speedAccuracy: long(1.234567890123456e-107),
-};
-const part = (piece: FixPiece, length: number) =>
-  Object.fromEntries(Object.entries(piece).map(([field, list]) => [field, list.slice(0, length)]));
-const pack = (piece: FixPiece) =>
-  new Uint8Array(
-    new Float64Array(
-      Object.values(piece).flatMap((list) => list.map((v: number | null) => v ?? NaN)),
-    ).buffer,
-  );
-/** The first bytes of all numbers, then the second ones, as worker.ts expects it. */
-const regrouped = (bytes: Uint8Array) =>
-  bytes.map((_, i) => bytes[(i % (bytes.length / 8)) * 8 + Math.floor(i / (bytes.length / 8))]!);
-/** What the app could send instead of plain JSON. */
-const SENT: Record<string, (piece: FixPiece) => Uint8Array> = {
-  gzip: (piece) => gzipSync(JSON.stringify(piece)),
-  deflated: (piece) => deflateRawSync(regrouped(pack(piece))),
-};
-const text = JSON.stringify(typical);
-const longText = JSON.stringify(longest);
-const latest = Date.UTC(10_000, 0) - 1;
-const recording = (length: number) => ({
-  startedAt: latest,
-  endedAt: latest,
-  segments: Array.from({ length }, (_, i) => ({
-    cause: i === 0 ? 'START' : 'RESTART',
-    startedAt: latest - i,
-    endedAt: latest - i,
-    fixes: 200,
-  })),
-});
-const segments = JSON.stringify(recording(5000));
-const kb = (body: string) => `${Math.round(body.length / 1000)} KB`;
 
 /** A callback that the stand-in accepts once. */
 async function attempt(provider: 'google' | 'github'): Promise<string> {

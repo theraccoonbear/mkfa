@@ -15,10 +15,10 @@ import {
   type FixPiece,
   type SyncedRecording,
 } from '../../packages/core/src/recording.ts';
+import { padUs } from '../../packages/core/src/land/pad-us.ts';
 import type { ProviderId } from '../../server/src/auth/config.ts';
 import { createProvider, type Attempt } from '../../server/src/auth/providers.ts';
 import { landLookup } from '../../server/src/land/lookup.ts';
-import { padUs } from '../../server/src/land/pad-us.ts';
 
 interface Env {
   readonly ACCOUNT: DurableObjectNamespace;
