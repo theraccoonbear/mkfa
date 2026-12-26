@@ -126,6 +126,20 @@ export async function whiteness(left: number, top: number, right: number, bottom
   return white / ((right - left) * (bottom - top));
 }
 
+/** How many pixels of the map above a panel have each of the colours. */
+export async function painted(
+  bottom: number,
+  colours: readonly (readonly number[])[],
+): Promise<number[]> {
+  const found = colours.map(() => 0);
+  await pixels([0, 180, 720, bottom], (_x, _y, colour) =>
+    colours.forEach((wanted, i) => {
+      if (near(colour, wanted)) found[i] = (found[i] ?? 0) + 1;
+    }),
+  );
+  return found;
+}
+
 /** Waits until the outline of a parcel is on the map, above the row `bottom` of the screen. */
 export async function outlined(what: string, bottom: number): Promise<void> {
   try {

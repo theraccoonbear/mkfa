@@ -4,6 +4,14 @@ export function toLineString(route: readonly LatLon[]): GeoJSON.LineString {
   return { type: 'LineString', coordinates: route.map(({ lat, lon }) => [lon, lat]) };
 }
 
+/** A single point makes no line. */
+export const toLines = (stretches: readonly (readonly LatLon[])[]): GeoJSON.MultiLineString => ({
+  type: 'MultiLineString',
+  coordinates: stretches
+    .filter((stretch) => stretch.length > 1)
+    .map((stretch) => toLineString(stretch).coordinates),
+});
+
 /** Those that have a place. */
 export const toMultiPoint = (points: readonly LatLon[]): GeoJSON.MultiPoint => ({
   type: 'MultiPoint',

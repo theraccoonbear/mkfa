@@ -19,6 +19,27 @@ export const routeLine = {
 } as const;
 
 /**
+ * The route that is followed, under the one that is recorded: broken where that is unbroken, and
+ * wider, so that they can be told apart without colours and where one lies on the other.
+ */
+export const followedLines = [
+  {
+    id: 'followed-edge',
+    type: 'line' as const,
+    source: 'followed',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': 'white', 'line-width': 12 },
+  },
+  {
+    id: 'followed-line',
+    type: 'line' as const,
+    source: 'followed',
+    layout: { 'line-join': 'round' },
+    paint: { 'line-color': '#1864ab', 'line-width': 8, 'line-dasharray': [1, 0.75] as number[] },
+  },
+] as const;
+
+/**
  * Dots for received positions that the judged route does not use, or has
  * elsewhere: hollow and full, so that they can be told apart without colours.
  */
