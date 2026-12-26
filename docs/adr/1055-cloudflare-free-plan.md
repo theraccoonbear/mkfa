@@ -56,7 +56,16 @@ EPYC: AMD EPYC 9V45, a GitHub runner with nothing else to do, whole measurement 
 - The values include HTTP handling, miniflare's own code and the database, which Cloudflare may count differently or not at all.
 - They leave out what a complete request adds: the check of the session (under 1 ms with a database of its own) and the rate limit.
 - Uncertain: how busy Cloudflare's servers are, their clock rate, and what exactly is counted inside an object.
-- A first deployment has to measure `cpuTime` in the [invocation log](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) for each row above, after idle time and in a series, and has to find the limit of an object by running into it.
+- A first deployment has to measure `cpuTime` for each row above, after idle time and in a series, and has to find the limit of an object by running into it.
+
+### The trial
+
+`tools/cloudflare-trial/trial.sh` deploys the measuring code as the Worker `mkfa-trial`, measures it from outside and removes it with its objects (#120). `trial.sh dry-run` does the same against a stand-in for Cloudflare, without an account.
+
+- **CPU time without stored logs.** The logs stay switched off as described under Privacy. `wrangler tail --format json` shows the [live log](https://developers.cloudflare.com/workers/observability/logs/real-time-logs/) while the measurement runs, with `cpuTime`, `wallTime` and `outcome` of each call, one for the Worker and one for the object. Cloudflare keeps nothing of it. The client keeps those values and an id, not the address that the log also holds.
+- **A secret in a header** and a **total of 3,000 requests** for each deployment, counted by one object, protect the daily limits that the account shares. So each measured request includes a call to a second object, as a real one will include a call for its session.
+- **First requests** are the first after 150 s without any, since an object leaves the memory [after 70 to 140 s](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/). Whether the isolate was new cannot be chosen, so the Worker says how often it had done the same work, and the table counts it.
+- **The limit of an object** is looked for with a loop of a given number of steps, because the clock stands still while a Worker calculates.
 
 ### The CPU limit
 
