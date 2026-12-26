@@ -39,6 +39,7 @@ prebuild() { (cd apps/mobile && npx --no-install expo prebuild --platform ios --
 pods() { (cd apps/mobile/ios && "$ROOT/scripts/ios-retry.sh" pod install); }
 
 step "npm ci" npm ci --no-audit --no-fund
+scripts/ios-scan-limit.sh node_modules
 step "expo prebuild" prebuild
 step "pod install" pods
 step "Swift packages" scripts/ios-retry.sh xcodebuild -resolvePackageDependencies \
