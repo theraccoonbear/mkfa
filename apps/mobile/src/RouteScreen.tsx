@@ -5,6 +5,7 @@ import { Attribution } from './Attribution';
 import { formatDistance } from './format';
 import { RouteMap } from './RouteMap';
 import { useUnits } from './units';
+import { colours } from './colours';
 
 export function RouteScreen({ route }: { route: readonly LatLon[] }) {
   const insets = useSafeAreaInsets();
@@ -30,8 +31,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: 'white',
-    color: 'black',
+    backgroundColor: colours.white,
+    color: colours.nearBlack,
     fontSize: 24,
     fontWeight: '600',
   },

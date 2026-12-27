@@ -21,6 +21,7 @@ import { formatDuration } from '../record/elapsed';
 import { useUnits, type Units } from '../units';
 import { ElevationProfile, SHORTEST_PROFILE } from './ElevationProfile';
 import type { Ground, Statistics } from './useStatistics';
+import { colours } from '../colours';
 
 /** More rows than that would take long to appear, and are shown on request. */
 const FIRST_SPLITS = 50;
@@ -261,13 +262,18 @@ const styles = StyleSheet.create({
   values: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 8 },
   half: { flexGrow: 1, flexBasis: '45%' },
   wide: { flexBasis: '100%' },
-  label: { color: '#495057', fontSize: 14 },
-  value: { color: 'black', fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  note: { color: '#495057', fontSize: 14 },
-  link: { color: '#0b4a8f' },
-  text: { color: 'black', fontSize: 15 },
-  title: { marginTop: 8, color: 'black', fontSize: 18, fontWeight: '600' },
+  label: { color: colours.gray, fontSize: 14 },
+  value: {
+    color: colours.nearBlack,
+    fontSize: 18,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  note: { color: colours.gray, fontSize: 14 },
+  link: { color: colours.link },
+  text: { color: colours.nearBlack, fontSize: 15 },
+  title: { marginTop: 8, color: colours.nearBlack, fontSize: 18, fontWeight: '600' },
   row: { flexDirection: 'row', gap: 12, paddingVertical: 6 },
-  line: { borderTopWidth: 1, borderTopColor: '#dee2e6' },
-  cell: { flex: 1, color: 'black', fontSize: 16, fontVariant: ['tabular-nums'] },
+  line: { borderTopWidth: 1, borderTopColor: colours.lightContour },
+  cell: { flex: 1, color: colours.nearBlack, fontSize: 16, fontVariant: ['tabular-nums'] },
 });

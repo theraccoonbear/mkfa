@@ -9,6 +9,7 @@ import { lastPlace, OVERVIEW, rememberPlace, type View } from './lastPlace';
 import type { Position } from './position';
 import { placeLayers, placeShapes } from './shapes';
 import { useView, type Stage } from './useView';
+import { colours } from '../colours';
 
 /** A second tap within this time is a double tap, which zooms. */
 const DOUBLE_TAP_MS = 300;
@@ -134,7 +135,7 @@ const line = {
   top: '50%',
   left: '50%',
   transform: 'translate(-50%, -50%)',
-  background: 'black',
+  background: colours.nearBlack,
   boxShadow: '0 0 0 1px white',
 } as const;
 

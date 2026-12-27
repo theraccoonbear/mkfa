@@ -1,6 +1,7 @@
 import { StyleSheet, Text } from 'react-native';
 import { recorder, type Recordings } from '../../modules/recorder';
 import { examples } from './examples';
+import { colours } from '../colours';
 
 /** Says that the recordings are made up, where they are. */
 export function ExamplesNotice({ source }: { source: Recordings }) {
@@ -19,8 +20,8 @@ const styles = StyleSheet.create({
   notice: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: '#fff3bf',
-    color: 'black',
+    backgroundColor: colours.paleYellow,
+    color: colours.nearBlack,
     fontSize: 14,
   },
 });

@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../Button';
 import { describeCategory, headline } from './describe';
 import type { Answer, Land } from './useLandLookup';
+import { colours } from '../colours';
 
 const said = {
   none: 'Tap the map or press “Where am I” to ask about a place.',
@@ -110,10 +111,10 @@ function Entry({ title, rows }: { title: string; rows: readonly Row[] }) {
 
 const styles = StyleSheet.create({
   panel: { gap: 12 },
-  headline: { color: 'black', fontSize: 18, fontWeight: '600' },
-  area: { gap: 4, padding: 12, borderRadius: 8, backgroundColor: '#f1f3f5' },
-  name: { color: 'black', fontSize: 16, fontWeight: '600' },
-  text: { color: 'black', fontSize: 15 },
+  headline: { color: colours.nearBlack, fontSize: 18, fontWeight: '600' },
+  area: { gap: 4, padding: 12, borderRadius: 8, backgroundColor: colours.topoPaper },
+  name: { color: colours.nearBlack, fontSize: 16, fontWeight: '600' },
+  text: { color: colours.nearBlack, fontSize: 15 },
   label: { fontWeight: '600' },
-  small: { color: '#495057', fontSize: 13 },
+  small: { color: colours.gray, fontSize: 13 },
 });

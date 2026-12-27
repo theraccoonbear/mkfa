@@ -18,6 +18,7 @@ import { ExamplesNotice } from './ExamplesNotice';
 import { ReceivedSwitch } from './ReceivedSwitch';
 import { StatisticsPanel } from './StatisticsPanel';
 import { useStatistics } from './useStatistics';
+import { colours } from '../colours';
 
 /** One finished recording on the map, with its statistics. */
 export function RecordingScreen({
@@ -177,6 +178,6 @@ const styles = StyleSheet.create({
   // A fixed share: the route is fitted into the map once, before the statistics are there.
   below: { flexGrow: 0, height: '58%' },
   panel: { gap: 12, paddingTop: 12 },
-  message: { color: 'black', fontSize: 15 },
+  message: { color: colours.nearBlack, fontSize: 15 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
 });

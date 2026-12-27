@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
+import { colours } from './colours';
 
 export function Button({
   label,
@@ -33,11 +34,11 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#a61e4d',
-    backgroundColor: '#a61e4d',
+    borderColor: colours.raspberry,
+    backgroundColor: colours.raspberry,
   },
   narrow: { paddingHorizontal: 8 },
-  plainButton: { backgroundColor: 'white' },
-  buttonText: { color: 'white', fontSize: 16, fontWeight: '600', textAlign: 'center' },
-  plainButtonText: { color: '#a61e4d' },
+  plainButton: { backgroundColor: colours.white },
+  buttonText: { color: colours.white, fontSize: 16, fontWeight: '600', textAlign: 'center' },
+  plainButtonText: { color: colours.raspberry },
 });

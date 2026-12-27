@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { setUnits, useUnits, type Units } from './units';
+import { colours } from './colours';
 
 const choices: readonly { value: Units; label: string }[] = [
   { value: 'km', label: 'Kilometres' },
@@ -36,11 +37,11 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#a61e4d',
+    borderColor: colours.raspberry,
     overflow: 'hidden',
   },
   choice: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },
-  chosen: { backgroundColor: '#a61e4d' },
-  text: { color: '#a61e4d', fontSize: 16, fontWeight: '600' },
-  chosenText: { color: 'white' },
+  chosen: { backgroundColor: colours.raspberry },
+  text: { color: colours.raspberry, fontSize: 16, fontWeight: '600' },
+  chosenText: { color: colours.white },
 });

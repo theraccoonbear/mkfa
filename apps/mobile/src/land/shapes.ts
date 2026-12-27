@@ -2,6 +2,7 @@ import type { LatLon } from '@mkfa/core';
 import type { Outline } from '@mkfa/core/land';
 import { circle } from '../geo';
 import type { Position } from './position';
+import { colours } from '../colours';
 
 // Without types of MapLibre's: the browser and the apps have different versions of them.
 const only = (kind: string): ['==', ['get', string], string] => ['==', ['get', 'kind'], kind];
@@ -19,7 +20,7 @@ export function parcelLayers(source: string) {
       type: 'fill' as const,
       source,
       filter,
-      paint: { 'fill-color': '#212529', 'fill-opacity': 0.08 },
+      paint: { 'fill-color': colours.nearBlack, 'fill-opacity': 0.08 },
     },
     {
       id: 'parcel-edge',
@@ -27,7 +28,7 @@ export function parcelLayers(source: string) {
       source,
       filter,
       layout,
-      paint: { 'line-color': 'white', 'line-width': 7 },
+      paint: { 'line-color': colours.white, 'line-width': 7 },
     },
     {
       id: 'parcel-line',
@@ -35,7 +36,7 @@ export function parcelLayers(source: string) {
       source,
       filter,
       layout,
-      paint: { 'line-color': '#212529', 'line-width': 3 },
+      paint: { 'line-color': colours.nearBlack, 'line-width': 3 },
     },
   ];
 }
@@ -48,7 +49,11 @@ export const placeLayers = (source: string) => [
     type: 'fill' as const,
     source,
     filter: only('accuracy'),
-    paint: { 'fill-color': '#1864ab', 'fill-opacity': 0.2, 'fill-outline-color': '#1864ab' },
+    paint: {
+      'fill-color': colours.publicLandBlue,
+      'fill-opacity': 0.2,
+      'fill-outline-color': colours.publicLandBlue,
+    },
   },
   {
     id: 'place',
@@ -58,7 +63,7 @@ export const placeLayers = (source: string) => [
     paint: {
       'circle-radius': 12,
       'circle-opacity': 0,
-      'circle-stroke-color': '#a61e4d',
+      'circle-stroke-color': colours.raspberry,
       'circle-stroke-width': 4,
     },
   },
@@ -69,8 +74,8 @@ export const placeLayers = (source: string) => [
     filter: only('position'),
     paint: {
       'circle-radius': 7,
-      'circle-color': '#1864ab',
-      'circle-stroke-color': 'white',
+      'circle-color': colours.publicLandBlue,
+      'circle-stroke-color': colours.white,
       'circle-stroke-width': 2,
     },
   },

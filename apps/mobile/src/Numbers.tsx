@@ -2,6 +2,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 import { formatDistance, spokenDistance, spokenDuration } from './format';
 import { formatDuration } from './record/elapsed';
 import { useUnits } from './units';
+import { colours } from './colours';
 
 /** Distance and duration of a recording, in large figures. */
 export function Numbers({
@@ -36,5 +37,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     columnGap: 24,
   },
-  number: { color: 'black', fontSize: 24, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  number: {
+    color: colours.nearBlack,
+    fontSize: 24,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
 });

@@ -6,6 +6,7 @@ import { dateAndTime } from '../format';
 import { writeRecording, type Contents } from './convert';
 import { createExport, SHARE_NOW_LABEL, VERSIONS } from './files';
 import type { FileExport, Format } from './limits';
+import { colours } from '../colours';
 
 /** Writes the file and says what is in it, before anybody else can get it. */
 export function SharePanel({
@@ -107,7 +108,7 @@ export function SharePanel({
 
 const styles = StyleSheet.create({
   lines: { gap: 6 },
-  title: { color: 'black', fontSize: 16, fontWeight: '600' },
-  text: { color: 'black', fontSize: 15 },
+  title: { color: colours.nearBlack, fontSize: 16, fontWeight: '600' },
+  text: { color: colours.nearBlack, fontSize: 15 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
 });

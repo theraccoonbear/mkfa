@@ -29,6 +29,7 @@ import {
   type Padding,
 } from './mapStyle';
 import { useMapStyle } from './useMapStyle';
+import { colours } from './colours';
 
 /** Points per source: only the source that grows is sent to the map again. */
 const CHUNK = 500;
@@ -172,7 +173,7 @@ export function TrackMap({
               paint={{
                 'circle-radius': 7,
                 'circle-color': routeLine.paint['line-color'],
-                'circle-stroke-color': 'white',
+                'circle-stroke-color': colours.white,
                 'circle-stroke-width': 2,
               }}
             />

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { MapState } from './useMapStyle';
+import { colours } from './colours';
 
 const notices = {
   ok: undefined,
@@ -59,8 +60,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: 'white',
-    color: 'black',
+    backgroundColor: colours.white,
+    color: colours.nearBlack,
     fontSize: 14,
   },
 });

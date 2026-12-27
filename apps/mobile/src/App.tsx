@@ -16,6 +16,7 @@ import { MapScreen } from './land/MapScreen';
 import { HOME, lineage, parentOf, pathOf, type Screen } from './navigation';
 import { RecordScreen } from './record/RecordScreen';
 import { useNavigation } from './useNavigation';
+import { colours } from './colours';
 
 export function App() {
   const { screen, open, replace, back } = useNavigation();
@@ -175,7 +176,7 @@ function useUnfinished(screen: Screen, open: (screen: Screen) => void): boolean 
 }
 
 const styles = StyleSheet.create({
-  layer: { ...StyleSheet.absoluteFill, backgroundColor: 'white' },
+  layer: { ...StyleSheet.absoluteFill, backgroundColor: colours.white },
   // Takes it from the keyboard and screen readers too. React Native has no such style.
   covered: Platform.select({ web: { visibility: 'hidden' } as ViewStyle, default: {} }),
 });

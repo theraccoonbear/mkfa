@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
+import { colours } from './colours';
 
 /** Takes the map back to the position. It stands among what lies on the map, right above the notice. */
 export function CentreButton({ onPress }: { onPress: () => void }) {
@@ -18,7 +19,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
     borderRadius: 8,
-    backgroundColor: 'white',
+    backgroundColor: colours.white,
   },
-  text: { color: '#a61e4d', fontSize: 16, fontWeight: '600' },
+  text: { color: colours.raspberry, fontSize: 16, fontWeight: '600' },
 });

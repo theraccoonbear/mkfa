@@ -10,6 +10,7 @@ import { useUnits } from '../units';
 import { UnitsSwitch } from '../UnitsSwitch';
 import { ExamplesNotice } from './ExamplesNotice';
 import { useHistory } from './useHistory';
+import { colours } from '../colours';
 
 /** The finished recordings, newest first. `covered` means that another screen lies on this one. */
 export function RecordingsScreen({
@@ -126,7 +127,7 @@ const Separator = () => <View style={styles.separator} />;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  message: { padding: 16, color: 'black', fontSize: 16 },
+  message: { padding: 16, color: colours.nearBlack, fontSize: 16 },
   examples: { flexDirection: 'row', paddingHorizontal: 16 },
   actions: {
     flexDirection: 'row',
@@ -135,7 +136,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
-  unfinished: { gap: 12, padding: 16, backgroundColor: '#f1f3f5' },
+  unfinished: { gap: 12, padding: 16, backgroundColor: colours.topoPaper },
   row: {
     minHeight: 64,
     justifyContent: 'center',
@@ -143,9 +144,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
-  pressed: { backgroundColor: '#f1f3f5' },
-  date: { color: 'black', fontSize: 16, fontWeight: '600' },
+  pressed: { backgroundColor: colours.topoPaper },
+  date: { color: colours.nearBlack, fontSize: 16, fontWeight: '600' },
   numbers: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 },
-  text: { color: 'black', fontSize: 16, fontVariant: ['tabular-nums'] },
-  separator: { height: 1, backgroundColor: '#dee2e6' },
+  text: { color: colours.nearBlack, fontSize: 16, fontVariant: ['tabular-nums'] },
+  separator: { height: 1, backgroundColor: colours.lightContour },
 });

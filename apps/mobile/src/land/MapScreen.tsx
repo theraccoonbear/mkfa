@@ -12,6 +12,7 @@ import { outlinesOf } from './parcelView';
 import { PlaceMap } from './PlaceMap';
 import { ASKING, askPosition, type Position } from './position';
 import { useLandLookup } from './useLandLookup';
+import { colours } from '../colours';
 
 /** Above this the middle of the circle says little about where one is. */
 const ROUGH_METRES = 100;
@@ -150,8 +151,8 @@ const styles = StyleSheet.create({
   below: { height: '48%', flexDirection: 'column-reverse' },
   scroll: { flex: 1 },
   panel: { gap: 12, paddingVertical: 12, paddingLeft: 12 },
-  title: { color: 'black', fontSize: 20, fontWeight: '600' },
+  title: { color: colours.nearBlack, fontSize: 20, fontWeight: '600' },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 12, paddingLeft: 12 },
-  text: { color: 'black', fontSize: 15 },
-  small: { color: '#495057', fontSize: 13 },
+  text: { color: colours.nearBlack, fontSize: 15 },
+  small: { color: colours.gray, fontSize: 13 },
 });
