@@ -35,6 +35,7 @@ async function ask(place: LatLon): Promise<Parcels> {
   return {
     status: records.length > 0 ? 'parcel' : failed.length > 0 ? nothing : 'none',
     names: [...new Set(records.flatMap(({ owner }) => owner?.names ?? []))],
+    withheld: records.some(({ owner }) => owner?.withheld),
     outlines: outlinesOf({ status: 'asked', answers }),
   };
 }

@@ -124,6 +124,23 @@ test('any other owner is named, and nothing more is claimed', () => {
   expect(headline(parcel(undefined), unknown)).toMatch(/names no owner/);
 });
 
+test('a withheld owner is said to be withheld, never unknown or private', async () => {
+  const withheld = 'The county does not publish the name of the owner of this parcel.';
+  expect(headline(parcel({ withheld: true }), unknown)).toBe(withheld);
+  expect(headline(parcel(undefined, { withheld: true }), unknown)).toBe(withheld);
+  // a name that is given comes first
+  expect(headline(parcel({ withheld: true }, { names: ['EXAMPLE LLC'] }), unknown)).toMatch(
+    /^Owned by EXAMPLE LLC,/,
+  );
+  const answers = [parcel({ withheld: true }, { names: ['EXAMPLE A'], withheld: true }, undefined)];
+  await render(<LandPanel land={{ status: 'asked', answers }} retry={() => undefined} />);
+  expect(screen.getByText('Owner: not published by the county')).toBeTruthy();
+  expect(
+    screen.getByText('Owners: EXAMPLE A; another name not published by the county'),
+  ).toBeTruthy();
+  expect(screen.getByText('Owner: not known')).toBeTruthy();
+});
+
 test('while a source is asked, the others are shown and nothing is unknown yet', async () => {
   expect(headline({ ...county, status: 'unknown' }, asking)).toMatch(/^Asking/);
   const answers = [parcel({ names: ['EXAMPLE A', 'EXAMPLE B'] }), asking];

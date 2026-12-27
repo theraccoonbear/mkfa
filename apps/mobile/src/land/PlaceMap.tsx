@@ -61,6 +61,7 @@ export function PlaceMap({
         // North stays up, also when two fingers slip: `viewFor` counts on it.
         touchRotate={false}
         touchPitch={false}
+        centre={first}
       >
         <Start camera={camera} view={view} />
         <GeoJSONSource id="places" data={shapes}>

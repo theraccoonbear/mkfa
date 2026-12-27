@@ -111,6 +111,11 @@ test('the line has the owner and a distance no better than what is known', () =>
   expect(describeHere(parcel(undefined, state), 5, 'km')).toBe(`${state}, boundary not known`);
   expect(describeHere(parcel(47, 'A', 'B', 'C'), 5, 'km')).toMatch(/^A and 2 more, /);
   expect(describeHere(parcel(47), 5, 'km')).toMatch(/^Owner not known, /);
+  const withheld = { ...parcel(47), withheld: true };
+  expect(describeHere(withheld, 5, 'km')).toBe(
+    'Owner name not published by the county, boundary in 40 m',
+  );
+  expect(describeHere({ ...parcel(47, state), withheld: true }, 5, 'km')).toMatch(/^STATE OF /);
 });
 
 test('nothing is sent before it is switched on, and the choice is remembered', async () => {

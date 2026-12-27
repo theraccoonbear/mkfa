@@ -1,6 +1,6 @@
 # ADR-1032: Without the tile server the route is drawn on a style of the app's own
 
-- **Status:** Accepted
+- **Status:** Accepted; a kept map comes before the plain style, by ADR-1114
 - **Date:** 2026-12-24
 
 ## Context

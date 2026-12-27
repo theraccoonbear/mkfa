@@ -12,6 +12,8 @@ export const LANDMARKS = {
   devilsLake: { lat: 43.418, lon: -89.745 },
   /** Sauk County, a parcel in two parts */
   devilsLakeBluff: { lat: 43.413, lon: -89.72 },
+  /** Kenosha County, which withholds most owner names: the courthouse */
+  kenoshaCourthouse: { lat: 42.5853, lon: -87.8207 },
   /** Hennepin County, where the areas of all three Minnesota layers overlap */
   minnehaha: { lat: 44.9153, lon: -93.211 },
   /** A public lake in Hennepin County that is no parcel */
@@ -24,8 +26,16 @@ export const LANDMARKS = {
   comoPark: { lat: 44.982, lon: -93.153 },
   /** Ramsey County, a park in several parts, one with a hole */
   harrietIsland: { lat: 44.9366, lon: -93.0964 },
-  /** Anoka County, which is not enabled, inside the area of Hennepin's layer */
+  /** Anoka County, Bunker Hills Regional Park, inside the area of Hennepin's layer too */
   bunkerHills: { lat: 45.22, lon: -93.285 },
+  /** Carver County, Lake Minnewashta Regional Park, inside the area of Hennepin's layer too */
+  lakeMinnewashta: { lat: 44.881, lon: -93.595 },
+  /** Scott County, Murphy-Hanrehan Park Reserve */
+  murphyHanrehan: { lat: 44.715, lon: -93.345 },
+  /** Washington County, Lake Elmo Park Reserve */
+  lakeElmoPark: { lat: 44.985, lon: -92.895 },
+  /** Lakefront Park in Hudson, Wisconsin, inside the area of Washington County's layer */
+  hudsonLakefront: { lat: 44.9765, lon: -92.759 },
   /** Olmsted County, Rochester */
   olmstedGovernmentCenter: { lat: 44.0198, lon: -92.46 },
   rochesterLibrary: { lat: 44.0218, lon: -92.4614 },
@@ -43,11 +53,19 @@ export const PLACES: Record<string, readonly (keyof typeof LANDMARKS)[]> = {
     'maroonBells',
     'capitol',
     'devilsLake',
+    'kenoshaCourthouse',
     'minnehaha',
     'lakeHarriet',
     'minnesotaCapitol',
   ],
-  'wi-parcels': ['capitol', 'mudLake', 'devilsLake', 'devilsLakeBluff', 'effigyMounds'],
+  'wi-parcels': [
+    'capitol',
+    'mudLake',
+    'devilsLake',
+    'devilsLakeBluff',
+    'kenoshaCourthouse',
+    'effigyMounds',
+  ],
   'mn-metro-parcels': [
     'minnehaha',
     'lakeHarriet',
@@ -57,6 +75,10 @@ export const PLACES: Record<string, readonly (keyof typeof LANDMARKS)[]> = {
     'comoPark',
     'harrietIsland',
     'bunkerHills',
+    'lakeMinnewashta',
+    'murphyHanrehan',
+    'lakeElmoPark',
+    'hudsonLakefront',
   ],
   'mn-statewide-parcels': [
     'olmstedGovernmentCenter',

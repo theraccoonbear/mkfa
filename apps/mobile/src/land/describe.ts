@@ -49,6 +49,9 @@ export function headline(answers: readonly Answer[]): string {
   if (areas.length > 0) {
     return 'Inside a listed area, but PAD-US does not show public ownership here. The land can be private.';
   }
+  if (parcels.some(({ owner }) => owner?.withheld)) {
+    return 'The county does not publish the name of the owner of this parcel.';
+  }
   if (parcels.length > 0) return 'The county parcel data has this parcel, but names no owner.';
   const failed = answers.filter(({ status }) => status === 'failed');
   if (failed.length > 0) {

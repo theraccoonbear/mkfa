@@ -1,0 +1,18 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'io.github.theraccoonbear.mkfa'
+version = '0.0.0'
+
+android {
+  namespace 'io.github.theraccoonbear.mkfa.keptmap'
+}
+
+// The version that MapLibre React Native brings, which is the one in the app.
+def maplibre = { name -> project(':maplibre_maplibre-react-native').property("org.maplibre.reactnative.$name") }
+
+dependencies {
+  compileOnly "org.maplibre.gl:android-sdk-${maplibre('nativeVariant')}:${maplibre('nativeVersion')}"
+}
