@@ -10,6 +10,7 @@ jest.mock('@maplibre/maplibre-react-native', () => {
   const Stub = ({ children }: { children?: unknown }) => children ?? null;
   return {
     Camera: Stub,
+    Images: () => null,
     Layer: Stub,
     LogManager: { onLog: () => undefined },
     Map: Stub,
@@ -199,7 +200,7 @@ test('a switch shows the points as received', async () => {
   expect(mockLines.get('moved')).toEqual([[fixes[29]?.lon, fixes[29]?.lat]]);
   expect(mockLines.get('leftOut')).toHaveLength(1);
   // There and back: 2 × 2,222 m more.
-  expect(screen.getByText(/^5\.0\d km: ○ 1 left out, ● 1 moved$/)).toBeTruthy();
+  expect(screen.getByText(/^5\.0\d km: × 1 left out, ◆ 1 moved$/)).toBeTruthy();
   // The numbers stay those of the judged route.
   expect(screen.getByLabelText('Distance 0.65 kilometres')).toBeTruthy();
   await toggle(false);

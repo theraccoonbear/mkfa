@@ -1,12 +1,21 @@
 import { act, render, screen } from '@testing-library/react-native';
+import type { LatLon } from '@mkfa/core';
 import { useEffect } from 'react';
 import { AccessibilityInfo, AppState, type AppStateStatus } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { toLineString } from '../src/geo';
 import { MAP_STYLE_URL } from '../src/mapStyle';
 import { TrackMap } from '../src/RouteMap';
+import { SYMBOL_SVGS } from '../src/mapSymbols';
 import { RouteScreen } from '../src/RouteScreen';
 import { syntheticRoute } from '../src/syntheticRoute';
+
+// Not imported: with the types of Node, those of the app would change.
+const { readFileSync } = jest.requireActual<{
+  readFileSync(path: string): Uint8Array<ArrayBuffer>;
+}>('node:fs');
+/** A file of the kit; jest runs in the directory of the app. */
+const svgOf = (name: string) => String(readFileSync(`../../assets/brand/map-symbols/${name}.svg`));
 
 interface MapProps {
   mapStyle: string;
@@ -18,15 +27,22 @@ interface MapProps {
 let mockMap: MapProps;
 let mockMaps = 0;
 let mockLine: unknown;
+const mockSources = new Map<string, unknown>();
+const mockLayers = new Map<string, { type: string; layout?: object; paint?: object }>();
 let mockLog: (event: { message: string }) => boolean;
 const mockConnected = jest.fn();
 jest.mock('@maplibre/maplibre-react-native', () => ({
   Camera: () => null,
-  GeoJSONSource: ({ data }: { data: unknown }) => {
+  GeoJSONSource: ({ id, data, children }: { id: string; data: unknown; children: unknown }) => {
     mockLine = data;
+    mockSources.set(id, data);
+    return children;
+  },
+  Images: () => null,
+  Layer: ({ id, ...layer }: { id: string; type: string }) => {
+    mockLayers.set(id, layer);
     return null;
   },
-  Layer: () => null,
   LogManager: { onLog: (handler: typeof mockLog) => (mockLog = handler) },
   Map: (props: MapProps) => {
     mockMap = props;
@@ -218,4 +234,87 @@ test('nothing is asked for in the background', async () => {
   await appState('active');
   expect(mockConnected).toHaveBeenLastCalledWith(true);
   expect(fetchStyle).toHaveBeenCalledTimes(1);
+});
+
+describe('the symbols of the kit', () => {
+  const [a, b, c] = syntheticRoute as [LatLon, LatLon, LatLon];
+  const at = ({ lat, lon }: LatLon) => [lon, lat];
+  const image = (layer: string) =>
+    (mockLayers.get(layer)?.layout as { 'icon-image'?: string } | undefined)?.['icon-image'];
+  const show = async (track: Partial<React.ComponentProps<typeof TrackMap>>) => {
+    mockSources.clear();
+    mockLayers.clear();
+    await render(
+      <SafeAreaProvider>
+        <TrackMap stretches={[[a, b], [c]]} live={false} id={1} {...track} />
+      </SafeAreaProvider>,
+    );
+  };
+
+  test('a finished recording has its start and its end', async () => {
+    await show({});
+    expect(mockSources.get('first')).toEqual({ type: 'MultiPoint', coordinates: [at(a)] });
+    expect(image('route-start')).toBe('route-start');
+    expect(mockSources.get('last')).toEqual({ type: 'Point', coordinates: at(c) });
+    expect(image('route-end')).toBe('route-end');
+    expect(mockLayers.has('position')).toBe(false);
+    // The end lies on the start where a route comes back to it.
+    const layers = [...mockLayers.keys()];
+    expect(layers.indexOf('route-end')).toBeGreaterThan(layers.indexOf('route-start'));
+  });
+
+  test('while recording, the last point is the position, with the circles of the kit', async () => {
+    await show({ live: true });
+    expect(mockSources.get('first')).toEqual({ type: 'MultiPoint', coordinates: [at(a)] });
+    expect(mockSources.get('last')).toEqual({ type: 'Point', coordinates: at(c) });
+    expect(mockLayers.has('route-end')).toBe(false);
+    const circles = [
+      ...svgOf('01-current-position').matchAll(
+        /<circle cx="12" cy="12" r="([\d.]+)" fill="(#\w+)"/g,
+      ),
+    ].map(([, radius, colour = '']) => ({ radius: Number(radius), colour: colour.toLowerCase() }));
+    const [ring, disc, dot] = circles;
+    expect(circles).toHaveLength(3);
+    const outer = mockLayers.get('position-ring')?.paint as Record<string, number | string>;
+    const inner = mockLayers.get('position')?.paint as Record<string, number | string>;
+    expect(Number(outer['circle-radius']) + Number(outer['circle-stroke-width'])).toBe(
+      ring?.radius,
+    );
+    expect(outer['circle-stroke-color']).toBe(ring?.colour);
+    expect({ radius: outer['circle-radius'], colour: outer['circle-color'] }).toEqual(disc);
+    expect({ radius: inner['circle-radius'], colour: inner['circle-color'] }).toEqual(dot);
+  });
+
+  test('a single point has no start beside it', async () => {
+    await show({ stretches: [[a]], live: true });
+    expect(mockSources.get('first')).toEqual({ type: 'MultiPoint', coordinates: [] });
+    expect(mockSources.get('last')).toEqual({ type: 'Point', coordinates: at(a) });
+  });
+
+  test('received positions are crosses where left out and diamonds where moved', async () => {
+    await show({ corrected: { leftOut: [a], moved: [b] } });
+    expect(mockSources.get('leftOut')).toEqual({ type: 'MultiPoint', coordinates: [at(a)] });
+    expect(image('leftOut-symbols')).toBe('fix-left-out');
+    expect(mockSources.get('moved')).toEqual({ type: 'MultiPoint', coordinates: [at(b)] });
+    expect(image('moved-symbols')).toBe('fix-corrected');
+  });
+
+  test.each([
+    ['route-start', '02-start-point', '02_start_point'],
+    ['route-end', '03-end-point', '03_end_point'],
+    ['fix-corrected', '04-corrected-gps-point', '04_corrected_gps_point'],
+    ['fix-left-out', '05-left-out-gps-point', '05_left_out_gps_point'],
+  ] as const)('%s is the symbol of the sheet, as SVG and as PNG', (name, svg, id) => {
+    const shapes = (text: string) => text.match(/<(?!svg|g)\w+ [^>]*>/g);
+    const group = svgOf('sheet').split(`<g id="symbol-${id}"`)[1]?.split('</g>')[0] ?? '';
+    expect(shapes(group)?.length).toBeGreaterThan(2);
+    expect(shapes(svgOf(svg))).toEqual(shapes(group));
+    expect(shapes(SYMBOL_SVGS[name])).toEqual(shapes(group));
+    for (const scale of [1, 2, 3]) {
+      const png = readFileSync(`assets/map/${name}${scale === 1 ? '' : `@${scale}x`}.png`);
+      // Width and height, by the PNG specification.
+      const size = new DataView(png.buffer, png.byteOffset);
+      expect([size.getUint32(16), size.getUint32(20)]).toEqual([24 * scale, 24 * scale]);
+    }
+  });
 });

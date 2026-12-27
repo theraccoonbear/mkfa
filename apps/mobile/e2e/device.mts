@@ -174,7 +174,7 @@ export async function map() {
 }
 
 /**
- * Waits for a route line that is longer than the dot at its end, on tiles or on
+ * Waits for a route line that is longer than a symbol on it, on tiles or on
  * none, and returns its box.
  */
 export async function drawn(what: string, tiles: boolean | 'any' = false, seconds = 60) {

@@ -164,7 +164,7 @@ test('wrong positions are left out, and a switch shows them', async () => {
   await see('12 of 900 points corrected');
   await drawn('judged', 'any');
   await tap('Show the points as received');
-  await see('.* km: ○ 0 left out, ● 12 moved');
+  await see('.* km: × 0 left out, ◆ 12 moved');
   await see(`Distance ${kilometres(900)} kilometres|${kilometres(900)} km`);
   await drawn('received', 'any');
   const rows = await storedFixes();

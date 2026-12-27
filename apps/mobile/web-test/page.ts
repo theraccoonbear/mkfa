@@ -128,6 +128,7 @@ const colours = {
   plain: hex(plainColour),
   position: hex(palette.publicLandBlue),
   parcel: hex(palette.nearBlack),
+  start: hex(palette.raspberry),
 };
 type Seen = Record<keyof typeof colours | 'route' | 'left' | 'top' | 'right' | 'bottom', number>;
 
@@ -157,7 +158,7 @@ async function measure(data: string) {
     context.drawImage(image, 0, 0);
     const { data } = context.getImageData(0, 0, image.width, image.height);
     const near = (i, colour) => colour.every((c, k) => Math.abs(data[i + k] - c) < 8);
-    const seen = { ground: 0, land: 0, plain: 0, position: 0, parcel: 0, route: 0, left: image.width, top: image.height, right: 0, bottom: 0 };
+    const seen = { ground: 0, land: 0, plain: 0, position: 0, parcel: 0, start: 0, route: 0, left: image.width, top: image.height, right: 0, bottom: 0 };
     for (let i = 0; i < data.length; i += 4) {
       for (const [name, colour] of colours) if (near(i, colour)) seen[name]++;
       if (!near(i, ${JSON.stringify(hex(palette.brightRaspberry))})) continue;
