@@ -189,6 +189,30 @@ test('a second map without the style is not announced again', async () => {
   expect(announce.mock.calls).toEqual([[MISSING]]);
 });
 
+test('the picture for no signal shows only where it hides nothing', async () => {
+  const picture = () => screen.queryByTestId('no-signal', { includeHiddenElements: true });
+  await tell('onDidFailLoadingMap');
+  expect(screen.getByText(MISSING)).toBeTruthy();
+  expect(picture()).toBeNull();
+
+  const track = (stretches: (typeof syntheticRoute)[], followed: (typeof syntheticRoute)[]) => (
+    <SafeAreaProvider>
+      <TrackMap stretches={stretches} followed={followed} live id={1} />
+    </SafeAreaProvider>
+  );
+  const { rerender } = await render(track([], []));
+  expect(picture()).toBeNull();
+  await tell('onDidFailLoadingMap');
+  expect(screen.getByText(MISSING)).toBeTruthy();
+  expect(picture()).toBeTruthy();
+  await rerender(track([], [syntheticRoute]));
+  expect(picture()).toBeNull();
+  await rerender(track([], []));
+  expect(picture()).toBeTruthy();
+  await rerender(track([syntheticRoute], []));
+  expect(picture()).toBeNull();
+});
+
 test('when the style answers, the same map shows it, with its credit', async () => {
   await tell('onDidFailLoadingMap');
   await tell('onDidFinishLoadingStyle');

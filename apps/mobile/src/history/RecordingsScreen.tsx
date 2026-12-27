@@ -5,6 +5,7 @@ import type { FinishedRecording, Recordings } from '../../modules/recorder';
 import { Button } from '../Button';
 import { dateAndTime, formatDistance, spokenDistance, spokenDuration } from '../format';
 import { Header } from '../Header';
+import { Illustration } from '../Illustration';
 import { formatDuration } from '../record/elapsed';
 import { useUnits } from '../units';
 import { UnitsSwitch } from '../UnitsSwitch';
@@ -64,6 +65,7 @@ export function RecordingsScreen({
           }
           ListEmptyComponent={
             <>
+              <Illustration name="empty-recordings" style={styles.illustration} />
               <Text style={styles.message}>There are no recordings yet.</Text>
               {openExamples && (
                 <View style={styles.examples}>
@@ -128,6 +130,7 @@ const Separator = () => <View style={styles.separator} />;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   message: { padding: 16, color: colours.nearBlack, fontSize: 16 },
+  illustration: { alignSelf: 'center', width: 240, height: 240, marginTop: 16 },
   examples: { flexDirection: 'row', paddingHorizontal: 16 },
   actions: {
     flexDirection: 'row',

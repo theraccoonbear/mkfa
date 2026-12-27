@@ -3,7 +3,7 @@ import type { Outline } from '@mkfa/core/land';
 import { NavigationControl, type GeoJSONSource, type Map } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { createMap, setStyle, uncached } from '../browserMap';
-import { MapNotice } from '../MapNotice';
+import { MapNotice, NoSignal } from '../MapNotice';
 import { useMapStyle } from '../useMapStyle';
 import { lastPlace, OVERVIEW, rememberPlace, type View } from './lastPlace';
 import type { Position } from './position';
@@ -119,6 +119,7 @@ export function PlaceMap({
   return (
     <>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
+      <NoSignal state={state} empty={!place && !position && parcels.length === 0} />
       {keyboard && (
         <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
           <div style={{ ...line, width: 28, height: 2 }} />

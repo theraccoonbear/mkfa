@@ -44,4 +44,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1135](1135-withheld-owner-names.md) | Accepted | A withheld owner name is a fact of its own, not an unknown one |
 | [1138](1138-brand-images.md) | Accepted | The app's PNG icons are rendered from the brand SVGs by a pinned rasteriser, and committed |
 | [1139](1139-map-symbols.md) | Accepted | Map symbols are images, except the current position, which is drawn as circles |
+| [1146](1146-illustrations.md) | Accepted | The no-signal illustration shows only on a map with nothing drawn on it |
 <!-- adr-index:end -->

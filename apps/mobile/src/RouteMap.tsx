@@ -18,7 +18,7 @@ import { bounds, ends, toLines, toLineString, toMultiPoint } from './geo';
 import { kept } from './kept/kept';
 import { keptFor, type Shown } from './kept/useKept';
 import { parcelLayers, parcelShapes } from './land/shapes';
-import { MapNotice } from './MapNotice';
+import { MapNotice, NoSignal, nothingIn } from './MapNotice';
 import {
   EXAMPLE_NOTICE_BOTTOM,
   examplePadding,
@@ -128,6 +128,7 @@ export function TrackMap({
         noticeTop={noticeTop}
         above={over}
         centre={live ? (last ?? middle(followed?.flat() ?? [])) : middle(stretches.flat())}
+        empty={!last && nothingIn(followed, parcels, corrected?.leftOut, corrected?.moved)}
       >
         {!center && ahead && (
           <Camera key="followed" initialViewState={{ bounds: ahead, padding }} />
@@ -243,6 +244,7 @@ function useConnection() {
 /**
  * A map with its notice. `onMove` is called when somebody moves it by hand. Around `centre` it
  * begins: until it is on the screen, a kept map is chosen by that.
+ * `empty` means that nothing is drawn on it.
  */
 export function BaseMap({
   children,
@@ -252,6 +254,7 @@ export function BaseMap({
   centre,
   onRegionDidChange,
   above,
+  empty = false,
   ...more
 }: {
   children: ReactNode;
@@ -260,6 +263,7 @@ export function BaseMap({
   noticeTop?: number | undefined;
   centre?: LatLon | undefined;
   above?: ReactNode;
+  empty?: boolean;
 } & Pick<MapProps, 'onPress' | 'onRegionDidChange' | 'touchPitch' | 'touchRotate'>) {
   const shown = useRef<Shown>(undefined);
   const start = useRef(centre);
@@ -304,6 +308,7 @@ export function BaseMap({
       >
         {children}
       </Map>
+      <NoSignal state={state} empty={empty} />
       {above === undefined ? (
         <MapNotice state={state} bottom={noticeBottom} top={noticeTop} />
       ) : (
