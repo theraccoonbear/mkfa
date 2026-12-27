@@ -28,7 +28,7 @@ import {
   tap,
   until,
 } from './device.mts';
-import { BACKEND_HOST, PROVIDER_HOSTS } from './sign-in-hosts.mts';
+import { BACKEND_HOST, PROVIDER_HOSTS, SIGN_IN_HOSTS } from './sign-in-hosts.mts';
 
 const RETURN = `${APP}:/signed-in`;
 const PORT = 8443;
@@ -62,7 +62,10 @@ await createDatabase(join(work, '../sign-in.db'));
 await replaceDatabase(join(work, '../sign-in.db'));
 await standIn(work);
 const backend = await startBackend(`https://${BACKEND_HOST}`, RETURN);
-/** Paths without queries, which have secrets. */
+/**
+ * Paths without queries, which have secrets, of the requests about signing in. The map's requests
+ * come here too, since this server takes the device's port 443.
+ */
 const asked: string[] = [];
 /** Set while the provider's page is open and the user has not agreed yet. */
 let holding: Promise<void> | undefined;
@@ -71,7 +74,9 @@ const server = createServer(
   (request, response) => {
     const host = request.headers.host ?? '';
     const [path = ''] = (request.url ?? '').split('?');
-    asked.push(`${request.method} ${host}${path.replace(/(?<=flows\/).*/, '')}`);
+    if (SIGN_IN_HOSTS.includes(host)) {
+      asked.push(`${request.method} ${host}${path.replace(/(?<=flows\/).*/, '')}`);
+    }
     if (host === BACKEND_HOST) return backend.app.routing(request, response);
     if (!PROVIDER_HOSTS.includes(host) || path === '/favicon.ico') {
       return void response.writeHead(404).end();
