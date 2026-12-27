@@ -5,9 +5,10 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:https';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { startBackend } from './backend-stand-in.mts';
 import {
@@ -18,6 +19,8 @@ import {
   back,
   open,
   reachTiles,
+  read,
+  replaceDatabase,
   screenshot,
   see,
   shell,
@@ -31,8 +34,32 @@ const RETURN = `${APP}:/signed-in`;
 const PORT = 8443;
 const work = join(import.meta.dirname, '../../../build/emulator/sign-in');
 
+/**
+ * Two short walks, so that the end of the list is in view: the 1,000 recordings that
+ * history.e2e.mts leaves would put the link out of reach, where Android does not report it.
+ * Computed, not recorded: straight north from Devil's Lake State Park, one fix a second.
+ */
+async function createDatabase(file: string) {
+  await rm(file, { force: true });
+  const database = new DatabaseSync(file);
+  database.exec(await readFile(join(import.meta.dirname, 'schema-1.sql'), 'utf8'));
+  const recording = database.prepare('INSERT INTO recording VALUES (?, ?, ?)');
+  const segment = database.prepare("INSERT INTO segment VALUES (?, ?, 'START', ?, ?)");
+  const fix = database.prepare(
+    'INSERT INTO fix (segment_id, time, lat, lon, accuracy) VALUES (?, ?, ?, ?, 4)',
+  );
+  for (const id of [1, 2]) {
+    const start = Date.UTC(2026, 5, 1, 12) + id * 3_600_000;
+    recording.run(id, start, start + 120_000);
+    segment.run(id, id, start, start + 120_000);
+    for (let i = 0; i <= 120; i++) fix.run(id, start + i * 1000, 43.418 + i * 0.00001, -89.745);
+  }
+  database.close();
+}
+
 await airplane(false);
-await shell(`am force-stop ${APP}`);
+await createDatabase(join(work, '../sign-in.db'));
+await replaceDatabase(join(work, '../sign-in.db'));
 await standIn(work);
 const backend = await startBackend(`https://${BACKEND_HOST}`, RETURN);
 /** Paths without queries, which have secrets. */
@@ -68,12 +95,10 @@ after(async () => {
 });
 
 const collected = () => asked.filter((line) => line.endsWith('/auth/sessions')).length;
-/** To the end of the list, which is longer than the screen: what is out of view cannot be tapped. */
 const openList = async () => {
   await open();
   await tap('Recordings');
   await see('Open GPX file');
-  for (let times = 0; times < 3; times++) await shell('input swipe 360 1100 360 300 200');
 };
 const openAccount = async () => {
   await openList();
@@ -89,7 +114,11 @@ const shown = async (text: string, name: string) => {
 
 test('nothing is asked before the account is opened, and then the providers are offered', async () => {
   await openList();
-  await shown('Account', 'link');
+  try {
+    await read('Account');
+  } finally {
+    await screenshot('sign-in-link');
+  }
   assert.deepEqual(asked, []);
   await tap('Account');
   await shown('Continue with Google', 'offered');
