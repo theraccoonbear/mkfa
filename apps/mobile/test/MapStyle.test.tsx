@@ -28,7 +28,14 @@ let mockMap: MapProps;
 let mockMaps = 0;
 let mockLine: unknown;
 const mockSources = new Map<string, unknown>();
-const mockLayers = new Map<string, { type: string; layout?: object; paint?: object }>();
+interface LayerProps {
+  type: string;
+  layout?: object;
+  paint?: object;
+  beforeId?: string;
+  afterId?: string;
+}
+const mockLayers = new Map<string, LayerProps>();
 let mockLog: (event: { message: string }) => boolean;
 const mockConnected = jest.fn();
 jest.mock('@maplibre/maplibre-react-native', () => ({
@@ -298,6 +305,45 @@ describe('the symbols of the kit', () => {
     expect(mockSources.get('moved')).toEqual({ type: 'MultiPoint', coordinates: [at(b)] });
     expect(image('moved-symbols')).toBe('fix-corrected');
   });
+
+  test.each([true, false])(
+    'layers added in any order lie in the same one (live: %s)',
+    async (live) => {
+      // What MapLibre React Native does: a layer waits for the neighbour that it names.
+      const stackOf = (order: readonly string[]) => {
+        const stack: string[] = [];
+        const waiting = new Map<string, string[]>();
+        const add = (id: string) => {
+          const { beforeId, afterId } = mockLayers.get(id) ?? {};
+          const neighbour = beforeId ?? afterId;
+          if (neighbour && !stack.includes(neighbour)) {
+            waiting.set(neighbour, [...(waiting.get(neighbour) ?? []), id]);
+            return;
+          }
+          const at = neighbour ? stack.indexOf(neighbour) + (afterId ? 1 : 0) : stack.length;
+          stack.splice(at, 0, id);
+          waiting.get(id)?.forEach(add);
+        };
+        order.forEach(add);
+        return stack;
+      };
+      await show({ live });
+      const wanted = [
+        'track-1-0-0-line',
+        'leftOut-symbols',
+        'moved-symbols',
+        'route-start',
+        ...(live ? ['position-ring', 'position'] : ['route-end']),
+      ];
+      const layers = [...mockLayers.keys()];
+      expect(stackOf(layers)).toEqual(wanted);
+      for (let i = 0; i < layers.length; i++) {
+        const turned = [...layers.slice(i), ...layers.slice(0, i)];
+        expect(stackOf(turned)).toEqual(wanted);
+        expect(stackOf(turned.reverse())).toEqual(wanted);
+      }
+    },
+  );
 
   test.each([
     ['route-start', '02-start-point', '02_start_point'],

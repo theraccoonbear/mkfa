@@ -183,7 +183,7 @@ test('a switch shows the points as received', async () => {
   await press(/0\.65 kilometres/);
   expect(screen.getByText('2 of 66 points corrected')).toBeTruthy();
   expect(mockLines.get('track-1-0-0')).toHaveLength(65);
-  expect(mockLines.has('moved')).toBe(false);
+  expect(mockLines.get('moved')).toEqual([]);
   const received = fixes.filter((fix) => fix.id !== 40).map(({ lat, lon }) => [lon, lat]);
   expect(mockLines.get('track-1-0-0')).not.toEqual(received);
 

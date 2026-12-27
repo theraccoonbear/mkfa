@@ -143,33 +143,60 @@ export function TrackMap({
               coordinates: pieces.map(({ points }) => toLineString(points).coordinates),
             }}
           >
-            <Layer id={`track-${id}-line`} type="line" {...routeLine} />
+            <Layer id={`track-${id}-line`} type="line" beforeId="leftOut-symbols" {...routeLine} />
           </GeoJSONSource>
         ) : (
           pieces.map(({ key, points }) => (
-            <Line key={`${id}-${key}`} id={`track-${id}-${key}`} points={points} />
+            <Line
+              key={`${id}-${key}`}
+              id={`track-${id}-${key}`}
+              points={points}
+              beforeId="leftOut-symbols"
+            />
           ))
         )}
-        {corrected &&
-          (['leftOut', 'moved'] as const).map((kind) => (
-            <GeoJSONSource key={kind} id={kind} data={toMultiPoint(corrected[kind])}>
-              <Layer id={`${kind}-symbols`} type="symbol" layout={symbolLayouts[kind]} />
-            </GeoJSONSource>
-          ))}
+        {/*
+         * Lines are added as the route grows, and on Android a new style adds all sources in any
+         * order. So each layer names a neighbour, and those named are there even if empty.
+         */}
+        <GeoJSONSource id="leftOut" data={toMultiPoint(corrected?.leftOut ?? [])}>
+          <Layer
+            id="leftOut-symbols"
+            type="symbol"
+            beforeId="moved-symbols"
+            layout={symbolLayouts.leftOut}
+          />
+        </GeoJSONSource>
+        <GeoJSONSource id="moved" data={toMultiPoint(corrected?.moved ?? [])}>
+          <Layer
+            id="moved-symbols"
+            type="symbol"
+            beforeId="route-start"
+            layout={symbolLayouts.moved}
+          />
+        </GeoJSONSource>
+        <GeoJSONSource id="first" data={toMultiPoint(first ? [first] : [])}>
+          <Layer id="route-start" type="symbol" layout={symbolLayouts.start} />
+        </GeoJSONSource>
         {center && (
-          <>
-            {/* There before the last point is, even if empty, so that it lies under that. */}
-            <GeoJSONSource id="first" data={toMultiPoint(first ? [first] : [])}>
-              <Layer id="route-start" type="symbol" layout={symbolLayouts.start} />
-            </GeoJSONSource>
-            <GeoJSONSource id="last" data={{ type: 'Point', coordinates: center }}>
-              {live ? (
-                positionCircles.map((layer) => <Layer key={layer.id} {...layer} />)
-              ) : (
-                <Layer id="route-end" type="symbol" layout={symbolLayouts.end} />
-              )}
-            </GeoJSONSource>
-          </>
+          <GeoJSONSource id="last" data={{ type: 'Point', coordinates: center }}>
+            {live ? (
+              positionCircles.map((layer, i) => (
+                <Layer
+                  key={layer.id}
+                  afterId={positionCircles[i - 1]?.id ?? 'route-start'}
+                  {...layer}
+                />
+              ))
+            ) : (
+              <Layer
+                id="route-end"
+                type="symbol"
+                afterId="route-start"
+                layout={symbolLayouts.end}
+              />
+            )}
+          </GeoJSONSource>
         )}
       </BaseMap>
     </>
@@ -276,10 +303,19 @@ const FollowedLine = memo(function FollowedLine({
 
 /** While recording, the newest part is judged anew each time and mostly comes out the same. */
 const Line = memo(
-  function Line({ id, points }: { id: string; points: readonly LatLon[] }) {
+  function Line({
+    id,
+    points,
+    beforeId,
+  }: {
+    id: string;
+    points: readonly LatLon[];
+    /** Never changes for a line. */
+    beforeId?: string;
+  }) {
     return (
       <GeoJSONSource id={id} data={toLineString(points)}>
-        <Layer id={`${id}-line`} type="line" {...routeLine} />
+        <Layer id={`${id}-line`} type="line" {...(beforeId && { beforeId })} {...routeLine} />
       </GeoJSONSource>
     );
   },
