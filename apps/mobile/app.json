@@ -9,6 +9,7 @@
     "icon": "./assets/icon.png",
     "android": {
       "package": "io.github.theraccoonbear.mkfa",
+      "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-foreground.png",
         "backgroundColor": "#A61E4D",

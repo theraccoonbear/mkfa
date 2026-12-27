@@ -10,6 +10,8 @@ import { useIncomingFile } from './gpx/useIncomingFile';
 import { examples } from './history/examples';
 import { RecordingScreen } from './history/RecordingScreen';
 import { RecordingsScreen } from './history/RecordingsScreen';
+import { kept } from './kept/kept';
+import { KeptScreen } from './kept/KeptScreen';
 import { MapScreen } from './land/MapScreen';
 import { HOME, lineage, parentOf, pathOf, type Screen } from './navigation';
 import { RecordScreen } from './record/RecordScreen';
@@ -30,6 +32,7 @@ export function App() {
   useIncomingFile(openGpx);
   const ready = useUnfinished(screen, open);
   useEffect(removeOldExports, []);
+  useEffect(kept.start, []);
   const choose = () =>
     pickFile().then(
       (file) => file && openGpx(file),
@@ -44,8 +47,11 @@ export function App() {
           <MapScreen
             openRecord={recorder.available ? () => open({ name: 'record' }) : undefined}
             openRecordings={() => open({ name: 'recordings' })}
+            openKept={kept.available ? () => open({ name: 'kept' }) : undefined}
           />
         );
+      case 'kept':
+        return <KeptScreen back={back} />;
       case 'record':
         return (
           <RecordScreen
