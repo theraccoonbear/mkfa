@@ -5,21 +5,22 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { createMap, setStyle, uncached, type Overlay } from './browserMap';
 import { CentreButton } from './CentreButton';
-import { bounds, toLines, toMultiPoint } from './geo';
+import { bounds, ends, toLines, toMultiPoint } from './geo';
 import { parcelLayers, parcelShapes } from './land/shapes';
 import { MapNotice } from './MapNotice';
 import {
-  correctedDots,
   EXAMPLE_NOTICE_BOTTOM,
   examplePadding,
   followedLines,
+  positionCircles,
   routeLine,
   routePadding,
+  symbolLayouts,
   type Corrected,
   type Padding,
 } from './mapStyle';
+import { SYMBOL_SVGS } from './mapSymbols';
 import { useMapStyle } from './useMapStyle';
-import { colours } from './colours';
 
 /** RouteMap for the browser. The credit is drawn by Attribution. */
 export function RouteMap({ route }: { route: readonly LatLon[] }) {
@@ -64,7 +65,7 @@ export function TrackMap({
       above={above}
       live={live}
       id={id}
-      markLast
+      markEnds
       corrected={corrected}
       parcels={parcels}
       followed={followed}
@@ -77,28 +78,48 @@ const NONE: readonly [] = [];
 /** Close enough to see the path that is walked, as on Android. */
 const LIVE_ZOOM = 15;
 
-/** The line, its last point if that is marked, and the dots, each with its kind. */
+/** Each geometry with its kind. */
+const collection = (geometries: Record<string, GeoJSON.Geometry>): GeoJSON.GeoJSON => ({
+  type: 'FeatureCollection',
+  features: Object.entries(geometries).map(([kind, geometry]) => ({
+    type: 'Feature',
+    properties: { kind },
+    geometry,
+  })),
+});
+
+/**
+ * The line and the position at its end while it is `live`, and apart from them what is drawn with
+ * images: a source is shown only once its images are there, and the route must not wait for them.
+ */
 const shapes = (
   lines: readonly (readonly LatLon[])[],
-  markLast: boolean,
+  markEnds: boolean,
+  live: boolean,
   corrected?: Corrected,
-): GeoJSON.GeoJSON => {
-  const last = markLast ? lines.at(-1)?.at(-1) : undefined;
-  const geometries: Record<string, GeoJSON.Geometry> = {
-    line: toLines(lines),
-    leftOut: toMultiPoint(corrected?.leftOut ?? []),
-    moved: toMultiPoint(corrected?.moved ?? []),
-    last: toMultiPoint(last ? [last] : []),
-  };
+) => {
+  const { first, last } = ends(markEnds ? lines : []);
   return {
-    type: 'FeatureCollection',
-    features: Object.entries(geometries).map(([kind, geometry]) => ({
-      type: 'Feature',
-      properties: { kind },
-      geometry,
-    })),
+    route: collection({ line: toLines(lines), position: toMultiPoint(live && last ? [last] : []) }),
+    symbols: collection({
+      leftOut: toMultiPoint(corrected?.leftOut ?? []),
+      moved: toMultiPoint(corrected?.moved ?? []),
+      start: toMultiPoint(first ? [first] : []),
+      end: toMultiPoint(!live && last ? [last] : []),
+    }),
   };
 };
+
+/** Gives the map a symbol that its style lacks, as sharp as the screen shows it. */
+async function addSymbol(map: Map, id: string): Promise<void> {
+  const svg = Object.entries(SYMBOL_SVGS).find(([name]) => name === id)?.[1];
+  if (!svg) return;
+  const pixelRatio = Math.ceil(window.devicePixelRatio);
+  const image = new Image(24 * pixelRatio, 24 * pixelRatio);
+  image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  await image.decode();
+  if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio });
+}
 
 function LineMap({
   lines,
@@ -108,7 +129,7 @@ function LineMap({
   above,
   live = false,
   id,
-  markLast = false,
+  markEnds = false,
   corrected,
   parcels = NONE,
   followed = NONE,
@@ -120,14 +141,14 @@ function LineMap({
   above?: ReactNode;
   live?: boolean;
   id?: number | undefined;
-  markLast?: boolean;
+  markEnds?: boolean;
   corrected?: Corrected | undefined;
   parcels?: readonly Outline[] | undefined;
   followed?: readonly (readonly LatLon[])[] | undefined;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<Map>(null);
-  const data = useRef(shapes(lines, markLast, corrected));
+  const data = useRef(shapes(lines, markEnds, live, corrected));
   const land = useRef(parcelShapes(parcels));
   const ahead = useRef(toLines(followed));
   const { style, state, reports } = useMapStyle(uncached);
@@ -138,9 +159,11 @@ function LineMap({
   useEffect(() => {
     if (!container.current) return;
     const created = createMap({ container: container.current }, reports);
+    created.setMissingStyleImageResolver((id) => addSymbol(created, id));
     // What has been recorded while the first style was loading.
     created.once('style.load', () => {
-      created.getSource<GeoJSONSource>('route')?.setData(data.current);
+      created.getSource<GeoJSONSource>('route')?.setData(data.current.route);
+      created.getSource<GeoJSONSource>('symbols')?.setData(data.current.symbols);
       created.getSource<GeoJSONSource>('parcels')?.setData(land.current);
       created.getSource<GeoJSONSource>('followed')?.setData(ahead.current);
     });
@@ -156,9 +179,10 @@ function LineMap({
   }, [style]);
 
   useEffect(() => {
-    data.current = shapes(lines, markLast, corrected);
-    map.current?.getSource<GeoJSONSource>('route')?.setData(data.current);
-  }, [lines, markLast, corrected]);
+    data.current = shapes(lines, markEnds, live, corrected);
+    map.current?.getSource<GeoJSONSource>('route')?.setData(data.current.route);
+    map.current?.getSource<GeoJSONSource>('symbols')?.setData(data.current.symbols);
+  }, [lines, markEnds, live, corrected]);
 
   useEffect(() => {
     land.current = parcelShapes(parcels);
@@ -214,38 +238,32 @@ function LineMap({
 }
 
 const drawing = (
-  data: GeoJSON.GeoJSON,
+  { route, symbols }: ReturnType<typeof shapes>,
   land: GeoJSON.GeoJSON,
   ahead: GeoJSON.GeoJSON,
 ): Overlay => ({
   sources: {
     parcels: { type: 'geojson', data: land },
     followed: { type: 'geojson', data: ahead },
-    route: { type: 'geojson', data },
+    route: { type: 'geojson', data: route },
+    symbols: { type: 'geojson', data: symbols },
   },
   layers: [
     ...parcelLayers('parcels'),
     ...followedLines,
     { id: 'route-line', type: 'line', source: 'route', ...routeLine },
-    ...(['leftOut', 'moved'] as const).map((kind): Overlay['layers'][number] => ({
-      id: `${kind}-dots`,
-      type: 'circle',
-      source: 'route',
+    ...(['leftOut', 'moved', 'start', 'end'] as const).map((kind): Overlay['layers'][number] => ({
+      id: `${kind}-symbols`,
+      type: 'symbol',
+      source: 'symbols',
       filter: ['==', ['get', 'kind'], kind],
-      paint: correctedDots[kind],
+      layout: symbolLayouts[kind],
     })),
-    {
-      id: 'last-point',
-      type: 'circle',
+    ...positionCircles.map((layer): Overlay['layers'][number] => ({
+      ...layer,
       source: 'route',
-      filter: ['==', ['get', 'kind'], 'last'],
-      paint: {
-        'circle-radius': 7,
-        'circle-color': routeLine.paint['line-color'],
-        'circle-stroke-color': colours.white,
-        'circle-stroke-width': 2,
-      },
-    },
+      filter: ['==', ['get', 'kind'], 'position'],
+    })),
   ],
 });
 

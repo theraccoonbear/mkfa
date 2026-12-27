@@ -1,6 +1,7 @@
 import {
   Camera,
   GeoJSONSource,
+  Images,
   Layer,
   LogManager,
   Map,
@@ -13,21 +14,22 @@ import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CentreButton } from './CentreButton';
-import { bounds, toLines, toLineString, toMultiPoint } from './geo';
+import { bounds, ends, toLines, toLineString, toMultiPoint } from './geo';
 import { parcelLayers, parcelShapes } from './land/shapes';
 import { MapNotice } from './MapNotice';
 import {
-  correctedDots,
   EXAMPLE_NOTICE_BOTTOM,
   examplePadding,
   followedLines,
+  positionCircles,
   routeLine,
   routePadding,
+  symbolLayouts,
   type Corrected,
   type Padding,
 } from './mapStyle';
+import { SYMBOL_PNGS } from './mapSymbolPngs';
 import { useMapStyle } from './useMapStyle';
-import { colours } from './colours';
 
 /** Points per source: only the source that grows is sent to the map again. */
 const CHUNK = 500;
@@ -68,6 +70,7 @@ export function RouteMap({ route }: { route: readonly LatLon[] }) {
  * What is `above` the notice lies on the map too, and the view around the map
  * is at least as high as both.
  * Another line for the same recording does not move the map.
+ * Its ends are marked: while `live` the last point is the position.
  * The route that is `followed` lies under the recording, and is shown whole until that has a point.
  */
 export function TrackMap({
@@ -94,7 +97,7 @@ export function TrackMap({
   followed?: readonly (readonly LatLon[])[];
 }) {
   const [moved, setMoved] = useState(false);
-  const last = stretches.at(-1)?.at(-1);
+  const { first, last } = ends(stretches);
   const center: [number, number] | undefined = last && [last.lon, last.lat];
   const pieces = chunks(stretches);
   const ahead = useMemo(
@@ -129,6 +132,7 @@ export function TrackMap({
               initialViewState={{ bounds: bounds(stretches.flat()), padding }}
             />
           ))}
+        <Images images={SYMBOL_PNGS} />
         {(live || followed) && <Parcels parcels={parcels} />}
         {followed && <FollowedLine stretches={followed} />}
         {pieces.length > MAX_SOURCES ? (
@@ -149,22 +153,23 @@ export function TrackMap({
         {corrected &&
           (['leftOut', 'moved'] as const).map((kind) => (
             <GeoJSONSource key={kind} id={kind} data={toMultiPoint(corrected[kind])}>
-              <Layer id={`${kind}-dots`} type="circle" paint={correctedDots[kind]} />
+              <Layer id={`${kind}-symbols`} type="symbol" layout={symbolLayouts[kind]} />
             </GeoJSONSource>
           ))}
         {center && (
-          <GeoJSONSource id="last" data={{ type: 'Point', coordinates: center }}>
-            <Layer
-              id="last-point"
-              type="circle"
-              paint={{
-                'circle-radius': 7,
-                'circle-color': routeLine.paint['line-color'],
-                'circle-stroke-color': colours.white,
-                'circle-stroke-width': 2,
-              }}
-            />
-          </GeoJSONSource>
+          <>
+            {/* There before the last point is, even if empty, so that it lies under that. */}
+            <GeoJSONSource id="first" data={toMultiPoint(first ? [first] : [])}>
+              <Layer id="route-start" type="symbol" layout={symbolLayouts.start} />
+            </GeoJSONSource>
+            <GeoJSONSource id="last" data={{ type: 'Point', coordinates: center }}>
+              {live ? (
+                positionCircles.map((layer) => <Layer key={layer.id} {...layer} />)
+              ) : (
+                <Layer id="route-end" type="symbol" layout={symbolLayouts.end} />
+              )}
+            </GeoJSONSource>
+          </>
         )}
       </BaseMap>
     </>

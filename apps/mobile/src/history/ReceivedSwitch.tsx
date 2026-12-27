@@ -25,7 +25,7 @@ export function ReceivedSwitch({
         <Text style={styles.label}>Points as received</Text>
         <Text style={styles.note}>
           {on
-            ? `${formatDistance(received.distance, units)}: ○ ${leftOut.length} left out, ● ${moved.length} moved`
+            ? `${formatDistance(received.distance, units)}: × ${leftOut.length} left out, ◆ ${moved.length} moved`
             : corrected > 0
               ? `${corrected} of ${count(fixes, 'point')} corrected`
               : 'The line is smoothed'}
