@@ -5,6 +5,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { longest, longText, recording, segments, SENT } from '../cloudflare-fit/samples.ts';
 import { NAME, SECRET_HEADER } from './contract.ts';
+import { readiness } from './readiness.ts';
 import { invocation, objects, type Invocation } from './tail.ts';
 
 /** Below the limit of the Worker, so that a run ends with a message and not with a refusal. */
@@ -215,19 +216,18 @@ export async function measure({ origin, secret, tail, samples }: Target): Promis
 
   try {
     // the address and the log need a moment after a deployment
-    let ready = false;
-    let last = '';
-    for (let i = 0; i < 30 && !ready; i += 1) {
+    const ready = readiness(Date.now());
+    for (let done = false; !done;) {
       const asked = await ask('object/discard', `walk-${run}-probe`);
-      last = `status ${asked.status}`;
       await log.settle([asked], 3);
-      ready = log.get(asked.id).worker !== undefined;
-      if (ready) await log.settle([asked]);
-      if (ready && !log.get(asked.id).object) {
+      const logged = log.get(asked.id).worker !== undefined;
+      if (logged) await log.settle([asked]);
+      if (logged && !log.get(asked.id).object) {
         throw new Error('the live log shows the Worker, but not its objects');
       }
+      done = ready({ status: asked.status, text: asked.text, logged, at: Date.now() });
+      if (!done) await sleep(1000);
     }
-    if (!ready) throw new Error(`30 requests, and none in the live log: ${last}`);
 
     const held = (kind: Kind) => `walk-${run}-${KINDS.indexOf(kind)}`;
     for (const kind of KINDS) {
