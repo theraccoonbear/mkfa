@@ -126,6 +126,18 @@ export async function whiteness(left: number, top: number, right: number, bottom
   return white / ((right - left) * (bottom - top));
 }
 
+/** How many pixels in a rectangle of the screen have a colour. */
+export async function coloured(
+  rectangle: readonly [number, number, number, number],
+  wanted: readonly number[],
+): Promise<number> {
+  let found = 0;
+  await pixels(rectangle, (_x, _y, colour) => {
+    if (near(colour, wanted)) found++;
+  });
+  return found;
+}
+
 /** How many pixels of the map above a panel have each of the colours. */
 export async function painted(
   bottom: number,
