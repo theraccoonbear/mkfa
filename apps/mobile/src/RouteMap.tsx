@@ -133,6 +133,7 @@ export function TrackMap({
             />
           ))}
         <Images images={SYMBOL_PNGS} />
+        {center && live && <Probe center={center} />}
         {(live || followed) && <Parcels parcels={parcels} />}
         {followed && <FollowedLine stretches={followed} />}
         {pieces.length > MAX_SOURCES ? (
@@ -342,3 +343,42 @@ export function chunks(stretches: readonly (readonly LatLon[])[]) {
 const styles = StyleSheet.create({
   over: { flexGrow: 1, justifyContent: 'space-between', gap: 8, paddingBottom: 8 },
 });
+
+/** Temporary: tells apart why images are missing on the emulator (#138). To be reverted. */
+function Probe({ center: [lon, lat] }: { center: [number, number] }) {
+  const at = (x: number) => ({ 'icon-offset': [x, 60], 'icon-allow-overlap': true }) as const;
+  const asset = SYMBOL_PNGS['route-end'] as unknown as string;
+  return (
+    <>
+      <Images images={{ 'probe-data': PROBE }} />
+      <GeoJSONSource id="probe" data={{ type: 'Point', coordinates: [lon, lat] }}>
+        <Layer
+          id="probe-circle"
+          type="circle"
+          paint={{ 'circle-radius': 8, 'circle-translate': [-90, 60] }}
+        />
+        <Layer id="probe-name" type="symbol" layout={{ 'icon-image': 'route-end', ...at(-45) }} />
+        <Layer id="probe-asset" type="symbol" layout={{ 'icon-image': asset, ...at(0) }} />
+        <Layer id="probe-data" type="symbol" layout={{ 'icon-image': 'probe-data', ...at(60) }} />
+      </GeoJSONSource>
+      <GeoJSONSource
+        id="probe-dash"
+        data={{
+          type: 'LineString',
+          coordinates: [
+            [lon - 0.003, lat - 0.003],
+            [lon + 0.003, lat - 0.003],
+          ],
+        }}
+      >
+        <Layer
+          id="probe-dash"
+          type="line"
+          paint={{ 'line-width': 6, 'line-dasharray': [2, 2], 'line-color': '#000000' }}
+        />
+      </GeoJSONSource>
+    </>
+  );
+}
+const PROBE =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAyUlEQVR4nO3PuxECMQxFUb8OtgYCAhIoAVUOJUBCQEAN28GixDswyAoU+MO+M2Mrk+YiDY4Brf1fwLIsk46jvh7dAcw6V1bAOaV00dcjAXBNHxhQmWCTAbv9Qf/6Xs+H/l8EDKiIARkDghiQMSCoaoBxzBXcKWBAgXHMFdwpYECBccwV3ClgQIFxzBXcKWBAgXHMFdwpYECBccwV3ClgQEUMyBgQxICMAUEMyIYP6IiAAW0JthAw6Tjp69FNA2adq5+A0TCgteED3m5cRkCAaH3AAAAAAElFTkSuQmCC';
