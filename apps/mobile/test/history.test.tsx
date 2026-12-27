@@ -15,9 +15,10 @@ jest.mock('@maplibre/maplibre-react-native', () => {
     LogManager: { onLog: () => undefined },
     Map: Stub,
     NetworkManager: { setConnected: () => undefined },
-    GeoJSONSource: ({ id, data }: { id: string; data: { coordinates: unknown[] } }) => {
+    GeoJSONSource: ({ id, data }: { id: string; data: { coordinates?: unknown[] } }) => {
       // The recorder under the screen has a map too, with sources that are empty.
-      if (data.coordinates.length > 0) mockLines.set(id, data.coordinates);
+      const { coordinates = [] } = data;
+      if (coordinates.length > 0) mockLines.set(id, coordinates);
       return null;
     },
   };
