@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect width="1024" height="1024" fill="#FFFFFF"/>
+  <rect x="524" y="374" width="26" height="276" fill="#212529"/>
+  <polygon points="550,514 580,374 606,374 572,514" fill="#212529"/>
+  <polygon points="550,510 572,510 606,650 580,650" fill="#212529"/>
+  <rect x="618" y="374" width="26" height="276" fill="#212529"/>
+  <rect x="618" y="374" width="68" height="26" fill="#212529"/>
+  <rect x="618" y="498" width="56" height="26" fill="#212529"/>
+  <polygon points="692,650 726,374 752,374 718,650" fill="#212529"/>
+  <polygon points="726,374 752,374 786,650 760,650" fill="#212529"/>
+  <rect x="710" y="548" width="58" height="24" fill="#212529"/>
+  <polygon points="486,480 694,480 694,412 796,512 694,612 694,544 486,544" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="24" stroke-linejoin="miter"/>
+  <polygon points="486,434 552,512 486,590 420,512" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="20" stroke-linejoin="miter"/>
+  <polyline points="248,626 288,392 346,594 404,398 446,626 486,512" fill="none" stroke="#212529" stroke-width="46" stroke-linecap="butt" stroke-linejoin="bevel"/>
+  <polygon points="486,480 694,480 694,412 796,512 694,612 694,544 486,544" fill="#212529"/>
+  <polygon points="486,434 552,512 486,590 420,512" fill="#212529"/>
+  <polygon points="486,472 520,512 486,552 452,512" fill="#FFFFFF"/>
+</svg>

@@ -23,6 +23,8 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `docker/android` | Android toolchain image |
 | `docker/emulator` | The same with an emulator |
 | `tools/ios` | Versions of the iOS toolchain (ADR-1006) |
+| `tools/brand` | Renders the app's PNG icons and launch image from the brand SVGs (ADR-1138) |
+| `apps/mobile/assets` | Those PNGs, committed |
 | `scripts` | Container engine (ADR-1128), image pulls, dev and Android containers, iOS build and simulator check, compose, stack test, merge, CI gate, web test, Pages site and comments, ADR index, worktree cleanup |
 | `docs/adr` | Decisions |
 | `assets/brand` | The brand kit's SVG sources, colours and spec, origin and licence (#138) |
