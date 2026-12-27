@@ -26,6 +26,7 @@ case $variant in
 esac
 cd "$(dirname "$0")"
 export EXPO_NO_TELEMETRY=1
+./expo-fetch-order.sh ../../node_modules
 if [ "$variant" = test ]; then
     cp expo-test/ImmediateFailureTest.kt ../../node_modules/expo/android/src/test/java/expo/modules/fetch/
 fi
