@@ -48,4 +48,5 @@ The service first tried, `Manager_Name`, holds version 3.0. `Manager_Name_PADUS`
 - The limit does not stop someone with many addresses, and people behind one shared address share it.
 - The sources see the rounded position and our server's address, not the user's.
 - An app must show the attribution and that boundaries are approximate.
+- How many Wisconsin counties are present and which withhold names was measured on 2026-12-27: all 72 are, and Kenosha and Dane hold 98% of the withheld names (`docs/research/wi-parcel-completeness.md`).
 - A new PAD-US release that renames fields or the service makes the source fail visibly.
