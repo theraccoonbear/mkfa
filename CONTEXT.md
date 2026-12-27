@@ -12,10 +12,12 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `apps/mobile` | The app: Expo, React Native, MapLibre (ADR-1004), and its browser build (ADR-1010) |
 | `apps/mobile/modules/recorder` | The recorder: Kotlin module (ADR-1005), the one for the browser (ADR-1059), their TypeScript interface and the stand-in for platforms without one |
 | `apps/mobile/src/land` | First screen in the browser and on Android: the map, and whether a place is public land and who owns it (ADR-1058, ADR-1094); the parcel around the position while recording (ADR-1083) |
+| `apps/mobile/src/kept` | Maps kept for use without a signal, on Android: the screen, the limits and the download (ADR-1114) |
+| `apps/mobile/modules/kept-map` | Kotlin module that puts the style of a kept map into MapLibre's store (ADR-1114) |
 | `apps/mobile/src/history` | List of recordings, their summaries, the statistics of one (ADR-1041), and made-up examples (ADR-1040, ADR-1059) |
 | `apps/mobile/src/follow` | Following the route of a recording while another one is made (ADR-1119) |
 | `apps/mobile/src/gpx` | Sharing a recording as a GPX file or as raw data (ADR-1076), and opening a GPX file (ADR-1042) |
-| `apps/mobile/e2e` | Tests of the recorder, the history, GPX files, the map, the land lookup and the climb on an emulator, and the stand-ins for the tile servers and the land services that the tests of all platforms use |
+| `apps/mobile/e2e` | Tests of the recorder, the history, GPX files, the map, the land lookup, the climb and the offline maps on an emulator, and the stand-ins for the tile servers and the land services that the tests of all platforms use |
 | `server` | Fastify backend, its image and SQL migrations (ADR-1007) |
 | `compose.yaml` | The backend with PostGIS, for development and as the reference deployment |
 | `docker/android` | Android toolchain image |
@@ -40,6 +42,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Piece**: up to 1000 consecutive fixes of a recording, the unit of upload and download (ADR-1043).
 - **Account**: what recordings belong to. Has one or more identities, and nothing else about the person (ADR-1014).
 - **Identity**: a sign-in provider and its id for the user. Belongs to one account.
+- **Kept map**: the map of an area that the user has loaded for use without a signal, with the style and the tiles of that day (ADR-1114). "Offline map" on the screen.
 - **Outline**: where a parcel ends, as parts with holes, generalised by the source to about a metre (ADR-1078).
 - **Withheld**: an owner name that the source says it holds back, such as Wisconsin's "NOT AVAILABLE"; shown as not published by the county. A blank name is not known, not withheld (ADR-1135).
 - **Source**: an outside GIS service, reached only through its adapter in `packages/core/src/land`: PAD-US and the parcels of Wisconsin and of the seven Minnesota metro counties (ADR-0002, ADR-1008, ADR-1019). The browser build and the Android app ask them directly while the backend is not online (ADR-1058, ADR-1094).

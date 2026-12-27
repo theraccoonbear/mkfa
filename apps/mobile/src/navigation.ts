@@ -5,6 +5,8 @@ export type Screen =
   /** The first screen in the browser and on Android (ADR-1058, ADR-1094). */
   | { readonly name: 'map' }
   | { readonly name: 'record' }
+  /** The maps kept for use without a signal, on Android only (ADR-1114). */
+  | { readonly name: 'kept' }
   | { readonly name: 'recordings' }
   | { readonly name: 'recording'; readonly id: number }
   /** The made-up recordings, apart from the real ones. */
@@ -30,6 +32,7 @@ export function parentOf(screen: Screen): Screen | undefined {
       return undefined;
     case 'record':
       return HOME.name === 'record' ? undefined : HOME;
+    case 'kept':
     case 'recordings':
       return HOME;
     case 'recording':
@@ -53,6 +56,8 @@ export function pathOf(screen: Screen): string {
       return '';
     case 'record':
       return HOME.name === 'record' ? '' : 'record';
+    case 'kept':
+      return 'offline-maps';
     case 'recordings':
       return 'recordings';
     case 'recording':

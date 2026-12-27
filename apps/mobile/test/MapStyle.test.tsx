@@ -2,7 +2,8 @@ import { act, render, screen } from '@testing-library/react-native';
 import { useEffect } from 'react';
 import { AccessibilityInfo, AppState, type AppStateStatus } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { toLineString } from '../src/geo';
+import { bounds, toLineString } from '../src/geo';
+import type { KeptMap } from '../src/kept/types';
 import { MAP_STYLE_URL } from '../src/mapStyle';
 import { TrackMap } from '../src/RouteMap';
 import { RouteScreen } from '../src/RouteScreen';
@@ -13,6 +14,7 @@ interface MapProps {
   onDidFinishLoadingStyle: () => void;
   onDidFailLoadingMap: () => void;
   onDidFinishLoadingMap: () => void;
+  onRegionDidChange: (event: object) => void;
   children?: unknown;
 }
 let mockMap: MapProps;
@@ -40,6 +42,18 @@ jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+
+let mockKept: KeptMap[] = [];
+const mockKeptChanged = new Set<() => void>();
+jest.mock('../src/kept/kept', () => ({
+  kept: {
+    maps: () => mockKept,
+    subscribe: (listener: () => void) => {
+      mockKeptChanged.add(listener);
+      return () => mockKeptChanged.delete(listener);
+    },
+  },
+}));
 
 const remote = {
   version: 8,
@@ -70,6 +84,7 @@ const appState = (state: AppStateStatus) =>
 const shown = () => JSON.parse(mockMap.mapStyle) as typeof remote;
 
 beforeEach(async () => {
+  mockKept = [];
   jest.useFakeTimers();
   jest.clearAllMocks();
   fetchStyle.mockRejectedValue(new Error('no network'));
@@ -218,4 +233,101 @@ test('nothing is asked for in the background', async () => {
   await appState('active');
   expect(mockConnected).toHaveBeenLastCalledWith(true);
   expect(fetchStyle).toHaveBeenCalledTimes(1);
+});
+
+describe('with a kept map', () => {
+  const [west, south, east, north] = bounds(syntheticRoute);
+  const middle = { lat: (south + north) / 2, lon: (west + east) / 2 };
+  const map: KeptMap = {
+    id: 'a',
+    box: [west - 0.2, south - 0.2, east + 0.2, north + 0.2],
+    keptAt: 1,
+    style: { version: 8, sources: {}, layers: [], name: 'kept' },
+    state: 'kept',
+    share: 1,
+    bytes: 1,
+    letters: 1,
+  };
+  const keep = (maps: KeptMap[]) =>
+    act(() => {
+      mockKept = maps;
+      mockKeptChanged.forEach((listener) => listener());
+    });
+  const look = (lat: number, lon: number, half = 0.01) =>
+    act(() =>
+      mockMap.onRegionDidChange({
+        nativeEvent: {
+          center: [lon, lat],
+          bounds: [lon - half, lat - half, lon + half, lat + half],
+          zoom: 14,
+        },
+      }),
+    );
+  const isKept = () => mockMap.mapStyle === JSON.stringify(map.style);
+
+  test('it is shown instead of the plain background, without a notice or requests', async () => {
+    await keep([map]);
+    await tell('onDidFailLoadingMap');
+    expect(isKept()).toBe(true);
+    expect(mockMaps).toBe(2);
+    expect(screen.getByText(CREDIT)).toBeTruthy();
+    await tell('onDidFinishLoadingStyle');
+    // Letters that are out of date and cannot be renewed.
+    await tileFails();
+    await tell('onDidFinishLoadingMap');
+    await tick(300);
+    await appState('background');
+    await appState('active');
+    expect(isKept()).toBe(true);
+    expect(screen.queryByText(GAPS)).toBeNull();
+    expect(screen.queryByText(MISSING)).toBeNull();
+    expect(fetchStyle).not.toHaveBeenCalled();
+    expect(mockLine).toEqual(toLineString(syntheticRoute));
+  });
+
+  test('it is shown when tiles fail, also when it is known only later', async () => {
+    await tell('onDidFinishLoadingStyle');
+    await tileFails();
+    expect(screen.getByText(GAPS)).toBeTruthy();
+    await keep([map]);
+    expect(isKept()).toBe(true);
+    // The style before it had loaded, so the map stays the same.
+    expect(mockMaps).toBe(1);
+    expect(screen.queryByText(GAPS)).toBeNull();
+    await tick(300);
+    expect(fetchStyle).not.toHaveBeenCalled();
+  });
+
+  test('one that is still loading, or lies elsewhere, is not used', async () => {
+    await keep([
+      { ...map, state: 'loading' },
+      { ...map, id: 'b', box: [10, 10, 11, 11] },
+    ]);
+    await tell('onDidFailLoadingMap');
+    expect(shown()).toMatchObject({ layers: [{ type: 'background' }] });
+    expect(screen.getByText(MISSING)).toBeTruthy();
+  });
+
+  test('beyond its edge the map of the server is asked for, and is taken when it comes', async () => {
+    await keep([map]);
+    await tell('onDidFailLoadingMap');
+    await tell('onDidFinishLoadingStyle');
+    await look(middle.lat, middle.lon);
+    await tick(60);
+    expect(fetchStyle).not.toHaveBeenCalled();
+    answer();
+    await look(middle.lat + 5, middle.lon);
+    expect(isKept()).toBe(true);
+    await tick(2);
+    expect(Object.values(shown().sources)).toEqual([remote.sources.tiles]);
+  });
+
+  test('a map with a connection stays that of the server', async () => {
+    await keep([map]);
+    await tell('onDidFinishLoadingStyle');
+    await tell('onDidFinishLoadingMap');
+    await look(middle.lat, middle.lon);
+    await tick(10);
+    expect(mockMap.mapStyle).toBe(MAP_STYLE_URL);
+  });
 });
