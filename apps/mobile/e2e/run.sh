@@ -40,10 +40,12 @@ until timeout 5 adb wait-for-device; do
     kill -0 "$emulator" 2>/dev/null || { tail -n 40 "$work/emulator.log" >&2; exit 1; }
 done
 node "$root/apps/mobile/e2e/recorder.e2e.mts"
-node "$root/apps/mobile/e2e/history.e2e.mts"
-node "$root/apps/mobile/e2e/gpx.e2e.mts"
-node "$root/apps/mobile/e2e/land.e2e.mts"
-node "$root/apps/mobile/e2e/follow.e2e.mts"
-node "$root/apps/mobile/e2e/ground.e2e.mts"
+# Not for merging: shows that these tests fail without icons and without letters.
+for missing in icons letters; do
+    echo "PROOF: without $missing"
+    PROOF=$missing node "$root/apps/mobile/e2e/kept.e2e.mts" || echo "PROOF: failed without $missing"
+    mkdir -p "$work/$missing"
+    for picture in "$work"/kept*.png; do mv "$picture" "$work/without-$missing-$(basename "$picture")"; done
+done
+echo "PROOF: with both"
 node "$root/apps/mobile/e2e/kept.e2e.mts"
-node "$root/apps/mobile/e2e/uninstall.e2e.mts"

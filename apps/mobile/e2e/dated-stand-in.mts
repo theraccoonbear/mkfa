@@ -103,7 +103,7 @@ function letters(range: string): Buffer {
     number(6, zigzag(-6)),
     number(7, 27),
   ];
-  const glyphs = range === '0-255' ? [bytes(3, ...square)] : [];
+  const glyphs = range === '0-255' && process.env['PROOF'] !== 'letters' ? [bytes(3, ...square)] : [];
   return bytes(1, bytes(1, 'Test'), bytes(2, range), ...glyphs);
 }
 
@@ -135,6 +135,7 @@ export function answerDated(url: string, now: Week): Answer | 'lost' | undefined
   }
   const [, double, type] = /\/sprites\/icons(@2x)?\.(json|png)$/.exec(url) ?? [];
   const scale = double ? 2 : 1;
+  if (type === 'json' && process.env['PROOF'] === 'icons') return json({});
   if (type === 'json') return json(spot(scale));
   if (type === 'png') return { type: 'image/png', body: png(SPOT * scale, icon) };
   return undefined;
