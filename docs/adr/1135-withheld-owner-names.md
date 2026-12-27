@@ -13,7 +13,7 @@ Two ways were considered (#135): a list of counties that withhold, kept from the
 
 ## Decision
 
-**A flag on the party.** `Party.withheld: true` (`packages/core/src/land/source.ts`) is set by an adapter only where the source says that it holds a name back. In Wisconsin that is an owner line that reads "NOT AVAILABLE" in any case. `names` keeps the names that are given; a record whose every name is withheld has `owner: { withheld: true }`. Blank or missing names set nothing: absent still means not known, never private and never withheld.
+**A flag on the party.** `Party.withheld: true` (`packages/core/src/land/source.ts`) is set by an adapter only where the source says that it holds a name back. In Wisconsin that is an owner line that reads "NOT AVAILABLE" in any case. `names` keeps the names that are given; a record whose every name is withheld has `owner: { withheld: true }`. Blank or missing names, and placeholders such as "UNKNOWN OWNER" (ADR-1008), set nothing: absent still means not known, never private and never withheld.
 
 **Never public with a withheld name.** A name that is held back can be anyone's, so a record with `withheld` is not called public, whatever the other names are.
 
