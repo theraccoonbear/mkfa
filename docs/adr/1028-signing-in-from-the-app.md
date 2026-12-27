@@ -24,6 +24,8 @@ Read on 2026-12-26:
 
 **Return to the Android app:** `io.github.theraccoonbear.mkfa:/signed-in`. It is a scheme for now, because links that only this app can open need a file on a domain. Another app can claim the scheme as well; it gets a code that is useless without the verifier, but it could also run a sign-in of its own (ADR-1014). To be replaced once there is a domain. The address is read through [expo-linking](https://docs.expo.dev/versions/latest/sdk/linking/): when Android has ended the app, it restores the activity first and then hands it the return, which React Native's `getInitialURL` does not see.
 
+**The browser opens in the app's task.** By default expo-web-browser starts it from an activity of its own in a separate task. When Android has ended the app under the browser, that task stays, and the next sign-in only brings it to the front with the old page: the new address is never opened (seen on the emulator, #28). In the app's task, the return to the app closes the page, and nothing is left over.
+
 **Return to the browser:** the address of the page itself, without fragment. The code is taken out of the address and the history at once.
 
 **The session on Android** is encrypted with a key in the Android Keystore, by expo-secure-store. Neither it nor an error of a request is logged. The two permissions for fingerprints that the package brings are removed; mkfa does not ask for one.
@@ -59,4 +61,4 @@ A stolen session works until it expires or somebody signs out everywhere (ADR-10
 - The emulator has a plain browser and not Chrome. Chrome may refuse to open an app after a redirect that no tap has led to, as when a provider remembers the user and asks nothing. That has to be tried on a phone.
 - White on Facebook's blue has a contrast of 4.2 to 1, less than the 4.5 of WCAG for text of this size.
 - After the app has been removed with its data kept (#108), the key is gone, and one is signed out.
-- When Android has ended the app under the browser, the tab stays among the recent apps.
+- Switching to another app during sign-in and back, by the recent apps and by the launcher, has to be tried on a phone.
