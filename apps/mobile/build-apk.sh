@@ -17,7 +17,8 @@ abis=arm64-v8a
 case $variant in
     release | debug) tasks=(":app:assemble${variant^}") ;;
     test)
-        tasks=(:expo:testReleaseUnitTest --tests expo.modules.fetch.ImmediateFailureTest
+        tasks=(--init-script ../expo-test/release.gradle
+            :expo:testReleaseUnitTest --tests expo.modules.fetch.ImmediateFailureTest
             :app:assembleRelease :recorder:testReleaseUnitTest :recorder:assembleReleaseAndroidTest)
         abis=x86_64
         ;;
