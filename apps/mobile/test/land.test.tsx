@@ -92,6 +92,11 @@ test('unknown and failed are neither private nor each other', () => {
   expect(headline({ ...county, status: 'unknown' }, failed)).toBe(
     'No answer for this place: the lookup in PAD-US failed.',
   );
+  const metro: SourceResult = { ...county, id: 'mn-metro-parcels', status: 'unknown' };
+  const statewide: SourceResult = { ...county, id: 'mn-statewide-parcels', status: 'unknown' };
+  expect(headline(metro, statewide)).toBe(
+    'Unknown: the county parcel data has no entry for this place. The land can be public or private.',
+  );
 });
 
 test('a public owner in the parcel data is enough, whatever PAD-US says', () => {

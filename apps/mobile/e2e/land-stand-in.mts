@@ -11,12 +11,15 @@ const recorded = async (id: string): Promise<Recording[]> =>
     ),
   );
 const recordings = (
-  await Promise.all(['pad-us', 'wi-parcels', 'mn-metro-parcels'].map(recorded))
+  await Promise.all(
+    ['pad-us', 'wi-parcels', 'mn-metro-parcels', 'mn-statewide-parcels'].map(recorded),
+  )
 ).flat();
 export const LAND_SERVICES = [
   'https://services.arcgis.com/',
   'https://services3.arcgis.com/',
   'https://arcgis.metc.state.mn.us/',
+  'https://enterprise.gisdata.mn.gov/',
 ];
 
 /** A place where the services answer as at the Capitol, but with a made-up private owner. */

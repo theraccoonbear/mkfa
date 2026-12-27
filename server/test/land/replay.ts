@@ -9,7 +9,12 @@ export interface Recording {
   readonly response: unknown;
 }
 
-export const recorded = ['pad-us', 'wi-parcels', 'mn-metro-parcels'].flatMap((id): Recording[] =>
+export const recorded = [
+  'pad-us',
+  'wi-parcels',
+  'mn-metro-parcels',
+  'mn-statewide-parcels',
+].flatMap((id): Recording[] =>
   JSON.parse(readFileSync(new URL(`recordings/${id}.json`, import.meta.url), 'utf8')),
 );
 const recordings = new Map(recorded.map((r) => [`${r.url} ${r.form}`, r.response]));
