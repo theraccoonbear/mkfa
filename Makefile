@@ -4,7 +4,7 @@ DEPS := node_modules/.package-lock.json
 # What a build is made of, for files of raw data (ADR-1076). Empty without git.
 COMMIT = EXPO_PUBLIC_MKFA_COMMIT=$(shell git describe --always --dirty --abbrev=40 --exclude='*')
 
-.PHONY: check test script-test stack-test format apk recorder-test web web-test icons
+.PHONY: check test script-test stack-test format apk recorder-test web web-test icons illustrations
 check: $(DEPS)
 	$(DEV) npm run check
 
@@ -53,6 +53,11 @@ web-test: web
 icons:
 	$(DEV) node tools/brand/icons.ts
 	$(DEV) npx prettier --write apps/mobile/src/icons/shapes.ts
+
+# The illustrations of the app as data, from the kit's SVGs.
+illustrations:
+	$(DEV) node tools/brand/illustrations.ts
+	$(DEV) npx prettier --write apps/mobile/src/illustrations/shapes.ts
 
 $(DEPS): package-lock.json
 	MKFA_DEV_NET=1 $(DEV) npm ci --no-audit --no-fund
