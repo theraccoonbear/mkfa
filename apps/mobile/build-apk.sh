@@ -4,9 +4,9 @@
 # Usage: build-apk.sh [release|debug|test]
 #   release  runs on its own, JavaScript included
 #   debug    development build: loads JavaScript from a running Metro server
-#   test     runs the recorder's unit tests and builds what e2e/run.sh needs in
-#            build/apk-test: the release app for the emulator, and the
-#            recorder's instrumented tests
+#   test     runs the recorder's unit tests and one of Expo's fetch, and builds
+#            what e2e/run.sh needs in build/apk-test: the release app for the
+#            emulator, and the recorder's instrumented tests
 #   MKFA_ABIS=LIST  comma-separated ABIs (default arm64-v8a, for test x86_64)
 #
 # All are signed with the public debug key of Expo's template; there is no
@@ -17,13 +17,17 @@ abis=arm64-v8a
 case $variant in
     release | debug) tasks=(":app:assemble${variant^}") ;;
     test)
-        tasks=(:app:assembleRelease :recorder:testReleaseUnitTest :recorder:assembleReleaseAndroidTest)
+        tasks=(:expo:testReleaseUnitTest --tests expo.modules.fetch.ImmediateFailureTest
+            :app:assembleRelease :recorder:testReleaseUnitTest :recorder:assembleReleaseAndroidTest)
         abis=x86_64
         ;;
     *) echo "usage: build-apk.sh [release|debug|test]" >&2; exit 2 ;;
 esac
 cd "$(dirname "$0")"
 export EXPO_NO_TELEMETRY=1
+if [ "$variant" = test ]; then
+    cp expo-test/ImmediateFailureTest.kt ../../node_modules/expo/android/src/test/java/expo/modules/fetch/
+fi
 npx --no-install expo prebuild --platform android --no-install --clean
 cd android
 # sdkDownload=false: a component missing from the image fails the build instead
