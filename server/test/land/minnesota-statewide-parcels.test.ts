@@ -136,6 +136,24 @@ test('joined lines and the second field are further owners; mailing details are 
   ]);
 });
 
+test('a whole value that says the owner is not known is not a name', async () => {
+  expect(
+    await owners(
+      { owner_name: 'Unknown, No Patent of Record' },
+      { owner_name: ' UNKNOWN HEIRS | SEE NOTES ' },
+      { owner_name: 'Unknown, No Patent of Record', owner_more: 'Example LLC' },
+      { owner_name: 'Unknown Heirs of Example Person' },
+      { owner_name: 'Example LLC | Unknown, No Patent of Record' },
+    ),
+  ).toEqual([
+    undefined,
+    undefined,
+    { names: ['Example LLC'] },
+    { names: ['Unknown Heirs of Example Person'] },
+    { names: ['Example LLC'] },
+  ]);
+});
+
 test('the export date of a parcel comes before the day the county was acquired', async () => {
   const { records } = await read([{ exp_date: 1790294400000 }]);
   expect(records[0]?.date).toBe('2026-09-25');

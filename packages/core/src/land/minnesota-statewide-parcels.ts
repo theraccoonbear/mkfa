@@ -71,8 +71,9 @@ const ATTRIBUTION =
   'guarantee of accuracy, currency or fitness; not suitable for accurate boundary determination. ' +
   'MnGeo disclaimer: https://www.mngeo.state.mn.us/chouse/disclaimer.html';
 
-/** Spellings that some counties use for an owner nobody knows; not a name. */
-const UNKNOWN = /^(owner )?unknown( owner)?$/i;
+/** Whole values with which some counties say that nobody knows the owner (#154); not a name. */
+const UNKNOWN =
+  /^((owner )?unknown( owner)?|unknown, no patent of record|unknown heirs \| see notes)$/i;
 
 /** Parcels and owners in the Minnesota counties of MnGeo's compilation that fill them (ADR-1133). */
 export function minnesotaStatewideParcels(
@@ -144,8 +145,8 @@ function toRecord(
 
 function owner(parcel: Attributes): Party | undefined {
   // Wabasha joins its owner lines with " | "; later lines and the second field are mostly another
-  // owner, but sometimes a street address
-  const [first, ...more] = text(parcel.owner_name)?.split(' | ') ?? [];
+  // owner, but sometimes a street address. A value that names nobody can contain the separator.
+  const [first, ...more] = text(parcel.owner_name, UNKNOWN)?.split(' | ') ?? [];
   const names = [
     ownerText(first),
     ...[...more, parcel.owner_more].map((line) => {
