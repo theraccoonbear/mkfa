@@ -88,7 +88,7 @@ curl localhost:3000/land/lookup --json '{"lat": 38.7, "lon": -109.55}'
 
 Each source answers `match`, `unknown` (which does not mean private) or `failed`.
 
-Signing in: register `AUTH_BASE_URL/auth/callback/google` (or `facebook`, `github`) as the redirect URL at the provider and set its keys. `GET /auth/providers` lists what is offered. A proxy in front should not log query strings under `/auth`.
+Signing in: register `AUTH_BASE_URL/auth/callback/google` (or `facebook`, `github`) as the redirect URL at the provider and set its keys. `GET /auth/providers` lists what is offered. The Android app returns to `io.github.theraccoonbear.mkfa:/signed-in`, a browser build to the address of its page, such as `https://mkfa.example.org/`; both go into `AUTH_REDIRECTS`. The app offers signing in once it is built with the server's address, `make apk MKFA_BACKEND=https://api.example.org` ([ADR-1028](docs/adr/1028-signing-in-from-the-app.md)). A proxy in front should not log query strings under `/auth`.
 
 Recordings of a signed-in account are uploaded and downloaded under `/recordings` ([ADR-1043](docs/adr/1043-upload-and-download-of-recordings.md)).
 

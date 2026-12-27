@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { FinishedRecording, Recordings } from '../../modules/recorder';
+import { AccountLink } from '../account/AccountLink';
 import { Button } from '../Button';
 import { dateAndTime, formatDistance, spokenDistance, spokenDuration } from '../format';
 import { Header } from '../Header';
@@ -18,6 +19,7 @@ export function RecordingsScreen({
   open,
   openExamples,
   openFile,
+  openAccount,
   back,
   openRecorder = back,
 }: {
@@ -28,6 +30,7 @@ export function RecordingsScreen({
   openExamples?: (() => void) | undefined;
   /** Lets the user choose a GPX file. */
   openFile?: (() => void) | undefined;
+  openAccount?: (() => void) | undefined;
   /** To the unfinished recording. */
   openRecorder?: () => void;
   back: () => void;
@@ -71,6 +74,7 @@ export function RecordingsScreen({
               )}
             </>
           }
+          ListFooterComponent={openAccount && <AccountLink open={openAccount} />}
           contentContainerStyle={{
             paddingLeft: insets.left,
             paddingRight: insets.right,

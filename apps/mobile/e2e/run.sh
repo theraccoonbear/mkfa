@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Boot an emulator without a window and run recorder.e2e.mts, history.e2e.mts,
-# gpx.e2e.mts, land.e2e.mts, follow.e2e.mts, ground.e2e.mts and uninstall.e2e.mts against it.
-# Runs in the emulator container, after the APKs of "build-apk.sh test" are built:
+# gpx.e2e.mts, land.e2e.mts, follow.e2e.mts, ground.e2e.mts, sign-in.e2e.mts and
+# uninstall.e2e.mts against it. Runs in the emulator container, after the APKs of
+# "build-apk.sh test" are built:
 # make recorder-test.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd -P)
@@ -41,4 +42,5 @@ node "$root/apps/mobile/e2e/gpx.e2e.mts"
 node "$root/apps/mobile/e2e/land.e2e.mts"
 node "$root/apps/mobile/e2e/follow.e2e.mts"
 node "$root/apps/mobile/e2e/ground.e2e.mts"
+node "$root/apps/mobile/e2e/sign-in.e2e.mts"
 node "$root/apps/mobile/e2e/uninstall.e2e.mts"

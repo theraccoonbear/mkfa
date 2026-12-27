@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StatusBar, StyleSheet, View, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { recorder } from '../modules/recorder';
+import { account } from './account/account';
+import { AccountScreen } from './account/AccountScreen';
+import { useReturn } from './account/browser';
 import { follow } from './follow/followed';
 import { pickFile, removeOldExports } from './gpx/files';
 import { ImportScreen } from './gpx/ImportScreen';
@@ -28,6 +31,8 @@ export function App() {
     [open],
   );
   useIncomingFile(openGpx);
+  const openAccount = () => open({ name: 'account' });
+  useReturn(account && ((query) => void account?.finish(query, openAccount)));
   const ready = useUnfinished(screen, open);
   useEffect(removeOldExports, []);
   const choose = () =>
@@ -65,6 +70,7 @@ export function App() {
                 : undefined
             }
             openFile={() => void choose()}
+            openAccount={account && openAccount}
             openRecorder={
               parentOf(layer)?.name === 'record' ? back : () => open({ name: 'record' })
             }
@@ -96,6 +102,8 @@ export function App() {
             back={back}
           />
         );
+      case 'account':
+        return account && <AccountScreen account={account} back={back} />;
       case 'example':
         return <RecordingScreen source={examples} id={layer.id} back={back} />;
       case 'import':

@@ -20,7 +20,7 @@ keyUsage = critical, keyCertSign
 subjectKeyIdentifier = hash
 EOF
 cat >server.cnf <<'EOF'
-subjectAltName = DNS:tiles.openfreemap.org, DNS:services.arcgis.com, DNS:services3.arcgis.com, DNS:s3.amazonaws.com
+subjectAltName = DNS:tiles.openfreemap.org, DNS:services.arcgis.com, DNS:services3.arcgis.com, DNS:s3.amazonaws.com, DNS:backend.mkfa.test, DNS:accounts.google.com, DNS:www.facebook.com, DNS:github.com
 extendedKeyUsage = serverAuth
 EOF
 openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 2 -config ca.cnf -keyout ca.key -out ca.pem 2>/dev/null
