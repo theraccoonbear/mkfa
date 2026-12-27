@@ -6,6 +6,8 @@ export interface Parcels {
   /** `offline`: no service could be reached. */
   readonly status: 'parcel' | 'none' | 'failed' | 'offline';
   readonly names: readonly string[];
+  /** The service holds an owner's name back: a parcel without names is then not "owner not known". */
+  readonly withheld?: boolean;
   /** Several where parcels lie on top of each other; none where the service gave none. */
   readonly outlines: readonly Outline[];
 }

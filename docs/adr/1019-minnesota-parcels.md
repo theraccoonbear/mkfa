@@ -47,4 +47,4 @@ An owner's name at a point can amount to a home address. Whether that is covered
 - Many public owners lack the flag, for example "CSP COMO PARK PR33063". The list can grow.
 - Dakota has one polygon for a condominium; its units are only in a separate points dataset, so their owners are not found.
 - Parcels that grow beyond the margin in a later release would be missed there. The extents need a look when the dataset changes.
-- No marker for a withheld owner was found in the data; such a name is expected to be blank.
+- No marker for a withheld owner was found in the data; such a name is expected to be blank, and is then not known rather than withheld (ADR-1135).
