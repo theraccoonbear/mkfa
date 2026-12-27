@@ -40,4 +40,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1119](1119-following-a-route.md) | Accepted | A followed route is matched step by step along itself, and being off it takes 40 m for 30 s |
 | [1128](1128-docker-or-podman.md) | Accepted | The scripts use docker or podman, and relabel the checkout under SELinux |
 | [1133](1133-minnesota-statewide-parcels.md) | Accepted on 2026-12-27 (Option 2) | A statewide Minnesota parcel compilation exists and could cover counties outside the metro |
+| [1139](1139-map-symbols.md) | Accepted | Map symbols are images, except the current position, which is drawn as circles |
 <!-- adr-index:end -->
