@@ -27,7 +27,7 @@ image.sysdir.1=system-images/android-36/default/x86_64/
 tag.id=default
 EOF
 "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
-    -no-metrics -gpu swiftshader_indirect -cores 2 -memory 2560 >"$work/emulator.log" 2>&1 &
+    -no-metrics -gpu swangle -cores 2 -memory 2560 >"$work/emulator.log" 2>&1 &
 emulator=$!
 export PATH=$ANDROID_HOME/platform-tools:$PATH
 # Not killed at once: the emulator would leave its processes behind.
