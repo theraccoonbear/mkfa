@@ -22,6 +22,7 @@ import { useUnits, type Units } from '../units';
 import { ElevationProfile, SHORTEST_PROFILE } from './ElevationProfile';
 import type { Ground, Statistics } from './useStatistics';
 import { colours } from '../colours';
+import { Icon, type IconName } from '../Icon';
 
 /** More rows than that would take long to appear, and are shown on request. */
 const FIRST_SPLITS = 50;
@@ -59,8 +60,8 @@ export function StatisticsPanel({
         <Speed label="Moving" metres={movingDistance} seconds={movingTime} units={units} />
         {elevation && (
           <>
-            <Height label="Climb" metres={elevation.gain} units={units} />
-            <Height label="Descent" metres={elevation.loss} units={units} />
+            <Height label="Climb" icon="climb" metres={elevation.gain} units={units} />
+            <Height label="Descent" icon="descent" metres={elevation.loss} units={units} />
             <Height label="Lowest" metres={elevation.lowest.elevation} units={units} />
             <Height label="Highest" metres={elevation.highest.elevation} units={units} />
           </>
@@ -152,11 +153,13 @@ function Value({
   shown,
   spoken,
   wide = false,
+  icon,
 }: {
   label: string;
   shown: string;
   spoken: string;
   wide?: boolean;
+  icon?: IconName;
 }) {
   return (
     <View
@@ -165,15 +168,35 @@ function Value({
       accessibilityLabel={`${label} ${spoken}`}
       style={wide ? styles.wide : styles.half}
     >
-      <Text style={styles.label}>{label}</Text>
+      <View style={styles.labelRow}>
+        {icon && <Icon name={icon} size={16} colour={colours.gray} />}
+        <Text style={styles.label}>{label}</Text>
+      </View>
       <Text style={styles.value}>{shown}</Text>
     </View>
   );
 }
 
-const Height = ({ label, metres, units }: { label: string; metres: number; units: Units }) => (
-  <Value label={label} shown={formatHeight(metres, units)} spoken={spokenHeight(metres, units)} />
-);
+function Height({
+  label,
+  metres,
+  units,
+  icon,
+}: {
+  label: string;
+  metres: number;
+  units: Units;
+  icon?: IconName;
+}) {
+  return (
+    <Value
+      label={label}
+      shown={formatHeight(metres, units)}
+      spoken={spokenHeight(metres, units)}
+      {...(icon && { icon })}
+    />
+  );
+}
 
 function Speed({
   label,
@@ -262,6 +285,7 @@ const styles = StyleSheet.create({
   values: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 8 },
   half: { flexGrow: 1, flexBasis: '45%' },
   wide: { flexBasis: '100%' },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   label: { color: colours.gray, fontSize: 14 },
   value: {
     color: colours.nearBlack,

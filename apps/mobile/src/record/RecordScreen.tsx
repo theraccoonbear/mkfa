@@ -189,17 +189,21 @@ function Recorder({ openRecordings, openMap }: Ways) {
         </View>
         <View style={styles.buttons}>
           {blocked && <Remedy {...blocked} ask={() => begin(true)} />}
-          {status === 'idle' && !blocked && <Button label="Start" onPress={() => begin(false)} />}
-          {running && !elsewhere && <Button label="Pause" onPress={pause} plain />}
+          {status === 'idle' && !blocked && (
+            <Button label="Start" icon="start_recording" onPress={() => begin(false)} />
+          )}
+          {running && !elsewhere && <Button label="Pause" icon="pause" onPress={pause} plain />}
           {(status === 'paused' || status === 'interrupted') && !blocked && (
-            <Button label="Resume" onPress={() => begin(false)} />
+            <Button label="Resume" icon="start_recording" onPress={() => begin(false)} />
           )}
           {status !== 'idle' && !elsewhere && (
-            <Button label="Stop" onPress={stop} plain={!running} />
+            <Button label="Stop" icon="stop" onPress={stop} plain={!running} />
           )}
           {blocked && <Button label="Not now" onPress={() => setBlocked(undefined)} plain />}
-          {!blocked && <Button label="Recordings" onPress={openHistory} plain />}
-          {!blocked && openMap && <Button label="Map" onPress={openMap} plain />}
+          {!blocked && (
+            <Button label="Recordings" icon="recordings_list" onPress={openHistory} plain />
+          )}
+          {!blocked && openMap && <Button label="Map" icon="map" onPress={openMap} plain />}
         </View>
       </ScrollView>
     </View>

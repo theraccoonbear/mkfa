@@ -147,7 +147,7 @@ export function RecordingScreen({
             <View style={styles.buttons}>
               {asking ? (
                 <>
-                  <Button label="Delete" onPress={remove} />
+                  <Button label="Delete" icon="delete" onPress={remove} />
                   <Button label="Keep" onPress={() => setAsking(false)} plain />
                 </>
               ) : (
@@ -155,9 +155,24 @@ export function RecordingScreen({
                   {follow && shown.fixes > 0 && (
                     <Button label="Follow this route" onPress={() => follow(shown.recording)} />
                   )}
-                  <Button label={SHARE_LABELS.gpx} onPress={() => setSharing('gpx')} plain />
-                  <Button label={SHARE_LABELS.json} onPress={() => setSharing('json')} plain />
-                  <Button label="Delete recording" onPress={() => setAsking(true)} plain />
+                  <Button
+                    label={SHARE_LABELS.gpx}
+                    icon="share"
+                    onPress={() => setSharing('gpx')}
+                    plain
+                  />
+                  <Button
+                    label={SHARE_LABELS.json}
+                    icon="share"
+                    onPress={() => setSharing('json')}
+                    plain
+                  />
+                  <Button
+                    label="Delete recording"
+                    icon="delete"
+                    onPress={() => setAsking(true)}
+                    plain
+                  />
                 </>
               )}
             </View>
