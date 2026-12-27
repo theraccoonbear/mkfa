@@ -57,15 +57,25 @@ function Source({ answer }: { answer: Answer }) {
 }
 
 function Parcel({ record: { owner, parcelId, county, date } }: { record: LandRecord }) {
-  const label = owner?.names && owner.names.length > 1 ? 'Owners' : 'Owner';
+  const names = owner?.names ?? [];
+  const label = names.length > 1 || (names.length > 0 && owner?.withheld) ? 'Owners' : 'Owner';
   const rows: Row[] = [
-    [label, owner?.names?.join('; ')],
+    [label, ownerNames(names, owner?.withheld)],
     ['Parcel number', parcelId],
     ['County', county],
     ['Entry of', date],
   ];
   return <Entry title="Parcel" rows={rows} />;
 }
+
+/** A withheld name is said to be withheld, never left out as if it were not known. */
+function ownerNames(names: readonly string[], withheld: true | undefined): string | undefined {
+  if (!withheld) return names.join('; ') || undefined;
+  if (names.length === 0) return WITHHELD;
+  return `${names.join('; ')}; another name ${WITHHELD}`;
+}
+
+const WITHHELD = 'not published by the county';
 
 function Area({ record }: { record: LandRecord }) {
   const { name, category, manager, owner, publicAccess, designation, date } = record;

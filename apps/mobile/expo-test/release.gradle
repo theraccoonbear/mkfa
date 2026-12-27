@@ -1,0 +1,9 @@
+// Expo's tests run against the release build, which is what is shipped, like the recorder's.
+// Otherwise there are only tests of the debug build, and that would have to be built for them.
+gradle.beforeProject { project ->
+  if (project.path == ':expo') {
+    project.plugins.withId('com.android.library') {
+      project.android.testBuildType = 'release'
+    }
+  }
+}

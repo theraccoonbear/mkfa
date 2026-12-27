@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Attribution } from '../Attribution';
 import { Button } from '../Button';
 import { formatRadius } from '../format';
+import { KeptLink } from '../kept/KeptLink';
 import { useUnits, type Units } from '../units';
 import { LandPanel } from './LandPanel';
 import { outlinesOf } from './parcelView';
@@ -35,10 +36,13 @@ const [sentFrom, kept] =
 export function MapScreen({
   openRecord,
   openRecordings,
+  openKept,
 }: {
   /** Absent where nothing can be recorded. */
   openRecord?: (() => void) | undefined;
   openRecordings: () => void;
+  /** Absent where no maps can be kept. */
+  openKept?: (() => void) | undefined;
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -81,6 +85,11 @@ export function MapScreen({
         <View style={styles.attribution}>
           <Attribution />
         </View>
+        {openKept && (
+          <View style={[styles.kept, { top: insets.top + 12 }]}>
+            <KeptLink open={openKept} />
+          </View>
+        )}
       </View>
       <View style={beside ? styles.side : styles.below}>
         <View
@@ -135,6 +144,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   map: { flex: 1 },
   attribution: { position: 'absolute', right: 0, bottom: 0 },
+  kept: { position: 'absolute', right: 12 },
   side: { width: '42%', maxWidth: 400 },
   // Of a fixed height, so that the map does not move under a finger when an answer comes, and
   // with the buttons at the bottom, where a thumb reaches them and they do not hide the answer.

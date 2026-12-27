@@ -45,36 +45,93 @@ test('all neighbours are asked near a county line, and only one county far from 
   expect(layers(far)).toEqual([4]);
 });
 
-test('a lake that is no parcel, and a county that is not enabled, have no records', async () => {
+// owners, parcel numbers and export dates as the service answered a direct query on 2026-12-27
+test.each([
+  ['bunkerHills', 'Anoka', '363224230001', 'ANOKA COUNTY OF', '2026-09-30'],
+  ['murphyHanrehan', 'Scott', '049040010', 'THREE RIVERS PARK DISTRICT', '2026-10-01'],
+  ['lakeElmoPark', 'Washington', '2302921210001', 'WASHINGTON COUNTY', '2026-10-01'],
+] as const)('the owner at %s in %s County', async (place, county, parcelId, owner, date) => {
+  const { records, attribution } = await at(await replay(), place);
+  expect(records).toEqual([
+    { kind: 'parcel', parcelId, county, owner: { names: [owner], public: true }, date },
+  ]);
+  expect(attribution).toContain('Anoka, Carver, Dakota, Hennepin, Ramsey, Scott and Washington');
+});
+
+test('Carver County gives parcels without owners', async () => {
+  const asked: string[] = [];
+  // the layer leaves OWNER_NAME blank on every parcel
+  expect((await at(await replay(asked), 'lakeMinnewashta')).records).toEqual([
+    { kind: 'parcel', parcelId: '250041300', county: 'Carver', date: '2026-10-02' },
+  ]);
+  // Hennepin's area reaches over the county line, and Hennepin has no parcel there
+  expect(layers(asked)).toEqual([1, 3]);
+});
+
+test('each new county is asked with its neighbours only near a county line', async () => {
+  const cases = [
+    ['bunkerHills', [0, 3], '2026-09-30'],
+    ['murphyHanrehan', [5], '2026-10-01'],
+    ['lakeElmoPark', [6], '2026-10-01'],
+  ] as const;
+  for (const [place, expected, date] of cases) {
+    const asked: string[] = [];
+    expect((await at(await replay(asked), place)).date).toBe(date);
+    expect(layers(asked)).toEqual(expected);
+  }
+});
+
+test('a lake that is no parcel, and Wisconsin in the area of a layer, have no records', async () => {
   const asked: string[] = [];
   const fetcher = await replay(asked);
   expect((await at(fetcher, 'lakeHarriet')).records).toEqual([]);
-  expect((await at(fetcher, 'bunkerHills')).records).toEqual([]);
-  expect(layers(asked)).toEqual([2, 3]);
+  expect((await at(fetcher, 'hudsonLakefront')).records).toEqual([]);
+  expect(layers(asked)).toEqual([2, 3, 6]);
 });
 
-test('nothing but the query operation of the three layers is used', async () => {
+test('nothing but the query operation of the seven layers is used', async () => {
   const asked: string[] = [];
   const fetcher = await replay(asked);
-  for (const place of ['minnehaha', 'lebanonHills', 'minnesotaCapitol'] as const) {
+  const places = [
+    'minnehaha',
+    'lebanonHills',
+    'minnesotaCapitol',
+    'bunkerHills',
+    'lakeMinnewashta',
+    'murphyHanrehan',
+    'lakeElmoPark',
+  ] as const;
+  for (const place of places) {
     await at(fetcher, place);
   }
-  expect(new Set(asked)).toEqual(new Set([2, 3, 4].map((layer) => `${SERVICE}/${layer}/query`)));
+  expect(new Set(asked)).toEqual(
+    new Set([0, 1, 2, 3, 4, 5, 6].map((layer) => `${SERVICE}/${layer}/query`)),
+  );
 });
 
-test.each(['records', 'date'])('a neighbour without %s fails the whole source', async (missing) => {
-  const good = await replay();
-  const broken = await fetchFrom((_request, response) => response.writeHead(503).end());
-  const fetcher: typeof fetch = (input, init) => {
-    const isDate = String(init?.body).includes('outStatistics');
-    const breaks = String(input).includes('/4/') && isDate === (missing === 'date');
-    return (breaks ? broken : good)(input, init);
-  };
-  const { log } = recordingLogger();
-  // Hennepin and Dakota answer, and Hennepin has the owner
-  const results = await landLookup([minnesotaParcels(fetcher)], log)(LANDMARKS.minnehaha);
-  expect(results).toEqual([{ id: 'mn-metro-parcels', name: expect.any(String), status: 'failed' }]);
-});
+test.each([
+  ['records', 'minnehaha', 4],
+  ['date', 'minnehaha', 4],
+  ['records', 'bunkerHills', 3],
+  ['date', 'lakeMinnewashta', 3],
+] as const)(
+  'a neighbour without %s at %s fails the whole source',
+  async (missing, place, layer) => {
+    const good = await replay();
+    const broken = await fetchFrom((_request, response) => response.writeHead(503).end());
+    const fetcher: typeof fetch = (input, init) => {
+      const isDate = String(init?.body).includes('outStatistics');
+      const breaks = String(input).includes(`/${layer}/`) && isDate === (missing === 'date');
+      return (breaks ? broken : good)(input, init);
+    };
+    const { log } = recordingLogger();
+    // the other layers answer, and one of them has the parcel
+    const results = await landLookup([minnesotaParcels(fetcher)], log)(LANDMARKS[place]);
+    expect(results).toEqual([
+      { id: 'mn-metro-parcels', name: expect.any(String), status: 'failed' },
+    ]);
+  },
+);
 
 const parcel = {
   COUNTY_PIN: '1',
@@ -147,7 +204,7 @@ test('a layer without an export date fails', async () => {
   await expect(read([{}], null)).rejects.toThrow('no date');
 });
 
-// spellings that the three layers held on 2026-12-24
+// spellings that the three layers held on 2026-12-24, and Anoka, Scott and Washington on 2026-12-27
 test.each([
   ['STATE OF MINNESOTA'],
   ['State Of Mn - Dnr'],
@@ -163,6 +220,26 @@ test.each([
   ['City Of West St Paul', 'West Saint Paul'],
   ['TOWN OF WHITE BEAR', 'White Bear Township'],
   ['Empire Township', 'Empire'],
+  ['ANOKA COUNTY OF'],
+  ['THE COUNTY OF ANOKA'],
+  ['ANOKA COUNTY OF PARKS DEPT'],
+  ['SCOTT COUNTY PARKS DEPARTMENT'],
+  ['WASHINGTON COUNTY'],
+  ['MN STATE OF DNR'],
+  ['MINNESOTA STATE OF'],
+  ['DNR MINNESOTA DEPT OF NATURAL RESOURCES'],
+  ['STATE OF MN-DOT'],
+  ['MINNESOTA UNIVERSITY OF'],
+  ['US POSTAL SERVICE'],
+  ['ISD 720'],
+  ['IND SCHOOL DIST #833'],
+  ['BLAINE CITY OF', 'Blaine'],
+  ['ST FRANCIS CITY OF', 'Saint Francis'],
+  ['BELLE PLAINE,CITY OF', 'Belle Plaine'],
+  ['LINWOOD TOWNSHIP OF', 'Linwood Township'],
+  ['CREDIT RIVER,TOWNSHIP OF', 'Credit River'],
+  ['TOWNSHIP OF JACKSON', 'Jackson Township'],
+  ['TOWN OF MAY', 'May Township'],
 ])('%s is a public body', (owner, municipality?: string) => {
   expect(isPublicBody(owner, municipality)).toBe(true);
 });
@@ -177,6 +254,10 @@ test.each([
   // public, but not surely so by the rule: the flag may be missing, never wrong
   ['CSP COMO PARK PR33063', 'Saint Paul'],
   ['CITY OF ANOKA', 'Champlin'],
+  ['BLAINE CITY OF', 'Spring Lake Park'],
+  ['SCOTT COUNTY VENTURES LLC', 'Shakopee'],
+  ['SCOTT COUNTY & TAXATION DEPT', 'Shakopee'],
+  ['ISD 834 STILLWATER', 'Stillwater'],
   ['CITY OF ', ''],
 ])('%s is not called public', (owner, municipality) => {
   expect(isPublicBody(owner, municipality)).toBe(false);

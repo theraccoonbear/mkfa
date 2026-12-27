@@ -7,9 +7,15 @@ export interface Party {
   readonly names?: readonly string[];
   /** Set when an explicit rule says that this is a public body. Absent means not known, never private. */
   readonly public?: true;
+  /**
+   * Set when the source says that it holds a name back, as Wisconsin's "NOT AVAILABLE" does.
+   * `names` then has only the names that it does give, if any. Absent means not known: a blank
+   * name is missing, not withheld.
+   */
+  readonly withheld?: true;
 }
 
-/** One area that covers the point. A field that the source leaves empty or redacts is absent. */
+/** One area that covers the point. A field that the source leaves empty or redacts is absent (see `Party.withheld`). */
 export interface LandRecord {
   /** A protected area is not proof of public land: see `category` and `owner`. */
   readonly kind: 'protected-area' | 'parcel';

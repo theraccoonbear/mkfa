@@ -22,22 +22,34 @@ interface View {
   readonly givenUp: number;
 }
 
+/** A map on the phone for what is shown; `whole` when nothing of it is missing. */
+interface KeptStyle {
+  readonly style: StyleSpecification;
+  readonly whole: boolean;
+}
+
+const noKeptStyle = (): KeptStyle | undefined => undefined;
+
 /**
- * The style for a map: the remote one, or one without data while that does not
- * load. The map reports what happens to the style it was given. MapLibre asks
+ * The style for a map: the remote one, or while that does not load a kept one (ADR-1114) or
+ * one without data. `findKept` has to stay the same function. The map reports what happens to the style it was given. MapLibre asks
  * for a failed tile only once and, given another style, never again for the
  * remote one, so the requests are repeated here (ADR-1032).
  */
-export function useMapStyle(request: RequestInit) {
+export function useMapStyle(request: RequestInit, findKept = noKeptStyle) {
   const [view, setView] = useState<View>({ style: MAP_STYLE_URL, state: 'ok', givenUp: 0 });
-  const [reports] = useState(() => follow(request, setView));
+  const [reports] = useState(() => follow(request, setView, findKept));
   useEffect(() => reports.start(), [reports]);
   const data = view.style !== plainStyle;
   useEffect(() => showsData(reports, data), [reports, data]);
   return { ...view, reports };
 }
 
-function follow(request: RequestInit, setView: (view: View) => void) {
+function follow(
+  request: RequestInit,
+  setView: (view: View) => void,
+  findKept: () => KeptStyle | undefined,
+) {
   let style: string | StyleSpecification = MAP_STYLE_URL;
   let state: MapState = 'ok';
   let loaded = false;
@@ -45,12 +57,14 @@ function follow(request: RequestInit, setView: (view: View) => void) {
   let failures = 0;
   let copies = 0;
   let givenUp = 0;
+  let kept: KeptStyle | undefined;
   let waiting: ReturnType<typeof setTimeout> | undefined;
   let asking: AbortController | undefined;
 
   const show = (next: typeof style, nextState: MapState) => {
     if (next === style && nextState === state) return;
     if (next !== style) loaded = failed = false;
+    if (next !== kept?.style) kept = undefined;
     [style, state] = [next, nextState];
     setView({ style, state, givenUp });
   };
@@ -83,12 +97,27 @@ function follow(request: RequestInit, setView: (view: View) => void) {
     else retry(Date.now() - start);
   };
 
+  /** Shows the kept map for the view, if there is one. Only where it ends is more asked for. */
+  const showKept = (): boolean => {
+    const found = findKept();
+    if (!found) return false;
+    if (found.style !== style && !loaded) givenUp++;
+    kept = found;
+    if (found.whole) {
+      failed = false;
+      rest();
+    }
+    if (found.whole || found.style !== style) show(found.style, 'ok');
+    if (!found.whole) retry();
+    return true;
+  };
+
   return {
     start() {
       const patience = setTimeout(() => this.styleFailed(), PATIENCE_MS);
       const subscription = AppState.addEventListener('change', (now) => {
         if (now === 'background') rest();
-        else if ((failed || style === plainStyle) && !waiting && !asking) {
+        else if ((failed || style === plainStyle || kept?.whole === false) && !waiting && !asking) {
           failures = 0;
           void ask();
         }
@@ -105,7 +134,7 @@ function follow(request: RequestInit, setView: (view: View) => void) {
     },
     /** Also reported when a cached style is in use and cannot be renewed. */
     styleFailed() {
-      if (loaded || style === plainStyle) return;
+      if (loaded || style === plainStyle || kept || showKept()) return;
       givenUp++;
       show(plainStyle, 'plain');
       retry();
@@ -113,6 +142,8 @@ function follow(request: RequestInit, setView: (view: View) => void) {
     /** A tile or the description of a source did not load. */
     dataFailed() {
       if (style === plainStyle) return;
+      const before = style;
+      if (showKept() && (kept?.whole || style !== before)) return;
       failed = true;
       show(style, 'gaps');
       retry();
@@ -120,8 +151,17 @@ function follow(request: RequestInit, setView: (view: View) => void) {
     /** Nothing is being loaded any more; what failed counts as loaded. */
     finished() {
       if (style === plainStyle || failed) return;
-      failures = 0;
+      if (!kept) failures = 0;
       show(style, 'ok');
+    },
+    /** The map shows another place, or there is another kept map. */
+    changed() {
+      if (!kept && state === 'ok') return;
+      const wasWhole = kept?.whole;
+      if (showKept() || !kept) return;
+      kept = { ...kept, whole: false };
+      if (wasWhole) failures = 0;
+      retry();
     },
   };
 }

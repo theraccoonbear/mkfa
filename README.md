@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/brand/illustrations/project-banner.svg" alt="mkfa banner: the app icon beside the lowercase wordmark on dark contour lines" width="640"></p>
+
 # mkfa
 
 A route tracker for iOS and Android with land-ownership lookup. Early development.
