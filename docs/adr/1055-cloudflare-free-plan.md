@@ -67,6 +67,28 @@ EPYC: AMD EPYC 9V45, a GitHub runner with nothing else to do, whole measurement 
 - **First requests** are the first after 150 s without any, since an object leaves the memory [after 70 to 140 s](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/). Whether the isolate was new cannot be chosen, so the Worker says how often it had done the same work, and the table counts it.
 - **The limit of an object** is looked for with a loop of a given number of steps, because the clock stands still while a Worker calculates.
 
+#### Logging in
+
+Wrangler runs in the pinned container (`container.sh`, with the engine of ADR-1128), with its login in `~/.config/mkfa-cloudflare`, mode 700, mounted at `/login` and nowhere else. Under SELinux enforcing that directory is mounted with `Z`, a label private to the running container, unlike the checkout's shared `z`, so no other container can read it. The dry run never mounts it.
+
+Wrangler 4.177.0 (read in its `wrangler-dist/cli.js`) has two OAuth flows:
+
+- By default it listens on `localhost:8976` and Cloudflare redirects the browser to the fixed address `http://localhost:8976/oauth/callback`; it gives up after 120 s. In a container `localhost` is the container's own, so the redirect cannot arrive. `--callback-host` and `--callback-port` change only where it listens, not the address of the redirect.
+- `--device` uses the device authorization grant (RFC 8628): it prints an address and a code and asks Cloudflare until the request is approved, at most 300 s or the code's own lifetime, whichever is shorter. No port is needed.
+
+`login.sh` uses `--device` and `--browser=false`, with no port published. `login.sh --callback` is the fallback: it publishes port 8976 on `127.0.0.1` only, for that one run, and wrangler listens on `0.0.0.0` inside the container, which is reachable only through that port. Both run under `timeout 600`.
+
+Steps, by the owner of the account, on the machine with the checkout and a browser:
+
+1. `tools/cloudflare-trial/login.sh`. It installs the pinned packages first if needed.
+2. Within 5 minutes, open the address it prints, check that the code shown matches, sign in to the Cloudflare account meant for the trial and approve. Wrangler prints `Successfully logged in.` and stops.
+3. If the device flow is refused, run `tools/cloudflare-trial/login.sh --callback` instead and open the link it prints within 2 minutes in a browser on the same machine. If the browser cannot reach `localhost:8976` after approving, replace `localhost` with `127.0.0.1` in the address bar and load it again.
+4. `tools/cloudflare-trial/wrangler.sh whoami` shows the account. `tools/cloudflare-trial/wrangler.sh logout` ends the login.
+
+**An API token instead.** If `~/.config/mkfa-cloudflare/api-token` exists, `token.sh` reads it in the container and sets `CLOUDFLARE_API_TOKEN`, which wrangler then uses instead of the OAuth login. It is read in the container so that it never appears on the engine's command line. Creating such a token, limited to editing Workers of that one account, is the owner's action in the Cloudflare dashboard; nothing here creates one.
+
+Whether Cloudflare grants the device flow to wrangler's client was not tried, because trying it would start a login.
+
 ### The CPU limit
 
 - [10 ms for each request](https://developers.cloudflare.com/workers/platform/limits/#cpu-time). Waiting for the network or a database does not count; parsing, checking and compressing do.

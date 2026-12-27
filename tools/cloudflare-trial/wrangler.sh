@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run wrangler in the pinned container, for the login.
+# Run wrangler in the pinned container with the login (container.sh). To log
+# in, use login.sh.
 #
 # Usage: tools/cloudflare-trial/wrangler.sh ARG...
 set -euo pipefail
