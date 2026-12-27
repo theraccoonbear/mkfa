@@ -10,8 +10,14 @@ The visual identity of mkfa: app icon, brand mark, icon variants, interface icon
 
 ## Files
 
-The SVGs are the sources. They are copied from the kit unchanged, with shorter file names, into folders named like the kit's: `app-icon`, `brand-mark`, `icon-variants`, `interface-icons`, `map-symbols`, `illustrations`. A folder appears when a step of #138 first uses one of its files. The kit itself, a zip archive, is not committed.
+The SVGs are the sources. They are copied from the kit unchanged, with shorter file names, into folders named like the kit's: `app-icon`, `brand-mark`, `icon-variants`, `interface-icons`, `map-symbols`, `illustrations`. A folder appears when a step of #138 first uses one of its files. The kit itself, a zip archive, is not committed. PNGs the platforms need are rendered from the SVGs and kept beside the code that uses them (ADR-1138).
 
 | File | Kit file | Used in |
 | --- | --- | --- |
+| `app-icon/app-icon.svg` | `01_app_icon/mkfa_icon_01_jitter_to_clean_v3.svg` | `apps/mobile/assets/icon.png` (ADR-1138) |
+| `icon-variants/android-foreground.svg` | `03_icon_variants/mkfa_step3_01_android_foreground.svg` | `adaptive-foreground.png`, without its ground |
+| `icon-variants/android-themed.svg` | `03_icon_variants/mkfa_step3_02_android_themed.svg` | `adaptive-monochrome.png`, darkness as opacity |
+| `icon-variants/android-notification.svg` | `03_icon_variants/mkfa_step3_03_android_notification.svg` | `recorder_notification.xml`, converted by hand |
+| `icon-variants/favicon.svg` | `03_icon_variants/mkfa_step3_04_favicon.svg` | `favicon.png` |
+| `icon-variants/launch-screen.svg` | `03_icon_variants/mkfa_step3_05_launch_screen.svg` | `splash-icon.png`, the symbol without its ground |
 | `illustrations/project-banner.svg` | `06_illustrations_and_banner/mkfa_step6_03_project_banner.svg` | top of the [README](../../README.md) |
