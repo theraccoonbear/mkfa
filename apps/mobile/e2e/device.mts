@@ -152,15 +152,6 @@ export async function outlined(what: string, bottom: number): Promise<void> {
     });
   } finally {
     await screenshot(what.replaceAll(' ', '-'));
-    // Temporary, to be reverted (#138).
-    const log = await adb('logcat', '-d', '-b', 'main');
-    const lines = log
-      .split('\n')
-      .filter((line) => /mbgl|mln|maplibre|MapImage|Bitmap|MLRN|GLES|EGL/i.test(line));
-    await writeFile(
-      join(import.meta.dirname, '../../../build/emulator/device.log'),
-      lines.join('\n'),
-    );
   }
 }
 
@@ -199,15 +190,6 @@ export async function drawn(what: string, tiles: boolean | 'any' = false, second
     );
   } finally {
     await screenshot(what.replaceAll(' ', '-'));
-    // Temporary, to be reverted (#138).
-    const log = await adb('logcat', '-d', '-b', 'main');
-    const lines = log
-      .split('\n')
-      .filter((line) => /mbgl|mln|maplibre|MapImage|Bitmap|MLRN|GLES|EGL/i.test(line));
-    await writeFile(
-      join(import.meta.dirname, '../../../build/emulator/device.log'),
-      lines.join('\n'),
-    );
   }
 }
 
