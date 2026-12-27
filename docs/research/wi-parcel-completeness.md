@@ -27,7 +27,7 @@ MKFA_DEV_NET=1 scripts/dev.sh node scripts/research/wi-parcel-completeness.mjs
 - **Withheld names are concentrated in two counties.** Kenosha withholds 64,144 of 68,499 parcels (93.6% `NOT AVAILABLE`, 94.9% with blanks). Dane withholds 25,034 of 218,857 (11.4%). Together they hold 89,178 of the 90,652 redacted names (98.4%).
 - Every other county has under 300 `NOT AVAILABLE` parcels (Barron 263, Vilas 256, Columbia 202, Brown 196, Manitowoc 152, Sheboygan 136).
 - Blank owners are spread over many counties: Outagamie 6,522 (6.9%), Walworth 3,555, Vilas 3,169, Polk 3,132, Washburn 3,050 (8.7%), Chippewa 2,746, Barron 2,607, Menominee 7.8%. Dunn, Jefferson, La Crosse, Wood, Forest, Green Lake, Oneida and Ozaukee have none or almost none.
-- In the app, `NOT AVAILABLE` and blank are both absent (ADR-1008), so a parcel there answers with no owner, which reads as "unknown" (ADR-0002).
+- In the app, `NOT AVAILABLE` and blank were both absent (ADR-1008), so a parcel there answered with no owner, which reads as "unknown" (ADR-0002). Since ADR-1135 a `NOT AVAILABLE` name is withheld, and the app says that the county does not publish it; blank stays unknown.
 
 ## Per county
 

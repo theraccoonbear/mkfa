@@ -17,6 +17,7 @@ script-test: $(DEPS)
 	scripts/pull-image-test.sh
 	scripts/engine-test.sh
 	scripts/gradle-retry-test.sh
+	scripts/expo-fetch-order-test.sh
 	scripts/ios-test.sh
 	scripts/pages-test.sh
 	scripts/release-android-test.sh

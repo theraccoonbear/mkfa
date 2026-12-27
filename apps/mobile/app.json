@@ -8,6 +8,7 @@
     "orientation": "default",
     "android": {
       "package": "io.github.theraccoonbear.mkfa",
+      "allowBackup": false,
       "blockedPermissions": [
         "android.permission.ACCESS_WIFI_STATE",
         "android.permission.READ_EXTERNAL_STORAGE",

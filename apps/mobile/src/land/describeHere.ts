@@ -19,8 +19,9 @@ export function describeHere(here: Here, accuracy: number, units: Units): string
     case 'none':
       return 'No parcel is known here.';
     case 'parcel': {
-      const { names, metres } = here;
-      const owner = names[0] ?? 'Owner not known';
+      const { names, metres, withheld } = here;
+      const owner =
+        names[0] ?? (withheld ? 'Owner name not published by the county' : 'Owner not known');
       const who = names.length > 1 ? `${owner} and ${names.length - 1} more` : owner;
       if (metres === undefined) return `${who}, boundary not known`;
       const known = Math.max(accuracy, MAP_ERROR_M);
