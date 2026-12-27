@@ -11,6 +11,11 @@ export interface Recordings {
    */
   fixes(recording: number, after: number): Promise<Fix[]>;
   /**
+   * What was noted beside the fixes of a recording, in the order it was noted (ADR-1159).
+   * Null when nothing was: by another platform, by an older version, or in a file.
+   */
+  events(recording: number): Promise<RecorderEvent[] | null>;
+  /**
    * Keeps what was calculated for a finished recording, all of it or nothing.
    * Has no effect when the recording is gone.
    */
@@ -112,6 +117,17 @@ export interface RecordedSegment {
   readonly startedAt: number;
   /** Missing while it runs, and when it was cut off. */
   readonly endedAt?: number;
+}
+
+/** Something that can explain a gap. Has no position, and nothing that tells one. */
+export interface RecorderEvent {
+  readonly id: number;
+  readonly segment: number;
+  /** By the clock of the device; the times of fixes come from the satellites. */
+  readonly time: number;
+  /** The kinds and their values are listed in ADR-1159. */
+  readonly kind: string;
+  readonly value: Readonly<Record<string, unknown>>;
 }
 
 /** A fix as the platform gave it: not filtered, smoothed or corrected. */

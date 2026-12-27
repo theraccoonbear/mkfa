@@ -133,6 +133,7 @@ export function createExamples(): Recordings {
       }),
     find: async (id) => get(id)?.recording ?? null,
     fixes: async (id, after) => get(id)?.fixes.slice(after, after + FIXES_PER_READ) ?? [],
+    events: async () => null,
     saveSummary: async (id, summary) => {
       summaries.set(id, summary);
     },
