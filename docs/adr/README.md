@@ -15,7 +15,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1005](1005-android-recorder.md) | Accepted | Android recorder on the platform's GPS provider, restarted by the system, honest about gaps |
 | [1006](1006-ios-simulator-build-on-a-macos-runner.md) | Accepted | iOS builds and starts in a simulator, on GitHub's macOS runner |
 | [1007](1007-backend-runtime-and-migrations.md) | Accepted | Backend runs TypeScript directly, plain SQL through postgres.js, own migration runner |
-| [1008](1008-land-sources.md) | Accepted; the Wisconsin parcels were turned on by the owner on 2026-12-25 | PAD-US and the Wisconsin parcels are the first land sources |
+| [1008](1008-land-sources.md) | Accepted; the Wisconsin parcels were turned on by the owner on 2026-12-25; redacted owner names are withheld rather than absent by ADR-1135 | PAD-US and the Wisconsin parcels are the first land sources |
 | [1010](1010-web-previews-on-github-pages.md) | Accepted | The live page and all previews are one GitHub Pages site, assembled again for each publication |
 | [1014](1014-sign-in-with-providers.md) | Accepted | The backend signs users in and hands the app a session of its own |
 | [1017](1017-serve-has-its-own-database-role.md) | Accepted | `migrate` creates the database role of `serve` and grants its rights |
@@ -39,4 +39,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1110](1110-climb-from-the-ground.md) | Accepted | Climb and profile use the height of the ground from terrain tiles |
 | [1119](1119-following-a-route.md) | Accepted | A followed route is matched step by step along itself, and being off it takes 40 m for 30 s |
 | [1128](1128-docker-or-podman.md) | Accepted | The scripts use docker or podman, and relabel the checkout under SELinux |
+| [1135](1135-withheld-owner-names.md) | Accepted | A withheld owner name is a fact of its own, not an unknown one |
 <!-- adr-index:end -->

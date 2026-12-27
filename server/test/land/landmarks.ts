@@ -12,6 +12,8 @@ export const LANDMARKS = {
   devilsLake: { lat: 43.418, lon: -89.745 },
   /** Sauk County, a parcel in two parts */
   devilsLakeBluff: { lat: 43.413, lon: -89.72 },
+  /** Kenosha County, which withholds most owner names: the courthouse */
+  kenoshaCourthouse: { lat: 42.5853, lon: -87.8207 },
   /** Hennepin County, where the areas of all three Minnesota layers overlap */
   minnehaha: { lat: 44.9153, lon: -93.211 },
   /** A public lake in Hennepin County that is no parcel */
@@ -34,11 +36,19 @@ export const PLACES: Record<string, readonly (keyof typeof LANDMARKS)[]> = {
     'maroonBells',
     'capitol',
     'devilsLake',
+    'kenoshaCourthouse',
     'minnehaha',
     'lakeHarriet',
     'minnesotaCapitol',
   ],
-  'wi-parcels': ['capitol', 'mudLake', 'devilsLake', 'devilsLakeBluff', 'effigyMounds'],
+  'wi-parcels': [
+    'capitol',
+    'mudLake',
+    'devilsLake',
+    'devilsLakeBluff',
+    'kenoshaCourthouse',
+    'effigyMounds',
+  ],
   'mn-metro-parcels': [
     'minnehaha',
     'lakeHarriet',
