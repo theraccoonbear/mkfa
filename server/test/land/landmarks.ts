@@ -26,8 +26,16 @@ export const LANDMARKS = {
   comoPark: { lat: 44.982, lon: -93.153 },
   /** Ramsey County, a park in several parts, one with a hole */
   harrietIsland: { lat: 44.9366, lon: -93.0964 },
-  /** Anoka County, which is not enabled, inside the area of Hennepin's layer */
+  /** Anoka County, Bunker Hills Regional Park, inside the area of Hennepin's layer too */
   bunkerHills: { lat: 45.22, lon: -93.285 },
+  /** Carver County, Lake Minnewashta Regional Park, inside the area of Hennepin's layer too */
+  lakeMinnewashta: { lat: 44.881, lon: -93.595 },
+  /** Scott County, Murphy-Hanrehan Park Reserve */
+  murphyHanrehan: { lat: 44.715, lon: -93.345 },
+  /** Washington County, Lake Elmo Park Reserve */
+  lakeElmoPark: { lat: 44.985, lon: -92.895 },
+  /** Lakefront Park in Hudson, Wisconsin, inside the area of Washington County's layer */
+  hudsonLakefront: { lat: 44.9765, lon: -92.759 },
 } as const;
 
 export const PLACES: Record<string, readonly (keyof typeof LANDMARKS)[]> = {
@@ -58,5 +66,9 @@ export const PLACES: Record<string, readonly (keyof typeof LANDMARKS)[]> = {
     'comoPark',
     'harrietIsland',
     'bunkerHills',
+    'lakeMinnewashta',
+    'murphyHanrehan',
+    'lakeElmoPark',
+    'hudsonLakefront',
   ],
 };
