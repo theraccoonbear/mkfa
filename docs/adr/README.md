@@ -27,6 +27,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1041](1041-statistics-of-a-recording.md) | Accepted; elevations are those of the ground by ADR-1110 | Statistics are calculated when a recording is opened, and the profile is drawn with plain views |
 | [1042](1042-gpx-files-in-the-app.md) | Accepted | GPX files are shown before they are shared or added, and an imported recording has a segment cause of its own |
 | [1043](1043-upload-and-download-of-recordings.md) | Accepted | Recordings are uploaded in numbered pieces and downloaded by a cursor per account |
+| [1055](1055-cloudflare-free-plan.md) | Proposed | The backend fits Cloudflare's free plan if it is rewritten around one Durable Object per account |
 | [1058](1058-the-browser-asks-pad-us-itself.md) | Accepted; extended to the county parcels on 2026-12-25 (#69) and to the Android app by ADR-1094 | The browser build opens on a map and asks the land sources itself |
 | [1059](1059-recording-in-the-browser.md) | Accepted | The browser records while the page is open, one tab at a time, into IndexedDB |
 | [1074](1074-plausible-fixes.md) | Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25; its route is smoothed by ADR-1099 | Fixes are judged by the cheapest explanation at the pace of the moment |

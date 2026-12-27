@@ -4,7 +4,7 @@ DEPS := node_modules/.package-lock.json
 # What a build is made of, for files of raw data (ADR-1076). Empty without git.
 COMMIT = EXPO_PUBLIC_MKFA_COMMIT=$(shell git describe --always --dirty --abbrev=40 --exclude='*')
 
-.PHONY: check test script-test stack-test format apk recorder-test web web-test
+.PHONY: check test script-test stack-test format apk recorder-test web web-test cloudflare-fit
 check: $(DEPS)
 	$(DEV) npm run check
 
@@ -20,6 +20,7 @@ script-test: $(DEPS)
 	scripts/ios-test.sh
 	scripts/pages-test.sh
 	scripts/release-android-test.sh
+	tools/cloudflare-trial/trial-test.sh
 	scripts/adr-index.sh --check
 
 stack-test:
@@ -48,6 +49,15 @@ web: $(DEPS)
 
 web-test: web
 	scripts/web-test.sh $(MKFA_WEB_BASE)
+
+# CPU time and storage of the backend's work in Cloudflare's runtime (ADR-1055).
+FIT := tools/cloudflare-fit
+cloudflare-fit: $(DEPS) $(FIT)/node_modules/.package-lock.json
+	MKFA_DEV_TIMEOUT=3600 $(DEV) env PROCESSES=$(PROCESSES) ONLY="$(ONLY)" node $(FIT)/measure.ts
+
+tools/%/node_modules/.package-lock.json: tools/%/package-lock.json
+	MKFA_DEV_NET=1 $(DEV) npm ci --prefix tools/$* --no-audit --no-fund
+	touch $@
 
 $(DEPS): package-lock.json
 	MKFA_DEV_NET=1 $(DEV) npm ci --no-audit --no-fund

@@ -21,6 +21,8 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `docker/android` | Android toolchain image |
 | `docker/emulator` | The same with an emulator |
 | `tools/ios` | Versions of the iOS toolchain (ADR-1006) |
+| `tools/cloudflare-fit` | Measures the backend's work in Cloudflare's runtime (ADR-1055) |
+| `tools/cloudflare-trial` | Deploys that work to Cloudflare's free plan, measures it there and removes it (ADR-1055) |
 | `scripts` | Container engine (ADR-1128), image pulls, dev and Android containers, iOS build and simulator check, compose, stack test, merge, CI gate, web test, Pages site and comments, ADR index, worktree cleanup |
 | `docs/adr` | Decisions |
 
