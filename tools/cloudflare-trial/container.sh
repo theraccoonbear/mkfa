@@ -22,4 +22,5 @@ exec "$ENGINE" run --rm --init --user "$(id -u):$(id -g)" ${ENGINE_RUN[@]+"${ENG
     -e WRANGLER_SEND_METRICS=false -e WRANGLER_SEND_ERROR_REPORTS=false \
     -e WRANGLER_NO_SKILLS_UPDATE_PROMPTS=true -e CI="${CI:-}" \
     -e CLOUDFLARE_ACCOUNT_ID -e ROUNDS -e IDLE_SECONDS -e WARM_UP -e SERIES \
+    -e SPACING_MS -e COOL_DOWN_SECONDS \
     "$IMAGE" ./token.sh "$@" </dev/null

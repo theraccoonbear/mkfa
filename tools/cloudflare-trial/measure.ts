@@ -6,7 +6,8 @@ import { appendFileSync, writeFileSync } from 'node:fs';
 import { longest, longText, recording, segments, SENT } from '../cloudflare-fit/samples.ts';
 import { NAME, SECRET_HEADER } from './contract.ts';
 import { readiness } from './readiness.ts';
-import { invocation, objects, type Invocation } from './tail.ts';
+import { deadline, minutes, pacer, planned } from './pacing.ts';
+import { invocation, notice, objects, TailReport, type Invocation } from './tail.ts';
 
 /** Below the limit of the Worker, so that a run ends with a message and not with a refusal. */
 const MOST = 2900;
@@ -21,6 +22,14 @@ const WARM_UP = setting('WARM_UP', 100);
 const SERIES = setting('SERIES', 60);
 /** The live log comes a little after the answer. */
 const LOG_SECONDS = 20;
+/**
+ * Least time between the starts of two requests. Sent one after the other
+ * without a pause, the live log of the run of #120 kept the first 11 requests
+ * of each series and then dropped most entries (ADR-1055).
+ */
+const SPACING_MS = setting('SPACING_MS', 2000);
+/** A pause before each series, so that the live log can leave its sampling mode. */
+const COOL_DOWN = setting('COOL_DOWN_SECONDS', 60);
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const at = (values: number[], share: number) =>
@@ -90,16 +99,23 @@ class Log {
   readonly #found = new Map<string, Partial<Record<Invocation['part'], Invocation>>>();
   #ended: string | undefined;
 
-  constructor(command: readonly string[], samples: string) {
+  readonly report: TailReport;
+
+  constructor(command: readonly string[], samples: string, report: TailReport) {
+    this.report = report;
     this.#process = spawn(command[0]!, command.slice(1), { stdio: ['ignore', 'pipe', 'pipe'] });
     const cut = objects();
-    let errors = '';
-    this.#process.stderr!.setEncoding('utf8').on('data', (text: string) => {
-      errors = (errors + text).slice(-2000);
-    });
+    this.#process.stderr!.setEncoding('utf8').on('data', (text: string) => report.error(text));
+    this.#process.stderr!.on('end', () => report.end());
     this.#process.stdout!.setEncoding('utf8').on('data', (text: string) => {
       try {
         for (const entry of cut(text)) {
+          const said = notice(entry);
+          if (said) {
+            report.notice(said);
+            console.error(`live log: ${report.notices.at(-1)!.type}`);
+            continue;
+          }
           const one = invocation(entry);
           if (!one) continue;
           this.#found.set(one.id, { ...this.#found.get(one.id), [one.part]: one });
@@ -110,7 +126,10 @@ class Log {
       }
     });
     this.#process.on('error', (error) => (this.#ended ??= String(error)));
-    this.#process.on('exit', (code) => (this.#ended ??= `exit ${code}\n${errors}`));
+    this.#process.on(
+      'exit',
+      (code) => (this.#ended ??= `exit ${code}\n${report.lines.slice(-10).join('\n')}`),
+    );
   }
 
   get(id: string) {
@@ -148,21 +167,61 @@ export interface Target {
   readonly tail: readonly string[];
   /** A file for the cost of every single request. */
   readonly samples: string;
+  /** A file for what the live log says besides the entries. */
+  readonly tailErrors: string;
 }
 
-export async function measure({ origin, secret, tail, samples }: Target): Promise<void> {
-  const run = Date.now().toString(36);
+export async function measure({
+  origin,
+  secret,
+  tail,
+  samples,
+  tailErrors,
+}: Target): Promise<void> {
+  const started = Date.now();
+  const run = started.toString(36);
   let sent = 0;
   let broken = 0;
   let stored = 0;
+  const perRound =
+    KINDS.length +
+    KINDS.filter((kind) => !kind.before && kind.path(0).startsWith('object/')).length;
+  const seconds = planned({
+    rounds: ROUNDS * KINDS.length,
+    perRound,
+    idleSeconds: IDLE,
+    kinds: KINDS.length,
+    warmUp: WARM_UP,
+    series: SERIES,
+    spacingMs: SPACING_MS,
+    coolDownSeconds: COOL_DOWN,
+    logSeconds: LOG_SECONDS,
+    // readiness up to 300 s, then at most 90 requests for the CPU limit, each with its wait for the log
+    otherSeconds: 300 + 90 * (SPACING_MS / 1000 + 2) + 30,
+  });
+  const stop = started + deadline(seconds) * 1000;
+  console.error(
+    `The measurement takes up to ${minutes(seconds)} and is stopped after ${minutes(deadline(seconds))}: ` +
+      `${ROUNDS * KINDS.length} rounds after ${IDLE} s, ${KINDS.length} series of ${WARM_UP + SERIES} ` +
+      `requests after ${COOL_DOWN} s, ${SPACING_MS} ms between requests.`,
+  );
   writeFileSync(samples, '');
-  const log = new Log(tail, samples);
+  writeFileSync(tailErrors, '');
+  const report = new TailReport(
+    (line) => appendFileSync(tailErrors, `${new Date().toISOString()} ${line}\n`),
+    [secret],
+  );
+  const log = new Log(tail, samples, report);
+  const pace = pacer(SPACING_MS);
 
   const send = async (path: string, name: string, body?: string | Uint8Array): Promise<Asked> => {
     if (sent >= MOST) throw new Error(`stopped before request ${MOST + 1}`);
+    if (Date.now() > stop) throw new Error(`stopped after ${minutes(deadline(seconds))}`);
+    await pace();
     sent += 1;
     // no more than 20 characters together: the live log blanks out what looks like a key
     const id = `${run}-${sent}`;
+    const begun = Date.now();
     const response = await fetch(`${origin}/${path}?name=${name}&id=${id}`, {
       // workers.dev refuses some default values of user-agent
       headers: { [SECRET_HEADER]: secret, 'user-agent': `${NAME}/1.0` },
@@ -171,7 +230,13 @@ export async function measure({ origin, secret, tail, samples }: Target): Promis
       signal: AbortSignal.timeout(180_000),
     });
     const text = await response.text();
-    appendFileSync(samples, `${JSON.stringify({ id, path, name, status: response.status })}\n`);
+    // when the request was sent and how long its answer took, for the pace of the next run
+    const at = begun - started;
+    const took = Date.now() - begun;
+    appendFileSync(
+      samples,
+      `${JSON.stringify({ id, path, name, status: response.status, at, took })}\n`,
+    );
     return { id, inObject: path.startsWith('object/'), status: response.status, text };
   };
   /** A lost connection must not end an hour of measuring, but is counted. */
@@ -257,10 +322,12 @@ export async function measure({ origin, secret, tail, samples }: Target): Promis
         await mustAsk('object/clear', name);
         store(body, -1);
       }
+      await log.settle([...first.values(), ...fresh.values()].flat());
     }
 
     for (const kind of KINDS) {
-      console.error(`series: ${kind.name}`);
+      console.error(`series: ${kind.name}, after ${COOL_DOWN} s without a request`);
+      await sleep(COOL_DOWN * 1000);
       const name = kind.before ? held(kind) : `walk-${run}-series`;
       const keys = new Set<string>();
       for (let i = 0; i < WARM_UP + SERIES; i += 1) {
@@ -278,7 +345,14 @@ export async function measure({ origin, secret, tail, samples }: Target): Promis
     await log.settle(all);
     const lost = all.filter((asked) => !log.has(asked)).length;
     if (lost > all.length / 10) {
-      throw new Error(`the live log lacks ${lost} of ${all.length} requests`);
+      const missing = (group: Map<Kind, Asked[]>) => {
+        const asked = [...group.values()].flat();
+        return `${asked.filter((one) => !log.has(one)).length} of ${asked.length}`;
+      };
+      throw new Error(
+        `the live log lacks ${lost} of ${all.length} requests: after a pause ${missing(first)}, ` +
+          `new object ${missing(fresh)}, later ${missing(later)}`,
+      );
     }
 
     const cost = (part: Invocation['part'], asked: Asked[]) =>
@@ -300,7 +374,7 @@ export async function measure({ origin, secret, tail, samples }: Target): Promis
     };
     console.log(
       `CPU time in ms, as Cloudflare reports it. After a pause: the first request after ${IDLE} s, ` +
-        `${ROUNDS} of each kind. New object: ${ROUNDS * (KINDS.length - 1)} requests right after ` +
+        `${ROUNDS} of each kind. New object: ${ROUNDS * (KINDS.length - 1)} requests ${SPACING_MS / 1000} s after ` +
         `another one, to objects that were not in memory. Later: ${SERIES} requests after ${WARM_UP}. ` +
         'New code: how many of the first two groups met an isolate that had not done this work before. ' +
         'Not ok: requests with another outcome or status, of all.\n',
@@ -375,5 +449,6 @@ export async function measure({ origin, secret, tail, samples }: Target): Promis
     );
   } finally {
     await log.stop();
+    console.error(log.report.summary(tailErrors));
   }
 }

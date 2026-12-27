@@ -42,6 +42,7 @@ let keepsObjects = false;
 let sent = 0;
 /** Requests that the Worker let through. */
 let passed = 0;
+let seriesSent = 0;
 const calls: string[] = [];
 const unknown: string[] = [];
 const logs = new Set<Duplex>();
@@ -55,6 +56,13 @@ function report(item: Record<string, unknown> & { event: { request: { url: strin
   const size = Buffer.alloc(4, Buffer.from([0x81, 126, 0, 0]));
   size.writeUInt16BE(Buffer.byteLength(text), 2);
   for (const log of logs) log.write(Buffer.concat([size, Buffer.from(text)]));
+}
+
+/** A notice of the live log about itself; the wording is made up. */
+function say(type: string) {
+  const text = JSON.stringify({ event: { type, message: `stand-in: ${type}` } });
+  for (const log of logs)
+    log.write(Buffer.concat([Buffer.from([0x81, text.length]), Buffer.from(text)]));
 }
 
 async function start(form: FormData): Promise<void> {
@@ -204,6 +212,10 @@ async function edge(request: IncomingMessage, response: ServerResponse): Promise
   }
   sent += 1;
   const url = new URL(request.url!, await worker.ready);
+  if (url.pathname === '/discard' && url.searchParams.get('name')?.endsWith('-series')) {
+    if (++seriesSent === 1) say('overload');
+    if (seriesSent === 2) say('overload-stop');
+  }
   startedAt.set(url.searchParams.get('id') ?? '', performance.now());
   const steps = Number(/^\/object\/spin\/(\d+)$/.exec(url.pathname)?.[1] ?? 0);
   if (steps > MOST_STEPS) {
@@ -280,6 +292,8 @@ function step(name: string, settings: Record<string, string> = {}) {
         IDLE_SECONDS: '1',
         WARM_UP: '10',
         SERIES: '10',
+        SPACING_MS: '20',
+        COOL_DOWN_SECONDS: '1',
         ...settings,
       },
     });
@@ -337,6 +351,13 @@ try {
   assert.ok(/in the next ones: true, true, true/.test(output));
   assert.ok(output.includes(`\n${sent} requests to the Worker`));
   assert.ok(!output.includes(secret));
+  assert.ok(/The measurement takes up to \d+ min and is stopped after \d+ min/.test(output));
+  assert.ok(
+    /Live log: notices 1 overload, 1 overload-stop; \d+ lines of error output/.test(output),
+  );
+  const notices = readFileSync(join(dir, 'tail-errors.log'), 'utf8');
+  assert.ok(/notice overload: stand-in: overload\n/.test(notices));
+  assert.ok(!notices.includes(secret));
 
   for (let refused = false; !refused;) {
     const many = Array.from({ length: 20 }, () => status('discard', secret));

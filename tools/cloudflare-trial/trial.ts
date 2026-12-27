@@ -16,6 +16,7 @@ const state = process.env.TRIAL_STATE ?? join(here, '../../build/cloudflare-tria
 const SECRETS = join(state, 'secrets.json');
 const DEPLOYED = join(state, 'deployed.ndjson');
 const SAMPLES = join(state, 'samples.ndjson');
+const TAIL_ERRORS = join(state, 'tail-errors.log');
 
 const { name } = JSON.parse(readFileSync(CONFIG, 'utf8')) as { name: string };
 if (name !== NAME) throw new Error(`wrangler.json is for ${name}, not for ${NAME}`);
@@ -129,6 +130,7 @@ switch (process.argv[2]) {
       secret: (JSON.parse(readFileSync(SECRETS, 'utf8')) as { TRIAL_SECRET: string }).TRIAL_SECRET,
       tail: [WRANGLER, 'tail', NAME, '--config', CONFIG, '--format', 'json'],
       samples: SAMPLES,
+      tailErrors: TAIL_ERRORS,
     });
     break;
   case 'remove':
