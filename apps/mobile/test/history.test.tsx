@@ -282,6 +282,7 @@ test('an empty list and a failing one say so', async () => {
   stored = [];
   await openList();
   expect(screen.getByText('There are no recordings yet.')).toBeTruthy();
+  expect(screen.getByTestId('empty-recordings', { includeHiddenElements: true })).toBeTruthy();
   await androidBack();
   mockRecorder.finished.mockImplementationOnce(fail);
   await press('Recordings');

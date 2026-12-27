@@ -6,7 +6,7 @@ import { ICONS } from './icons/shapes';
 
 export type IconName = keyof typeof ICONS;
 
-const ELEMENTS: Record<string, ComponentType<Record<string, unknown>>> = {
+export const ELEMENTS: Record<string, ComponentType<Record<string, unknown>>> = {
   circle: Circle,
   line: Line,
   path: Path,

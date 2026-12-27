@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CentreButton } from './CentreButton';
 import { bounds, toLines, toLineString, toMultiPoint } from './geo';
 import { parcelLayers, parcelShapes } from './land/shapes';
-import { MapNotice } from './MapNotice';
+import { MapNotice, NoSignal, nothingIn } from './MapNotice';
 import {
   correctedDots,
   EXAMPLE_NOTICE_BOTTOM,
@@ -112,7 +112,12 @@ export function TrackMap({
     );
   return (
     <>
-      <BaseMap onMove={() => setMoved(true)} noticeTop={noticeTop} above={over}>
+      <BaseMap
+        onMove={() => setMoved(true)}
+        noticeTop={noticeTop}
+        above={over}
+        empty={!last && nothingIn(followed, parcels, corrected?.leftOut, corrected?.moved)}
+      >
         {!center && ahead && (
           <Camera key="followed" initialViewState={{ bounds: ahead, padding }} />
         )}
@@ -184,13 +189,17 @@ function useConnection() {
   }, []);
 }
 
-/** A map with its notice. `onMove` is called when somebody moves it by hand. */
+/**
+ * A map with its notice. `onMove` is called when somebody moves it by hand.
+ * `empty` means that nothing is drawn on it.
+ */
 export function BaseMap({
   children,
   onMove,
   noticeBottom,
   noticeTop,
   above,
+  empty = false,
   ...more
 }: {
   children: ReactNode;
@@ -198,6 +207,7 @@ export function BaseMap({
   noticeBottom?: number;
   noticeTop?: number | undefined;
   above?: ReactNode;
+  empty?: boolean;
 } & Pick<MapProps, 'onPress' | 'onRegionDidChange' | 'touchPitch' | 'touchRotate'>) {
   const { style, state, givenUp, reports } = useMapStyle(uncached);
   useConnection();
@@ -228,6 +238,7 @@ export function BaseMap({
       >
         {children}
       </Map>
+      <NoSignal state={state} empty={empty} />
       {above === undefined ? (
         <MapNotice state={state} bottom={noticeBottom} top={noticeTop} />
       ) : (

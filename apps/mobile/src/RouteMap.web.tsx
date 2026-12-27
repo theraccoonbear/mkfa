@@ -7,7 +7,7 @@ import { createMap, setStyle, uncached, type Overlay } from './browserMap';
 import { CentreButton } from './CentreButton';
 import { bounds, toLines, toMultiPoint } from './geo';
 import { parcelLayers, parcelShapes } from './land/shapes';
-import { MapNotice } from './MapNotice';
+import { MapNotice, NoSignal, nothingIn } from './MapNotice';
 import {
   correctedDots,
   EXAMPLE_NOTICE_BOTTOM,
@@ -200,6 +200,10 @@ function LineMap({
   return (
     <>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
+      <NoSignal
+        state={state}
+        empty={!last && nothingIn(followed, parcels, corrected?.leftOut, corrected?.moved)}
+      />
       {above === undefined ? (
         <MapNotice state={state} bottom={noticeBottom} top={noticeTop} />
       ) : (

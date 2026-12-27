@@ -241,6 +241,7 @@ export async function checkRecorder({
   // The examples are apart from the recordings.
   await press('Recordings');
   await becomes(labels, ['Back', 'Open GPX file', 'Show made-up examples'], 'the history is empty');
+  await look('web-test-empty-recordings');
   await press('Show made-up examples');
   await becomes(`${labels}.length`, 4, 'the examples');
   assert.equal(await page.evaluate(says('Examples: these recordings are made up')), true);
