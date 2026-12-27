@@ -1,3 +1,4 @@
+/* global console, fetch, setTimeout, URLSearchParams, AbortSignal */
 // One-off research (#132, ADR-1008): counts of parcels and of withheld owner names per county in
 // the live Wisconsin statewide parcel layer, from statistics queries only. No records, no names.
 // Not a test: tests replay recordings and never call live services.
