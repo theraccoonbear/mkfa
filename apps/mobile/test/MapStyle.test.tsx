@@ -335,7 +335,8 @@ describe('the symbols of the kit', () => {
         'route-start',
         ...(live ? ['position-ring', 'position'] : ['route-end']),
       ];
-      const layers = [...mockLayers.keys()];
+      // The parcels, which lie under these, name no neighbour.
+      const layers = [...mockLayers.keys()].filter((id) => wanted.includes(id));
       expect(stackOf(layers)).toEqual(wanted);
       for (let i = 0; i < layers.length; i++) {
         const turned = [...layers.slice(i), ...layers.slice(0, i)];

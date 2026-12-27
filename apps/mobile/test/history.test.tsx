@@ -16,7 +16,8 @@ jest.mock('@maplibre/maplibre-react-native', () => {
     Map: Stub,
     NetworkManager: { setConnected: () => undefined },
     GeoJSONSource: ({ id, data }: { id: string; data: { coordinates: unknown[] } }) => {
-      mockLines.set(id, data.coordinates);
+      // The recorder under the screen has a map too, with sources that are empty.
+      if (data.coordinates.length > 0) mockLines.set(id, data.coordinates);
       return null;
     },
   };
@@ -183,7 +184,7 @@ test('a switch shows the points as received', async () => {
   await press(/0\.65 kilometres/);
   expect(screen.getByText('2 of 66 points corrected')).toBeTruthy();
   expect(mockLines.get('track-1-0-0')).toHaveLength(65);
-  expect(mockLines.get('moved')).toEqual([]);
+  expect(mockLines.has('moved')).toBe(false);
   const received = fixes.filter((fix) => fix.id !== 40).map(({ lat, lon }) => [lon, lat]);
   expect(mockLines.get('track-1-0-0')).not.toEqual(received);
 
