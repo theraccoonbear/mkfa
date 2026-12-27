@@ -15,11 +15,11 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1005](1005-android-recorder.md) | Accepted | Android recorder on the platform's GPS provider, restarted by the system, honest about gaps |
 | [1006](1006-ios-simulator-build-on-a-macos-runner.md) | Accepted | iOS builds and starts in a simulator, on GitHub's macOS runner |
 | [1007](1007-backend-runtime-and-migrations.md) | Accepted | Backend runs TypeScript directly, plain SQL through postgres.js, own migration runner |
-| [1008](1008-land-sources.md) | Accepted; the Wisconsin parcels were turned on by the owner on 2026-12-25 | PAD-US and the Wisconsin parcels are the first land sources |
+| [1008](1008-land-sources.md) | Accepted; the Wisconsin parcels were turned on by the owner on 2026-12-25; redacted owner names are withheld rather than absent by ADR-1135 | PAD-US and the Wisconsin parcels are the first land sources |
 | [1010](1010-web-previews-on-github-pages.md) | Accepted | The live page and all previews are one GitHub Pages site, assembled again for each publication |
 | [1014](1014-sign-in-with-providers.md) | Accepted | The backend signs users in and hands the app a session of its own |
 | [1017](1017-serve-has-its-own-database-role.md) | Accepted | `migrate` creates the database role of `serve` and grants its rights |
-| [1019](1019-minnesota-parcels.md) | Accepted; turned on by the owner on 2026-12-25 | Minnesota metro parcels come from the Metropolitan Council's regional dataset |
+| [1019](1019-minnesota-parcels.md) | Accepted; turned on by the owner on 2026-12-25; all seven counties from 2026-12-27 | Minnesota metro parcels come from the Metropolitan Council's regional dataset |
 | [1024](1024-images-from-the-first-registry-that-answers.md) | Accepted | Images come by digest from the first registry that answers |
 | [1032](1032-the-route-without-the-map.md) | Accepted; a kept map comes before the plain style, by ADR-1114 | Without the tile server the route is drawn on a style of the app's own |
 | [1036](1036-egm2008-on-a-20-minute-grid.md) | Accepted | Sea level from EGM2008 on a 20' grid that ships with the app |
@@ -41,4 +41,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1119](1119-following-a-route.md) | Accepted | A followed route is matched step by step along itself, and being off it takes 40 m for 30 s |
 | [1128](1128-docker-or-podman.md) | Accepted | The scripts use docker or podman, and relabel the checkout under SELinux |
 | [1133](1133-minnesota-statewide-parcels.md) | Accepted on 2026-12-27 (Option 2) | A statewide Minnesota parcel compilation exists and could cover counties outside the metro |
+| [1135](1135-withheld-owner-names.md) | Accepted | A withheld owner name is a fact of its own, not an unknown one |
 <!-- adr-index:end -->

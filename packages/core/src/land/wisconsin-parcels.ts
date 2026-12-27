@@ -1,7 +1,7 @@
 import { ArcgisLayer, type Feature } from './arcgis.ts';
 import { isoDate, present, text } from './fields.ts';
-import type { LandRecord, LandSource, ParcelOptions } from './source.ts';
-import { isPublicBody } from './wisconsin-public-bodies.ts';
+import type { LandRecord, LandSource, ParcelOptions, Party } from './source.ts';
+import { isPublicBody, type Place } from './wisconsin-public-bodies.ts';
 
 const LAYER =
   'https://services3.arcgis.com/n6uYoouQZW75n5WI/arcgis/rest/services/Wisconsin_Statewide_Parcels_DB/FeatureServer/0';
@@ -42,22 +42,27 @@ export function wisconsinParcels(
 }
 
 function toRecord({ attributes: parcel, outline }: Feature): LandRecord {
-  const names = [parcel.OWNERNME1, parcel.OWNERNME2]
-    .map((name) => text(name, REDACTED))
-    .filter((name) => name !== undefined);
   const county = text(parcel.CONAME);
   const place = { county, municipality: text(parcel.PLACENAME), exempt: isExempt(parcel.AUXCLASS) };
-  const isPublic = names.every((name) => isPublicBody(name, place));
   return {
     kind: 'parcel',
     ...present({
       parcelId: text(parcel.PARCELID),
       county,
-      owner: names.length > 0 ? { names, ...(isPublic && { public: true }) } : undefined,
+      owner: owner([parcel.OWNERNME1, parcel.OWNERNME2], place),
       date: date(parcel.LOADDATE),
       outline,
     }),
   };
+}
+
+function owner(lines: readonly unknown[], place: Place): Party | undefined {
+  const names = lines.map((name) => text(name, REDACTED)).filter((name) => name !== undefined);
+  const withheld = lines.some((name) => REDACTED.test(text(name) ?? ''));
+  // a withheld name can be anyone's, so only a record without one can be called public
+  const isPublic = !withheld && names.every((name) => isPublicBody(name, place));
+  if (names.length === 0) return withheld ? { withheld: true } : undefined;
+  return { names, ...(isPublic && { public: true }), ...(withheld && { withheld: true }) };
 }
 
 /**
