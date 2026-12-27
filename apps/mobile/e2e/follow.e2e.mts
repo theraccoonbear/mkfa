@@ -83,8 +83,8 @@ test('the route of a file is followed, also after the app was killed', async () 
   await read('Route of 0\\.30 (km|kilometres)');
   await screenshot('follow-chosen');
   await tap('Start');
-  await run(0, 41);
-  await read(left(LENGTH - 40 * SPEED));
+  await run(0, 51);
+  await read(left(LENGTH - 50 * SPEED));
   try {
     await until('both routes on the map', async () => {
       const [followed = 0, recorded = 0] = await painted(PANEL, [
@@ -98,7 +98,7 @@ test('the route of a file is followed, also after the app was killed', async () 
   }
   await kill();
   await open();
-  await read(left(LENGTH - 40 * SPEED));
+  await read(left(LENGTH - 50 * SPEED));
   await tap('Stop');
   await see('Start');
   // It ended with the recording.
