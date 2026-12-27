@@ -23,6 +23,8 @@ The brand kit has five map symbols (#138): a circle for the current position, a 
 
 **In the browser the images have a source of their own.** A tile of a source is shown only once its images are there, and those can wait for the sprite of the map style. The route does not wait (ADR-1032).
 
+**On phones each layer names the neighbour that it lies above or below.** MapLibre React Native adds layers where they come, at the top. A line is added when a route gets its second point, after the symbols; and when a style replaces another, Android adds all sources again in the order of a hash table. The line then lay on the position. The sources that others refer to are there even if empty. In the browser the order is fixed already.
+
 Rejected: characters of a font, which need glyphs from the tile server and so a network; polygons, which would have to be calculated for each zoom; circles in other colours, which are not told apart without colours.
 
 ## Contrast
@@ -65,6 +67,8 @@ Without their edges the colours would not do: on water Bright Raspberry has 2.46
 ## Consequences
 
 - The shapes differ, so the symbols can be told apart without colours.
+- The emulator of the tests now draws with SwiftShader behind ANGLE (`-gpu swangle`). With the emulator's own GL on SwiftShader, MapLibre drew circles and lines but no icon, whether that came from a file of the app or as data, and nothing was logged. With ANGLE the same build drew all of them, and a dashed line, which ADR-1119 had found missing. The test for GPX files now looks for the start, the end and the corrected points in the picture.
+- The symbols are not tested on iOS: the simulator check shows the example route only, which has none.
 - At 0.6 the edges of the small symbols are about half a dp wide. The calculation says nothing about how well that is seen in sunlight; it needs a look on a phone.
 - On a loop the start is hidden under the end.
 - A change of the kit's sheet needs `make symbols`; the radii of the position are written by hand and a test compares them with the sheet.
