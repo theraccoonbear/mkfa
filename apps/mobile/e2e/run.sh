@@ -27,8 +27,8 @@ hw.lcd.width=720
 image.sysdir.1=system-images/android-36/default/x86_64/
 tag.id=default
 EOF
-# SwiftShader behind ANGLE: the emulator's own GL on SwiftShader draws no icons and no dashes of
-# MapLibre (ADR-1139).
+# SwiftShader behind ANGLE: with the emulator's own GL, MapLibre's dashes are missing, and icons
+# unless their paint depends on the feature (ADR-1139).
 "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
     -no-metrics -gpu swangle -cores 2 -memory 2560 >"$work/emulator.log" 2>&1 &
 emulator=$!

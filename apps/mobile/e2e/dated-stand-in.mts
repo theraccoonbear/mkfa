@@ -37,15 +37,16 @@ const style = {
       layout: {
         'icon-image': 'spot',
         'icon-allow-overlap': true,
-        // The icon is as large as the letters on it, and tiny without them: the emulator does not
-        // draw letters (maplibre-native#3648).
+        // The icon is as large as the letters on it, and tiny without them. The letters draw
+        // nothing, so that the whole icon is seen.
         'icon-text-fit': 'both',
         'text-field': ['get', 'name'],
         'text-font': ['Test'],
         'text-size': 24,
         'text-allow-overlap': true,
       },
-      // By feature, because the emulator loses what is the same for all of them (as above).
+      // By feature, because the emulator's own GL loses what is the same for all of them
+      // (maplibre-native#3648).
       paint: { 'icon-opacity': ['case', ['has', 'name'], 1, 0] },
     },
   ],
@@ -91,11 +92,11 @@ const tile = Buffer.concat([
   layer('place', 1, [1 + POINTS.length * 8, ...POINTS.flat().map(zigzag)], ...named),
 ]);
 
-/** The letter "A" as a full square of 24 pixels with a border of 3, and nothing else. */
+/** The letter "A" as an empty square of 24 pixels with a border of 3, and nothing else. */
 function letters(range: string): Buffer {
   const square = [
     number(1, 65),
-    bytes(2, Buffer.alloc(30 * 30, 255)),
+    bytes(2, Buffer.alloc(30 * 30)),
     number(3, 24),
     number(4, 24),
     number(5, zigzag(0)),
