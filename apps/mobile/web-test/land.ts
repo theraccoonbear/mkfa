@@ -203,11 +203,12 @@ export async function checkLand(tools: Tools): Promise<void> {
   await openAt(LANDMARKS.devilsLake, 'everything');
   await until('plain', 100_000, 'web-test-land-offline');
   await shows('The map is not available.');
-  const pictures = `document.querySelectorAll('[data-testid=no-signal] svg').length`;
-  await becomes(pictures, 1, 'the picture for no signal is on the empty map');
+  const pictures = `[...document.querySelectorAll('[data-testid=no-signal] svg')].map((svg) =>
+    (({ width, height }) => [width, height])(svg.getBoundingClientRect()))`;
+  await becomes(pictures, [[240, 240]], 'the picture for no signal is on the empty map');
   await look('web-test-no-signal');
   await tapMiddle();
-  await becomes(pictures, 0, 'the picture makes room for the place');
+  await becomes(pictures, [], 'the picture makes room for the place');
   await shows('No connection, so there is no answer for this place.');
   assert.equal(await page.evaluate(text('Unknown')), false, 'a failure is not "unknown"');
   await look('web-test-land-offline');
