@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920">
+  <rect width="1080" height="1920" fill="#A61E4D"/>
+  <!-- Small centered brand symbol on plain raspberry launch screen -->
+  <g transform="translate(330.00 750.00) scale(0.410156)">
+    <rect x="524" y="384" width="26" height="256" fill="#4A1C2D"/>
+    <polygon points="550,514 580,384 606,384 572,514" fill="#4A1C2D"/>
+    <polygon points="550,510 572,510 606,640 580,640" fill="#4A1C2D"/>
+    <rect x="618" y="384" width="26" height="256" fill="#4A1C2D"/>
+    <rect x="618" y="384" width="68" height="26" fill="#4A1C2D"/>
+    <rect x="618" y="498" width="56" height="26" fill="#4A1C2D"/>
+    <polygon points="694,640 726,384 752,384 720,640" fill="#4A1C2D"/>
+    <polygon points="726,384 752,384 784,640 758,640" fill="#4A1C2D"/>
+    <rect x="710" y="544" width="58" height="24" fill="#4A1C2D"/>
+    <polyline points="248,626 288,392 346,594 404,398 446,626 486,512" fill="none" stroke="#FFF3BF" stroke-width="46" stroke-linecap="butt" stroke-linejoin="bevel"/>
+    <polygon points="486,480 694,480 694,412 796,512 694,612 694,544 486,544" fill="#FFFFFF"/>
+    <polygon points="486,438 548,512 486,586 424,512" fill="#212529"/>
+    <polygon points="486,470 520,512 486,554 452,512" fill="#FFFFFF"/>
+  </g>
+</svg>

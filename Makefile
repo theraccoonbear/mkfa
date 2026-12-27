@@ -4,7 +4,7 @@ DEPS := node_modules/.package-lock.json
 # What a build is made of, for files of raw data (ADR-1076). Empty without git.
 COMMIT = EXPO_PUBLIC_MKFA_COMMIT=$(shell git describe --always --dirty --abbrev=40 --exclude='*')
 
-.PHONY: check test script-test stack-test format apk recorder-test web web-test
+.PHONY: check test script-test stack-test format apk recorder-test web web-test brand
 check: $(DEPS)
 	$(DEV) npm run check
 
@@ -48,6 +48,15 @@ web: $(DEPS)
 
 web-test: web
 	scripts/web-test.sh $(MKFA_WEB_BASE)
+
+# The app's PNG icons and launch image, from the SVGs in assets/brand (ADR-1138).
+BRAND := tools/brand
+brand: $(BRAND)/node_modules/.package-lock.json
+	$(DEV) node $(BRAND)/render.ts
+
+$(BRAND)/node_modules/.package-lock.json: $(BRAND)/package-lock.json
+	MKFA_DEV_NET=1 $(DEV) npm ci --prefix $(BRAND) --no-audit --no-fund
+	touch $@
 
 $(DEPS): package-lock.json
 	MKFA_DEV_NET=1 $(DEV) npm ci --no-audit --no-fund
