@@ -1,7 +1,11 @@
 # ADR-1133: A statewide Minnesota parcel compilation exists and could cover counties outside the metro
 
-- **Status:** Proposed
+- **Status:** Accepted on 2026-12-27 (Option 2)
 - **Date:** 2026-12-26
+
+## Decision
+
+On 2026-12-27 the owner of the project accepted Option 2: the compilation becomes a second source, `mn-statewide-parcels`, for counties outside the Metropolitan Council source whose owner fields a recorded sample shows to be filled; `mn-metro-parcels` stays for the metro counties. The questions on terms and law below are tracked in the release-readiness issue #140 and do not block the adapter.
 
 ## Context
 
@@ -90,19 +94,19 @@ For the 28 counties outside the compilation, the MnGeo property page links one o
 
 ## Open questions
 
-1. Is showing owner names for a point, from a quarterly compilation, within Minn. Stat. 480.40 to 480.50 and 13.045 for these counties? Not settled for the metro either (ADR-1019). The owner accepted that for the metro on 2026-12-25; extending it to up to 52 more counties is a new decision.
-2. Does the MnGeo disclaimer allow caching and redistribution through our server? The page could not be read here.
+1. Is showing owner names for a point, from a quarterly compilation, within Minn. Stat. 480.40 to 480.50 and 13.045 for these counties? Not settled for the metro either (ADR-1019). The owner accepted that for the metro on 2026-12-25; extending it to up to 52 more counties is a new decision. Tracked in #140.
+2. Does the MnGeo disclaimer allow caching and redistribution through our server? The page could not be read here. Tracked in #140.
 3. Which of the 52 counties fill `owner_name`? The documentation does not say. Answer with one recorded sample per county, taken by hand and replayed in tests (no test calls a live service).
 4. Dodge: included or not?
 5. What are the county outlines for coverage, and does layer 1 carry them?
-6. Is there a way to take in a removal request faster than the quarterly cycle (shared with ADR-1019)?
+6. Is there a way to take in a removal request faster than the quarterly cycle (shared with ADR-1019)? Tracked in #140.
 7. Does `exp_date` hold up per county, given the vendor change that empties date fields?
 
 ## Proposed follow-up issues
 
 - Study of owner-field fill per participating county from recorded samples, with the list of counties to enable.
 - Adapter `mn-statewide-parcels` with county coverage, after this ADR is accepted.
-- Terms check of the MnGeo disclaimer and of the counties on the list.
+- Terms check of the MnGeo disclaimer and of the counties on the list (#140).
 - Whether the other counties' own services merit adapters, county by county.
 
 ## Sources
