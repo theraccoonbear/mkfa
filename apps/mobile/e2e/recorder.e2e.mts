@@ -312,8 +312,8 @@ test('a recording is drawn in airplane mode, and the map appears when there is a
   await tap('Record');
   await tap('Start');
   await see('Pause');
-  await feed(255, 295);
-  await see(`${kilometres(39)} km`);
+  await feed(255, 335);
+  await see(`${kilometres(79)} km`);
   const alone = await drawn('the route in airplane mode');
   await see('The map is not available.');
 
@@ -348,16 +348,16 @@ test('location switched off and access taken away while recording are shown', as
   await feed(0, 0);
   await tap('Start');
   await see('Pause');
-  await feed(300, 305);
+  await feed(340, 345);
   await shell('cmd location set-location-enabled false');
   await see('Location is switched off: nothing is being recorded.');
   assert.match(await notifications(), /Location is off: nothing is being recorded/);
   await shell('cmd location set-location-enabled true');
-  await feed(310, 315);
+  await feed(350, 355);
   assert.doesNotMatch(await notifications(), /Location is off/);
   assert.deepEqual(stateOf(await storedFixes()), [
-    ...expected(300, 305, 0),
-    ...expected(310, 315, 0),
+    ...expected(340, 345, 0),
+    ...expected(350, 355, 0),
   ]);
 
   // Android ends the process, and the restarted service may not use the location.

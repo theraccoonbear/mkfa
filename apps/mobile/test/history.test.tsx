@@ -10,12 +10,15 @@ jest.mock('@maplibre/maplibre-react-native', () => {
   const Stub = ({ children }: { children?: unknown }) => children ?? null;
   return {
     Camera: Stub,
+    Images: () => null,
     Layer: Stub,
     LogManager: { onLog: () => undefined },
     Map: Stub,
     NetworkManager: { setConnected: () => undefined },
-    GeoJSONSource: ({ id, data }: { id: string; data: { coordinates: unknown[] } }) => {
-      mockLines.set(id, data.coordinates);
+    GeoJSONSource: ({ id, data }: { id: string; data: { coordinates?: unknown[] } }) => {
+      // The recorder under the screen has a map too, with sources that are empty.
+      const { coordinates = [] } = data;
+      if (coordinates.length > 0) mockLines.set(id, coordinates);
       return null;
     },
   };
@@ -199,7 +202,7 @@ test('a switch shows the points as received', async () => {
   expect(mockLines.get('moved')).toEqual([[fixes[29]?.lon, fixes[29]?.lat]]);
   expect(mockLines.get('leftOut')).toHaveLength(1);
   // There and back: 2 × 2,222 m more.
-  expect(screen.getByText(/^5\.0\d km: ○ 1 left out, ● 1 moved$/)).toBeTruthy();
+  expect(screen.getByText(/^5\.0\d km: × 1 left out, ◆ 1 moved$/)).toBeTruthy();
   // The numbers stay those of the judged route.
   expect(screen.getByLabelText('Distance 0.65 kilometres')).toBeTruthy();
   await toggle(false);

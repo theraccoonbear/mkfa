@@ -131,7 +131,8 @@ export async function checkLand(tools: Tools): Promise<void> {
   ]) {
     await shows(part);
   }
-  await until('position', 100, 'web-test-position-phone');
+  // The dot of the kit's symbol covers 92 px², its edge included.
+  await until('position', 60, 'web-test-position-phone');
   await outlined();
   assert.equal(asked.length, 4, 'one lookup asks each source for the layer and for the place');
   assert.deepEqual(pointOf(asked.find((form) => pointOf(form)) ?? ''), { x: lon, y: lat });
@@ -142,7 +143,7 @@ export async function checkLand(tools: Tools): Promise<void> {
     'only the area is kept',
   );
   await size(1280, 800);
-  await until('position', 100, 'web-test-position-desktop');
+  await until('position', 60, 'web-test-position-desktop');
 
   // The last place looked at, where only the parcel data has an entry, in both states.
   await openAt(LANDMARKS.capitol, 'nothing');

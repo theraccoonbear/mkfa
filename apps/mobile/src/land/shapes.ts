@@ -3,6 +3,7 @@ import type { Outline } from '@mkfa/core/land';
 import { circle } from '../geo';
 import type { Position } from './position';
 import { colours } from '../colours';
+import { positionCircles } from '../mapStyle';
 
 // Without types of MapLibre's: the browser and the apps have different versions of them.
 const only = (kind: string): ['==', ['get', string], string] => ['==', ['get', 'kind'], kind];
@@ -67,18 +68,7 @@ export const placeLayers = (source: string) => [
       'circle-stroke-width': 4,
     },
   },
-  {
-    id: 'position',
-    type: 'circle' as const,
-    source,
-    filter: only('position'),
-    paint: {
-      'circle-radius': 7,
-      'circle-color': colours.publicLandBlue,
-      'circle-stroke-color': colours.white,
-      'circle-stroke-width': 2,
-    },
-  },
+  ...positionCircles.map((layer) => ({ ...layer, source, filter: only('position') })),
 ];
 
 const feature = (kind: string, geometry: GeoJSON.Geometry): GeoJSON.Feature => ({

@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import {
   adb,
   APP,
+  coloured,
   drawn,
   instrument,
   kill,
@@ -29,6 +30,8 @@ const work = join(import.meta.dirname, '../../../build/emulator');
 const EXPORTS = `/data/data/${APP}/cache/gpx-export`;
 const START = Date.UTC(2026, 6, 1, 12);
 const STEP = 1.5;
+const RASPBERRY = [0xa6, 0x1e, 0x4d];
+const NEAR_BLACK = [0x21, 0x25, 0x29];
 const geoid = await loadGeoid();
 
 /** A straight walk of 1.5 m/s in Devil's Lake State Park, one point a second: computed, not recorded. */
@@ -162,10 +165,20 @@ test('wrong positions are left out, and a switch shows them', async () => {
   await add(900, {}, flawed);
   await see(`Distance ${kilometres(900)} kilometres|${kilometres(900)} km`);
   await see('12 of 900 points corrected');
-  await drawn('judged', 'any');
+  const { left, top, right, bottom } = await drawn('judged', 'any');
+  // The walk goes up to the right. The triangle is raspberry, the square near-black.
+  await until('the symbols of the start and the end', async () => {
+    const start = await coloured([left - 40, bottom - 40, left + 20, bottom + 30], RASPBERRY);
+    const end = await coloured([right - 20, top - 30, right + 50, top + 20], NEAR_BLACK);
+    return start > 200 && end > 400;
+  });
+  // The 12 points lie below the walk.
+  const aside = [200, 300, 500, 575] as const;
+  assert.equal(await coloured(aside, NEAR_BLACK), 0);
   await tap('Show the points as received');
-  await see('.* km: ○ 0 left out, ● 12 moved');
+  await see('.* km: × 0 left out, ◆ 12 moved');
   await see(`Distance ${kilometres(900)} kilometres|${kilometres(900)} km`);
+  await until('the edges of the diamonds', async () => (await coloured(aside, NEAR_BLACK)) > 30);
   await drawn('received', 'any');
   const rows = await storedFixes();
   assert.deepEqual(

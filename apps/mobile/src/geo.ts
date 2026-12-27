@@ -18,6 +18,13 @@ export const toMultiPoint = (points: readonly LatLon[]): GeoJSON.MultiPoint => (
   coordinates: points.filter(isValidLatLon).map(({ lat, lon }) => [lon, lat]),
 });
 
+/** The last point, and the first if that is another one. */
+export function ends(stretches: readonly (readonly LatLon[])[]) {
+  const first = stretches.find((stretch) => stretch.length > 0)?.[0];
+  const last = stretches.at(-1)?.at(-1);
+  return { first: first === last ? undefined : first, last };
+}
+
 /** West, south, east, north. Not meant for routes that cross the antimeridian. */
 export function bounds(route: readonly LatLon[]): [number, number, number, number] {
   let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
