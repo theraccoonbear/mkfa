@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
 
 /** Temporary: tells apart why images are missing on the emulator (#138). To be reverted. */
 function Probe({ center: [lon, lat] }: { center: [number, number] }) {
-  const at = (x: number): object => ({ 'icon-offset': [x, 60], 'icon-allow-overlap': true });
+  const at = (x: number) => ({ 'icon-offset': [x, 60], 'icon-allow-overlap': true }) as const;
   const asset = SYMBOL_PNGS['route-end'] as unknown as string;
   return (
     <>
@@ -366,8 +366,8 @@ function Probe({ center: [lon, lat] }: { center: [number, number] }) {
         data={{
           type: 'LineString',
           coordinates: [
-            [lon - 0.003, lat - 0.0015],
-            [lon + 0.003, lat - 0.0015],
+            [lon - 0.003, lat - 0.003],
+            [lon + 0.003, lat - 0.003],
           ],
         }}
       >
