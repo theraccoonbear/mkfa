@@ -8,18 +8,19 @@
 set -euo pipefail
 [ "$#" -eq 2 ] || { echo "usage: scripts/web-test.sh BASE_PATH BACKEND" >&2; exit 2; }
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
+. "$ROOT/scripts/engine.sh"
 node=$("$ROOT/scripts/pull-image.sh" "$(cat "$ROOT/node.ref")")
 image=$("$ROOT/scripts/pull-image.sh" "$(cat "$ROOT/docker/headless-shell.ref")")
 
-browser=$(docker run --detach --init --network none --memory 2g --cpus 2 --shm-size 512m "$image")
-trap 'docker rm --force "$browser" >/dev/null' EXIT
+browser=$(engine run --detach --init --network none --memory 2g --cpus 2 --shm-size 512m "$image")
+trap 'engine rm --force "$browser" >/dev/null' EXIT
 run() { # TEST ARG...
-    docker run --rm --init --network "container:$browser" --user "$(id -u):$(id -g)" \
-        -v "$ROOT:$ROOT" -w "$ROOT" -e HOME="$ROOT/build/home" \
+    engine run --rm --init --network "container:$browser" --user "$(id -u):$(id -g)" ${ENGINE_RUN[@]+"${ENGINE_RUN[@]}"} \
+        -v "$(volume "$ROOT" "$ROOT")" -w "$ROOT" -e HOME="$ROOT/build/home" \
         "$node" timeout 180 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
         "apps/mobile/web-test/$1" "${@:2}" </dev/null
 }
 if ! { run page.ts build/web "$1" && run sign-in.ts build/web build/web-sign-in "$1" "$2"; }; then
-    docker logs "$browser" 2>&1 | tail -n 30 >&2
+    engine logs "$browser" 2>&1 | tail -n 30 >&2
     exit 1
 fi
