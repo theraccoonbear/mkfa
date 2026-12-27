@@ -19,7 +19,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1010](1010-web-previews-on-github-pages.md) | Accepted | The live page and all previews are one GitHub Pages site, assembled again for each publication |
 | [1014](1014-sign-in-with-providers.md) | Accepted | The backend signs users in and hands the app a session of its own |
 | [1017](1017-serve-has-its-own-database-role.md) | Accepted | `migrate` creates the database role of `serve` and grants its rights |
-| [1019](1019-minnesota-parcels.md) | Accepted; turned on by the owner on 2026-12-25 | Minnesota metro parcels come from the Metropolitan Council's regional dataset |
+| [1019](1019-minnesota-parcels.md) | Accepted; turned on by the owner on 2026-12-25; all seven counties from 2026-12-27 | Minnesota metro parcels come from the Metropolitan Council's regional dataset |
 | [1024](1024-images-from-the-first-registry-that-answers.md) | Accepted | Images come by digest from the first registry that answers |
 | [1032](1032-the-route-without-the-map.md) | Accepted | Without the tile server the route is drawn on a style of the app's own |
 | [1036](1036-egm2008-on-a-20-minute-grid.md) | Accepted | Sea level from EGM2008 on a 20' grid that ships with the app |
