@@ -8,7 +8,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [0001](0001-typescript-with-a-native-recorder.md) | Accepted | TypeScript everywhere except a native GPS recorder |
 | [0002](0002-land-lookup-through-the-backend.md) | Accepted, with an exception for the browser build in ADR-1058 and for the Android app in ADR-1094 | Land and owner lookups go through the backend, and no match is "unknown" |
 | [0003](0003-merge-gate-in-the-script.md) | Accepted | The merge gate lives in the merge script, not in repository settings |
-| [0004](0004-containers-for-development-and-deployment.md) | Accepted | Containers for development and deployment |
+| [0004](0004-containers-for-development-and-deployment.md) | Accepted; docker or podman, with the checkout relabeled under SELinux, by ADR-1128 | Containers for development and deployment |
 | [1002](1002-moving-time-and-elevation-noise.md) | Accepted; the climb of a recording is that of the ground, with a threshold of 3 m, by ADR-1110 | Moving time from a 15 s window, elevation gain between turning points |
 | [1003](1003-gpx-with-a-reader-of-our-own.md) | Accepted | GPX is read with a small strict XML reader of our own |
 | [1004](1004-openfreemap-and-a-generated-android-project.md) | Accepted | OpenFreeMap for tiles, and an Android project generated in a pinned image |
@@ -39,4 +39,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1110](1110-climb-from-the-ground.md) | Accepted | Climb and profile use the height of the ground from terrain tiles |
 | [1114](1114-offline-maps.md) | Accepted | The map of an area is kept in MapLibre's offline store, with a style of its own |
 | [1119](1119-following-a-route.md) | Accepted | A followed route is matched step by step along itself, and being off it takes 40 m for 30 s |
+| [1128](1128-docker-or-podman.md) | Accepted | The scripts use docker or podman, and relabel the checkout under SELinux |
 <!-- adr-index:end -->

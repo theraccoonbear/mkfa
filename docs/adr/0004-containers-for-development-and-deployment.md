@@ -1,11 +1,11 @@
 # ADR-0004: Containers for development and deployment
 
-- **Status:** Accepted
+- **Status:** Accepted; docker or podman, with the checkout relabeled under SELinux, by ADR-1128
 - **Date:** 2026-12-24
 
 ## Context
 
-The development host has an old Node and should need nothing beyond Docker. The backend's host is not chosen yet, so nothing may depend on one provider.
+The development host has an old Node and should need nothing beyond Docker (docker or podman since ADR-1128). The backend's host is not chosen yet, so nothing may depend on one provider.
 
 ## Decision
 
