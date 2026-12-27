@@ -14,4 +14,11 @@ The SVGs are the sources. They are copied from the kit unchanged, with shorter f
 
 | File | Kit file | Used in |
 | --- | --- | --- |
+| `map-symbols/sheet.svg` | `05_map_symbols/mkfa_step5_map_symbols.svg` | source of the five below, split by `make symbols` (ADR-1139) |
+| `map-symbols/01-current-position.svg` | from the sheet | `positionCircles` in `apps/mobile/src/mapStyle.ts`, drawn as circles |
+| `map-symbols/02-start-point.svg` | from the sheet | `apps/mobile/assets/map/route-start.png` at 1x, 2x and 3x, `apps/mobile/src/mapSymbols.ts` |
+| `map-symbols/03-end-point.svg` | from the sheet | `route-end.png`, `mapSymbols.ts` |
+| `map-symbols/04-corrected-gps-point.svg` | from the sheet | `fix-corrected.png`, `mapSymbols.ts` |
+| `map-symbols/05-left-out-gps-point.svg` | from the sheet | `fix-left-out.png`, `mapSymbols.ts` |
+| `map-symbols/terrain-test.svg` | `05_map_symbols/mkfa_step5_map_symbols_terrain_test.svg` | reference only: the symbols on three grounds |
 | `illustrations/project-banner.svg` | `06_illustrations_and_banner/mkfa_step6_03_project_banner.svg` | top of the [README](../../README.md) |
