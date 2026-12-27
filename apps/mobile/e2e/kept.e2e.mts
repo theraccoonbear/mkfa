@@ -132,10 +132,10 @@ test('without a connection it is drawn after a restart, with letters and icons',
   await assert.rejects(see('Parts of the map are not available\\.|The map is not available\\.'));
 });
 
-test('a kept map can be deleted', async () => {
+test('the offline maps screen draws it without a connection, and deletes it', async () => {
   await tap('Offline maps');
   await see('No answer from the map server\\. Is there a connection\\?');
-  await screenshot('kept-list-offline');
+  await drawn('kept-list-offline');
   await tap('Delete this map');
   await tap('Delete');
   await see('A kept map also shows without a signal, .*');
