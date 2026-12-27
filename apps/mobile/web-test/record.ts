@@ -36,7 +36,10 @@ export async function checkRecorder({
   press: (label: string) => Promise<unknown>;
   labels: string;
   becomes: (expression: string, expected: unknown, what: string, seconds?: number) => Promise<void>;
-  look: (name: string, mapOnly?: boolean) => Promise<{ route: number; parcel: number }>;
+  look: (
+    name: string,
+    mapOnly?: boolean,
+  ) => Promise<{ route: number; parcel: number; position: number }>;
   /** The form of every request to the land services. */
   asked: readonly string[];
   /** Whether the map, the terrain and the land services answer. */
@@ -163,6 +166,61 @@ export async function checkRecorder({
     assert.match(file.app.commit, /^[0-9a-f]{40}(-dirty)?$/, 'the build knows its commit');
   };
 
+  /** The file that was opened, a kilometre straight on, is followed by another recording. */
+  const checkFollowing = async () => {
+    await size(390, 844);
+    await press('Follow this route');
+    await becomes(says('Route of 1.00 km'), true, 'the route is chosen');
+    for (let tries = 0; (await look('web-test-follow-chosen', true)).position < 500; tries++) {
+      assert.ok(tries < 40, 'the whole route is on the map before Start');
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    await look('web-test-follow-chosen');
+    await place(0);
+    await press('Start');
+    await arrives(0);
+    await walk(0, 300);
+    await becomes(says('0.70 km left'), true, 'the distance left');
+    // Loaded again, as if the browser had ended.
+    await load();
+    await becomes(says('0.70 km left'), true, 'the route is still followed');
+    await place(300);
+    await press('Resume');
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const both = await look('web-test-follow');
+    assert.ok(
+      both.route > 200 && both.position > 200,
+      `both are on the map: ${JSON.stringify(both)}`,
+    );
+
+    // At a right angle away from it, at the same pace.
+    const corner = at(300);
+    for (let aside = STEP; aside <= 4 * STEP; aside += STEP) {
+      const { lat2, lon2 } = WGS84.Direct(corner.latitude, corner.longitude, 150, aside);
+      await page.evaluate(`sessionStorage.walkTime = ${began + ((300 + aside) / STEP) * STEP_MS}`);
+      await page.send('Emulation.setGeolocationOverride', {
+        ...{ latitude: lat2, longitude: lon2, accuracy: 5 },
+      });
+      await becomes(`${fixes}.then((all) => all.at(-1)?.lat)`, lat2, `${aside} m aside is stored`);
+    }
+    await becomes(says('200 m from the route'), true, 'off the route');
+    await look('web-test-follow-away');
+    await press('Stop following');
+    await becomes(says('from the route'), false, 'one tap ends it');
+    await press('Stop');
+    await becomes(labels, ['Start', 'Recordings', 'Map'], 'stopped');
+    await press('Recordings');
+    await press('kilometres');
+    await press('Delete recording');
+    await press('Delete');
+    await becomes(
+      `${labels}.filter((label) => label.includes('kilometres')).length`,
+      1,
+      'the file is left',
+    );
+    await press('kilometres');
+  };
+
   await size(390, 844);
   await allow('denied');
   await place(0);
@@ -225,9 +283,10 @@ export async function checkRecorder({
   await mouse('mousePressed', 100);
   for (let x = 120; x <= 260; x += 20) await mouse('mouseMoved', x);
   await mouse('mouseReleased', 260);
-  await becomes(`${labels}.includes('Follow')`, true, 'moved by hand');
-  await press('Follow');
-  await becomes(`${labels}.includes('Follow')`, false, 'it follows again');
+  await becomes(`${labels}.includes('My position')`, true, 'moved by hand');
+  await look('web-test-recorder-moved');
+  await press('My position');
+  await becomes(`${labels}.includes('My position')`, false, 'it follows again');
 
   // It goes on under the map, and the list leads back to it.
   await press('Map');
@@ -289,7 +348,7 @@ export async function checkRecorder({
   await press('kilometres');
   await becomes(
     labels,
-    ['Back', 'Download as GPX', 'Download raw data', 'Delete recording'],
+    ['Back', 'Follow this route', 'Download as GPX', 'Download raw data', 'Delete recording'],
     'the recording',
   );
   await becomes(profile, true, 'it has a profile without any altitude, by the ground');
@@ -325,7 +384,7 @@ export async function checkRecorder({
   await press('Add to recordings');
   await becomes(
     labels,
-    ['Back', 'Download as GPX', 'Download raw data', 'Delete recording'],
+    ['Back', 'Follow this route', 'Download as GPX', 'Download raw data', 'Delete recording'],
     'it is added',
   );
   await load('#/recordings');
@@ -335,6 +394,7 @@ export async function checkRecorder({
     'it is there after a reload',
   );
   await press('kilometres');
+  await checkFollowing();
   await press('Delete recording');
   await press('Delete');
   await becomes(`${fixes}.then((all) => all.length)`, 0, 'it is deleted');

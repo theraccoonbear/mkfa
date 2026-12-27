@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests of scripts/pull-image.sh, and of its use by scripts/dev.sh,
-# scripts/android.sh and scripts/compose.sh, with a stand-in docker on PATH. The stand-in knows the
+# scripts/android.sh and scripts/compose.sh, with a stand-in docker on PATH, which scripts/engine.sh chooses. The stand-in knows the
 # images listed in $STUB_IMAGES, serves pulls from the registries matching
 # $STUB_SERVES, refuses the others, and logs every call. sleep only logs.
 set -uo pipefail

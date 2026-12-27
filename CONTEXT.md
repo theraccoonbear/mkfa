@@ -13,6 +13,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `apps/mobile/modules/recorder` | The recorder: Kotlin module (ADR-1005), the one for the browser (ADR-1059), their TypeScript interface and the stand-in for platforms without one |
 | `apps/mobile/src/land` | First screen in the browser and on Android: the map, and whether a place is public land and who owns it (ADR-1058, ADR-1094); the parcel around the position while recording (ADR-1083) |
 | `apps/mobile/src/history` | List of recordings, their summaries, the statistics of one (ADR-1041), and made-up examples (ADR-1040, ADR-1059) |
+| `apps/mobile/src/follow` | Following the route of a recording while another one is made (ADR-1119) |
 | `apps/mobile/src/gpx` | Sharing a recording as a GPX file or as raw data (ADR-1076), and opening a GPX file (ADR-1042) |
 | `apps/mobile/e2e` | Tests of the recorder, the history, GPX files, the map, the land lookup and the climb on an emulator, and the stand-ins for the tile servers and the land services that the tests of all platforms use |
 | `server` | Fastify backend, its image and SQL migrations (ADR-1007) |
@@ -22,7 +23,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `tools/ios` | Versions of the iOS toolchain (ADR-1006) |
 | `tools/cloudflare-fit` | Measures the backend's work in Cloudflare's runtime (ADR-1055) |
 | `tools/cloudflare-trial` | Deploys that work to Cloudflare's free plan, measures it there and removes it (ADR-1055) |
-| `scripts` | Image pulls, dev and Android containers, iOS build and simulator check, compose, stack test, merge, CI gate, web test, Pages site and comments, ADR index, worktree cleanup |
+| `scripts` | Container engine (ADR-1128), image pulls, dev and Android containers, iOS build and simulator check, compose, stack test, merge, CI gate, web test, Pages site and comments, ADR index, worktree cleanup |
 | `docs/adr` | Decisions |
 
 ## Vocabulary
@@ -32,6 +33,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Ground**: the height of the terrain under the judged route, from tiles; climb, descent and the profile use it, or the altitudes by GPS while it is not there (ADR-1110).
 - **Judgement**: whether a fix is kept, moved to an estimated position or left out, and why. Calculated from the stored fixes, which never change (ADR-1074). The **judged route** is what is drawn and calculated with, smoothed (ADR-1099); files hold the received points.
 - **Route**: the ordered points of one recording. Private by default.
+- **Followed route**: the judged route of a finished recording, shown under the one being recorded. **Progress** is the distance left along it, or the distance to it for who is off it (ADR-1119).
 - **Recorder**: the native module that writes points to on-device storage (ADR-0001, ADR-1005), or what does it in the browser while the page is open (ADR-1059).
 - **Segment**: a part of a recording between start, pause, resume and interruptions. A recording is **interrupted** when it is unfinished but nothing is being recorded. An imported recording has the track segments of its file (ADR-1042).
 - **Stretch**: fixes of one segment without a gap of more than 15 s, or of any length when imported; only these are drawn and measured.

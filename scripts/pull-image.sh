@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Make an image pinned by digest available locally and print the reference to
 # use for it. Anonymous pulls are limited per address, so the registries that
-# serve the same images are tried in turn (ADR-1024). Docker verifies the
+# serve the same images are tried in turn (ADR-1024). The engine verifies the
 # digest, so it does not matter which one answers.
 #
 # An image is known locally only under the registry it was pulled from: use the
@@ -12,6 +12,8 @@ set -euo pipefail
 [[ $# -eq 1 && $1 =~ ^([a-z0-9][a-z0-9._/-]*)@(sha256:[0-9a-f]{64})$ ]] ||
     { echo "usage: scripts/pull-image.sh REPOSITORY@sha256:DIGEST" >&2; exit 2; }
 repo=${BASH_REMATCH[1]} digest=${BASH_REMATCH[2]}
+# shellcheck source-path=SCRIPTDIR
+. "$(dirname "$0")/engine.sh"
 for registry in public.ecr.aws/docker mirror.gcr.io docker.io; do repo=${repo#"$registry/"}; done
 case $repo in
     library/*) registries=(public.ecr.aws/docker mirror.gcr.io docker.io) ;;
@@ -21,7 +23,7 @@ case $repo in
 esac
 
 for registry in "${registries[@]}"; do
-    if docker image inspect "$registry/$repo@$digest" >/dev/null 2>&1; then
+    if engine image inspect "$registry/$repo@$digest" >/dev/null 2>&1; then
         echo "$registry/$repo@$digest"
         exit
     fi
@@ -29,7 +31,7 @@ done
 for wait in 0 10 30 60; do
     sleep "$wait"
     for registry in "${registries[@]}"; do
-        if docker pull -q "$registry/$repo@$digest" >&2; then
+        if engine pull -q "$registry/$repo@$digest" >&2; then
             echo "$registry/$repo@$digest"
             exit
         fi

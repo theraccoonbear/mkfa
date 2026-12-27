@@ -87,7 +87,7 @@ result "the command gets the pinned tools" "$ok"
 
 # --- ios-smoke.sh: the app is a sleep of $STUB_LIVES seconds; the screen reads
 # $STUB_SCREEN, and $STUB_LATER once the tile server runs; the readings whose
-# numbers are in $STUB_MISREAD give something else
+# numbers are in $STUB_MISREAD give something else, and those in $STUB_BARE have no route yet
 printf '#!/bin/sh\n' | stub openssl
 stub node <<'STUB'
 #!/bin/sh
@@ -104,6 +104,7 @@ case "$*" in
 #!/bin/sh
 echo >>"$STUB_LOG.readings"
 case " $STUB_MISREAD " in *" $(($(wc -l <"$STUB_LOG.readings"))) "*) echo misread; exit ;; esac
+case " $STUB_BARE " in *" $(($(wc -l <"$STUB_LOG.readings"))) "*) echo "$STUB_SCREEN" | sed 's/^route .*/route 0 1200 2600 0 0/'; exit ;; esac
 [ -e "$STUB_LOG.server" ] && echo "$STUB_LATER" || echo "$STUB_SCREEN"
 OCR
         chmod +x "$5"
@@ -117,11 +118,11 @@ OCR
     "simctl io"*) echo png >"$5" ;;
 esac
 STUB
-smoke() { # NAME LIVES SCREEN WANT TEXT [LATER] [MISREAD]
+smoke() { # NAME LIVES SCREEN WANT TEXT [LATER] [MISREAD] [BARE] [LIMIT]
     : >"$STUB_LOG"
     rm -f "$STUB_LOG.server" "$STUB_LOG.readings"
-    SIM_DEVICE=d SIM_RUNTIME=r MKFA_SMOKE_LIMIT=4 MKFA_SMOKE_STAY=3 \
-        MKFA_SMOKE_OUT=$T/out MKFA_SMOKE_LOGS=$T/logs STUB_LIVES=$2 STUB_SCREEN=$3 STUB_LATER=${6:-} STUB_MISREAD=${7:-} \
+    SIM_DEVICE=d SIM_RUNTIME=r MKFA_SMOKE_LIMIT=${9:-4} MKFA_SMOKE_STAY=3 \
+        MKFA_SMOKE_OUT=$T/out MKFA_SMOKE_LOGS=$T/logs STUB_LIVES=$2 STUB_SCREEN=$3 STUB_LATER=${6:-} STUB_MISREAD=${7:-} STUB_BARE=${8:-} \
         "$ROOT/scripts/ios-smoke.sh" app.zip >"$T/smoke" 2>&1
     status=$?
     [ "$status" -eq "$4" ] && grep -q "$5" "$T/smoke" && [ -s "$T/out/screenshot.png" ] &&
@@ -137,6 +138,7 @@ smoke "a label that is misread once passes" 20 "$offline" 0 "picture 1: misread"
 result "the misread picture is kept" "$ok"
 smoke "a label that goes away fails" 20 "$offline" 1 "the distance label is gone" "$online" "2 3 4"
 smoke "an app without the route fails" 20 $'12.34 km\nThe map is not available.\nroute 0 1200 2600 0 0' 1 "no route without"
+smoke "a route that is drawn long after the label passes" 20 "$offline" 0 "ok: the map appeared" "$online" "" "1 2 3" 15
 smoke "an app that does not mention the missing map fails" 20 "$route" 1 "nothing says"
 smoke "an app that never shows the map fails" 20 "$offline" 1 "no map after" "$offline"
 smoke "an app that moves the route fails" 20 "$offline" 1 "the route moved" "${online/300/340}"
