@@ -15,6 +15,7 @@ script-test: $(DEPS)
 	scripts/ci-gate-test.sh
 	scripts/merge-pr-test.sh
 	scripts/pull-image-test.sh
+	scripts/engine-test.sh
 	scripts/gradle-retry-test.sh
 	scripts/ios-test.sh
 	scripts/pages-test.sh

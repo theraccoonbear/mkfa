@@ -6,6 +6,7 @@
 # Usage: scripts/stack-test.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. scripts/engine.sh
 
 COMPOSE_PROJECT_NAME=mkfa-test-$$-$(date +%s)
 MKFA_IMAGE=$COMPOSE_PROJECT_NAME
@@ -28,9 +29,9 @@ cleanup() {
         compose logs --no-color --tail 60 >&2 || true
     fi
     compose down --volumes --remove-orphans --timeout 10 >/dev/null 2>&1 || status=1
-    docker image rm "$MKFA_IMAGE" >/dev/null 2>&1 || true
+    engine image rm "$MKFA_IMAGE" >/dev/null 2>&1 || true
     rm -rf "$scratch"
-    left=$(docker ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME")
+    left=$(engine ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME")
     [ -z "$left" ] || { echo "stack-test: containers left behind: $left" >&2; status=1; }
     exit "$status"
 }
@@ -47,7 +48,7 @@ lacks() { # NAME TEXT PATTERN
     if grep -qE -- "$3" <<<"$2"; then echo "FAIL $1: '$3' found"; exit 1; else echo "ok   $1"; fi
 }
 get() { # PATH: status and body, from inside the server container
-    docker exec "$server" node -e '
+    engine exec "$server" node -e '
         fetch("http://127.0.0.1:3000" + process.argv[1], { headers: { authorization: "Bearer SECRETTOKEN" } })
             .then(async (r) => console.log(r.status, await r.text()))' "$1"
 }
@@ -61,28 +62,28 @@ eventually() { # NAME EXPECTED PATH
 }
 database_accepts() { # NAME SECONDS: waits until the database takes connections, while it is running
     local end=$((SECONDS + $2)) said
-    until said=$(docker exec "$db" pg_isready -h 127.0.0.1 -U mkfa 2>&1); do
-        if [ "$(docker inspect "$db" --format '{{.State.Running}}')" != true ]; then
+    until said=$(engine exec "$db" pg_isready -h 127.0.0.1 -U mkfa 2>&1); do
+        if [ "$(engine inspect "$db" --format '{{.State.Running}}')" != true ]; then
             echo "FAIL $1: the database has stopped"
             exit 1
         fi
         if [ "$SECONDS" -ge "$end" ]; then
             echo "FAIL $1: not within $2 s, pg_isready says '$said', the log ends with:"
-            docker logs --tail 5 "$db" 2>&1
+            engine logs --tail 5 "$db" 2>&1
             exit 1
         fi
         sleep 1
     done
     echo "ok   $1"
 }
-sql() { docker exec "$db" psql -U mkfa -d "${2:-mkfa}" -v ON_ERROR_STOP=1 -Atc "$1"; }
-serve_sql() { docker exec "$db" psql -U mkfa_serve -d mkfa -v ON_ERROR_STOP=1 -Atc "$1" 2>&1; }
+sql() { engine exec "$db" psql -U mkfa -d "${2:-mkfa}" -v ON_ERROR_STOP=1 -Atc "$1"; }
+serve_sql() { engine exec "$db" psql -U mkfa_serve -d mkfa -v ON_ERROR_STOP=1 -Atc "$1" 2>&1; }
 connected() { sql 'select distinct usename from pg_stat_activity where client_addr is not null'; }
 refused() { # NAME SQL: the role of the server may not run it
     has "serve cannot $1" "$(serve_sql "$2" || true)" '^ERROR: +(permission denied|must be owner)'
 }
 login() { # USER PASSWORD [DATABASE]: over the network, as the server connects
-    docker exec -w /app/server -e PGUSER="$1" -e PGPASSWORD="$2" -e PGDATABASE="${3:-mkfa}" "$server" node -e '
+    engine exec -w /app/server -e PGUSER="$1" -e PGPASSWORD="$2" -e PGDATABASE="${3:-mkfa}" "$server" node -e '
         import("postgres").then(async ({ default: postgres }) => {
             const sql = postgres({ max: 1 });
             const [row] = await sql`select current_user as name`.catch((error) => [{ name: error.code }]);
@@ -103,7 +104,7 @@ ungranted() { # ROLE [DATABASE]
 }
 
 compose build --quiet
-echo "image size: $(docker image inspect "$MKFA_IMAGE" --format '{{.Size}}') bytes"
+echo "image size: $(engine image inspect "$MKFA_IMAGE" --format '{{.Size}}') bytes"
 
 if out=$(POSTGRES_PASSWORD='' compose config 2>&1); then
     echo "FAIL no password is accepted"
@@ -115,13 +116,13 @@ if out=$(SERVE_PASSWORD='' compose config 2>&1); then
     exit 1
 fi
 has "a missing server password is refused" "$out" SERVE_PASSWORD
-if out=$(docker run --rm -e PGHOST=db -e PGUSER=a -e PGPASSWORD=a -e PGDATABASE=a -e SERVE_USER=b \
+if out=$(engine run --rm -e PGHOST=db -e PGUSER=a -e PGPASSWORD=a -e PGDATABASE=a -e SERVE_USER=b \
     "$MKFA_IMAGE" migrate 2>&1); then
     echo "FAIL migrate starts without a password for the server"
     exit 1
 fi
 has "migrate names the missing password" "$out" 'not set: SERVE_PASSWORD'
-if out=$(docker run --rm "$MKFA_IMAGE" 2>&1); then
+if out=$(engine run --rm "$MKFA_IMAGE" 2>&1); then
     echo "FAIL the image starts without configuration"
     exit 1
 fi
@@ -150,7 +151,7 @@ check "the server connects as its own role" mkfa_serve "$(connected)"
 check "its password works over the network" mkfa_serve "$(login mkfa_serve "$SERVE_PASSWORD")"
 check "a wrong password is refused" 28P01 "$(login mkfa_serve wrong)"
 lacks "the server does not know the administrator's password" \
-    "$(docker inspect "$server" --format '{{.Config.Env}}')" "${POSTGRES_PASSWORD%%/*}"
+    "$(engine inspect "$server" --format '{{.Config.Env}}')" "${POSTGRES_PASSWORD%%/*}"
 check "the role has no attributes" f "$(sql "select rolsuper or rolcreaterole or rolcreatedb or rolreplication
     or rolbypassrls from pg_roles where rolname = 'mkfa_serve'")"
 check "the role owns nothing" 0 "$(sql "select count(*) from pg_shdepend
@@ -211,22 +212,22 @@ check "every table has its grants there" '' "$(ungranted managed_serve managed)"
 check "the role can create nothing there" f "$(sql "select has_schema_privilege('managed_serve', 'public', 'create')
     or has_database_privilege('managed_serve', 'managed', 'create, temporary')" managed)"
 
-check "the service is not root" 1000 "$(docker exec "$server" stat -c %u /proc/1)"
-check "the image is not root" 1000:1000 "$(docker image inspect "$MKFA_IMAGE" --format '{{.Config.User}}')"
-check "packages/core loads in the image" function "$(docker exec -w /app/server "$server" node -e '
+check "the service is not root" 1000 "$(engine exec "$server" stat -c %u /proc/1)"
+check "the image is not root" 1000:1000 "$(engine image inspect "$MKFA_IMAGE" --format '{{.Config.User}}')"
+check "packages/core loads in the image" function "$(engine exec -w /app/server "$server" node -e '
     import("@mkfa/core").then((core) => console.log(typeof core.distance))')"
-has "the port is published on loopback only" "$(docker port "$server" 3000)" '^127\.0\.0\.1:[0-9]+$'
+has "the port is published on loopback only" "$(engine port "$server" 3000)" '^127\.0\.0\.1:[0-9]+$'
 
 # With the 10 s that Docker gives by default a busy disk makes this a crash.
-docker stop --timeout 120 "$db" >/dev/null
-check "the database stops cleanly" 0 "$(docker inspect "$db" --format '{{.State.ExitCode}}')"
+engine stop --timeout 120 "$db" >/dev/null
+check "the database stops cleanly" 0 "$(engine inspect "$db" --format '{{.State.ExitCode}}')"
 eventually "not ready without the database" '503 {"status":"database"}' /readyz
 check "live without the database" '200 {"status":"ok"}' "$(get /livez)"
-docker start "$db" >/dev/null
+engine start "$db" >/dev/null
 eventually "ready again with the database" '200 {"status":"ok"}' /readyz
 
 post() { # BODY: status and body of a land lookup, from inside the server container
-    docker exec "$server" node -e '
+    engine exec "$server" node -e '
         fetch("http://127.0.0.1:3000/land/lookup", { method: "POST", body: process.argv[1],
             headers: { "content-type": "application/json" } })
             .then(async (r) => console.log(r.status, await r.text()))' "$1"
@@ -236,9 +237,9 @@ check "a land lookup answers" '200 {"sources":[]}' "$(post '{"lat":43.0747,"lon"
 check "a land lookup needs a point" '400 {"error":"Bad Request"}' "$(post '{"lat":43.0747}')"
 
 check "unknown path" '404 {"error":"Not Found"}' "$(get '/nowhere?lat=43.0747&lon=-89.3841')"
-docker stop "$server" >/dev/null
-check "SIGTERM exits cleanly" 0 "$(docker inspect "$server" --format '{{.State.ExitCode}}')"
-logs=$(docker logs "$server" 2>&1)
+engine stop "$server" >/dev/null
+check "SIGTERM exits cleanly" 0 "$(engine inspect "$server" --format '{{.State.ExitCode}}')"
+logs=$(engine logs "$server" 2>&1)
 has "shutdown completes" "$logs" '"msg":"stopped"'
 has "requests are logged" "$logs" '"statusCode":404'
 lacks "no position in the logs" "$logs" '43\.07|89\.38'
@@ -265,7 +266,7 @@ check "the old password is refused" 28P01 "$(login mkfa_serve "$first_serve_pass
 logs=$(compose logs --no-color 2>&1)
 has "the database logged the change" "$logs" 'alter role mkfa_serve'
 lacks "no server password in any log" "$logs" "${SERVE_PASSWORD%%/*}|${first_serve_password%%/*}"
-lacks "no password in the image" "$(docker image inspect "$MKFA_IMAGE"; docker history --no-trunc "$MKFA_IMAGE")" \
+lacks "no password in the image" "$(engine image inspect "$MKFA_IMAGE"; engine history --no-trunc "$MKFA_IMAGE")" \
     "PASSWORD|${SERVE_PASSWORD%%/*}|${first_serve_password%%/*}"
 
 # Signing in (ADR-1014). A stand-in answers at the real host names of the
@@ -273,8 +274,9 @@ lacks "no password in the image" "$(docker image inspect "$MKFA_IMAGE"; docker h
 check "no provider is offered without keys" '200 {"providers":[]}' "$(get /auth/providers)"
 hosts='accounts.google.com oauth2.googleapis.com www.googleapis.com www.facebook.com graph.facebook.com github.com api.github.com'
 mkdir "$scratch/tls"
-docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD/$scratch/tls:/tls" --entrypoint openssl \
-    "$(docker inspect "$db" --format '{{.Config.Image}}')" \
+engine run --rm --network none --user "$(id -u):$(id -g)" ${ENGINE_RUN[@]+"${ENGINE_RUN[@]}"} \
+    -v "$(volume "$PWD/$scratch/tls" /tls)" --entrypoint openssl \
+    "$(engine inspect "$db" --format '{{.Config.Image}}')" \
     req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=stand-in \
     -addext "subjectAltName=$(printf 'DNS:%s\n' $hosts | paste -sd,)" \
     -keyout /tls/key.pem -out /tls/cert.pem 2>"$scratch/openssl.log" || { cat "$scratch/openssl.log"; exit 1; }
@@ -297,7 +299,7 @@ export FACEBOOK_CLIENT_ID=facebook-client FACEBOOK_CLIENT_SECRET=FACEBOOK-SECRET
 export GITHUB_CLIENT_ID=github-client GITHUB_CLIENT_SECRET=GITHUB-SECRET
 compose -f compose.yaml -f "$scratch/stand-in.yaml" up --detach
 server=$(compose ps -q server)
-stand_in=$(docker ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
+stand_in=$(engine ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
     --filter label=com.docker.compose.service=stand-in)
 eventually "ready with sign-in" '200 {"status":"ok"}' /readyz
 check "providers with keys are offered" '200 {"providers":["google","facebook","github"]}' "$(get /auth/providers)"
@@ -306,21 +308,21 @@ linking: 204
 account: {"providers":["github","google"]}
 both providers, unlinked at once: 204 409
 a new person, five times at once: 201 201 201 201 201'
-check "signing in through the stand-in" "$expected" "$(docker exec "$stand_in" node /test/auth/stack-sign-in.ts leave)"
+check "signing in through the stand-in" "$expected" "$(engine exec "$stand_in" node /test/auth/stack-sign-in.ts leave)"
 check "two accounts, of which one has five sessions" '2 2 6 0' "$(sql "select (select count(*) from accounts),
     (select count(*) from identities), (select count(*) from sessions),
     (select count(*) from sign_in_flows)" | tr '|' ' ')"
 sql 'delete from accounts' >/dev/null
 check "signing in again and deleting the accounts" "$expected
-deleting both accounts: 204 204" "$(docker exec "$stand_in" node /test/auth/stack-sign-in.ts)"
+deleting both accounts: 204 204" "$(engine exec "$stand_in" node /test/auth/stack-sign-in.ts)"
 check "nothing of the accounts is left" '0 0 0' "$(sql "select (select count(*) from accounts),
     (select count(*) from identities), (select count(*) from sessions)" | tr '|' ' ')"
-logs=$(docker logs "$server" 2>&1)
+logs=$(engine logs "$server" 2>&1)
 has "sign-in requests are logged by route" "$logs" '"route":"/auth/callback/:provider"'
 lacks "no code, token, name or secret in the logs" "$logs" 'CODE-|ACCESS-|NAME|EMAIL|SECRET|-client|code=|state='
 
 # Recordings (ADR-1043). Server and database are killed in the middle of an upload.
-recordings() { docker exec "$stand_in" node /test/recordings/stack-recordings.ts "$1"; }
+recordings() { engine exec "$stand_in" node /test/recordings/stack-recordings.ts "$1"; }
 # After a crash Postgres syncs its data directory before the recovery that is tested here. File by
 # file, which is the default, that took over a minute on a busy disk; in one call a few seconds.
 sql "alter system set recovery_init_sync_method = 'syncfs'" >/dev/null
@@ -330,10 +332,10 @@ for _ in $(seq 60); do
     ! grep -q sent "$scratch/begin.log" || break
     sleep 1
 done
-docker kill "$db" "$server" >/dev/null
+engine kill "$db" "$server" >/dev/null
 wait "$begin" || { cat "$scratch/begin.log"; exit 1; }
 check "an upload runs until the crash" '20 pieces sent' "$(cat "$scratch/begin.log")"
-docker start "$db" "$server" >/dev/null
+engine start "$db" "$server" >/dev/null
 database_accepts "the database recovers from the crash" 180
 eventually "ready after the crash" '200 {"status":"ok"}' /readyz
 check "the upload continues" 'missing after the crash: 24 from 20
@@ -354,10 +356,10 @@ account deleted: 204 uploads failed otherwise: 0
 afterwards: 401' "$(recordings leave)"
 check "nothing of the recordings is left" '0 0' "$(sql "select (select count(*) from recordings),
     (select count(*) from recording_pieces)" | tr '|' ' ')"
-logs=$(docker logs "$server" 2>&1; docker logs "$db" 2>&1)
+logs=$(engine logs "$server" 2>&1; engine logs "$db" 2>&1)
 has "recordings are logged by route" "$logs" '"route":"/recordings/:id/pieces/:position"'
 check "no position or time in the logs of server and database" 'true false' \
-    "$(docker exec -i "$stand_in" node /test/recordings/stack-recordings.ts traces <<<"$logs")"
+    "$(engine exec -i "$stand_in" node /test/recordings/stack-recordings.ts traces <<<"$logs")"
 lacks "no id of a recording in them" "$logs" '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
 unset AUTH_BASE_URL AUTH_REDIRECTS GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET FACEBOOK_CLIENT_ID \
     FACEBOOK_CLIENT_SECRET GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET
