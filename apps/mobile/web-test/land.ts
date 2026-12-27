@@ -169,6 +169,14 @@ export async function checkLand(tools: Tools): Promise<void> {
   await shows('Owned by EXAMPLE OWNER, according to the county parcel data.');
   assert.equal(await page.evaluate(text('Public land,')), false);
   await until('land', 300_000, 'web-test-owner');
+  // A county that withholds the owner's name.
+  await openAt(LANDMARKS.kenoshaCourthouse, 'nothing');
+  await until('land', 300_000, 'web-test-withheld');
+  await tapMiddle();
+  await shows('The county does not publish the name of the owner of this parcel.');
+  await shows('Owner: not published by the county');
+  assert.equal(await page.evaluate(text('Public land,')), false);
+  await until('land', 300_000, 'web-test-withheld');
   await openAt(LANDMARKS.lakeHarriet, 'nothing');
   await until('land', 300_000, 'web-test-unknown');
   await tapMiddle();

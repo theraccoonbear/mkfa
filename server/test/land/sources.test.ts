@@ -123,16 +123,44 @@ const parcels = (...changes: object[]) => ({
   features: changes.map((change) => ({ attributes: { ...parcel, ...change } })),
 });
 
-test('redacted, blank and padded values are absent or trimmed', async () => {
+test('blank and padded values are absent or trimmed, and a redacted name is withheld', async () => {
   const answer = parcels(
     // the words for a redacted name are those of the V12 schema documentation
     { OWNERNME1: 'NOT AVAILABLE', OWNERNME2: 'NOT AVAILABLE', LOADDATE: '2/30/2026' },
     { OWNERNME1: ' ', OWNERNME2: '  COUNTY   OF DANE ', PARCELID: '', CONAME: null },
+    { OWNERNME1: ' ', OWNERNME2: null },
   );
   const { records } = await at(wisconsinParcels(await answering(answer)), 'capitol');
   expect(records).toStrictEqual([
-    { kind: 'parcel', parcelId: '1', county: 'DANE' },
+    { kind: 'parcel', parcelId: '1', county: 'DANE', owner: { withheld: true } },
     { kind: 'parcel', owner: { names: ['COUNTY OF DANE'] }, date: '2026-03-09' },
+    // blank is missing, not withheld
+    { kind: 'parcel', parcelId: '1', county: 'DANE', date: '2026-03-09' },
+  ]);
+});
+
+test('Kenosha County withholds the owner of its courthouse', async () => {
+  const { records } = await at(wisconsinParcels(await replay()), 'kenoshaCourthouse');
+  expect(records).toStrictEqual([
+    {
+      kind: 'parcel',
+      parcelId: '12-223-31-405-100',
+      county: 'KENOSHA',
+      owner: { withheld: true },
+      date: '2026-03-09',
+    },
+  ]);
+});
+
+test('beside a withheld name the others are kept, and the parcel is not called public', async () => {
+  const answer = parcels(
+    { OWNERNME1: 'STATE OF WISCONSIN', OWNERNME2: 'not available', AUXCLASS: 'X2' },
+    { OWNERNME1: 'NOT AVAILABLE', OWNERNME2: 'DANE COUNTY' },
+  );
+  const { records } = await at(wisconsinParcels(await answering(answer)), 'capitol');
+  expect(records.map(({ owner }) => owner)).toStrictEqual([
+    { names: ['STATE OF WISCONSIN'], withheld: true },
+    { names: ['DANE COUNTY'], withheld: true },
   ]);
 });
 

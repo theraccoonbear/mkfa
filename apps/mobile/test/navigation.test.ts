@@ -15,6 +15,10 @@ test('the examples lie on the list and are not mixed with it', () => {
   expect(lineage({ name: 'example', id: 3 })).toEqual([...screens.slice(0, 2), ...examples]);
 });
 
+test('the offline maps lie on the first screen', () => {
+  expect(lineage({ name: 'kept' })).toEqual([HOME, { name: 'kept' }]);
+});
+
 test.each(['nonsense', 'recordings/', 'recordings/x', 'recordings/-1', 'recordings/1/2'])(
   'the path "%s" leads to the first screen',
   (path) => {

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import type { Week } from './dated-stand-in.mts';
 import { hasPosition } from './log.mts';
 import { HOST, land, TERRAIN_HOST } from './stand-in.mts';
 
@@ -211,9 +212,9 @@ export const airplane = (on: boolean) =>
 /**
  * Makes the device look for the tile server at its own port 443, until the next boot.
  * Only apps that start afterwards trust it. Resolves with a function that starts
- * the stand-in and resolves with one that stops it.
+ * the stand-in, with a map to be kept if a week is given, and resolves with one that stops it.
  */
-export async function standIn(directory: string): Promise<() => Promise<() => void>> {
+export async function standIn(directory: string): Promise<(week?: Week) => Promise<() => void>> {
   await run(join(import.meta.dirname, 'tile-certificate.sh'), [directory]);
   const authority = join(directory, 'ca.pem');
   const { stdout } = await run('openssl', [
@@ -239,15 +240,22 @@ export async function standIn(directory: string): Promise<() => Promise<() => vo
   // Apps get the file system that the zygote sees.
   await shell(`for pid in $(pidof zygote64 zygote); do nsenter --mount=/proc/$pid/ns/mnt -- \
     mount --bind ${work}/cacerts /apex/com.android.conscrypt/cacerts; done`);
-  return () => serveTiles(directory);
+  return (week) => serveTiles(directory, week);
 }
 
-async function serveTiles(directory: string): Promise<() => void> {
+/** What the stand-in has been asked, a line each. */
+export const asked: string[] = [];
+
+async function serveTiles(directory: string, week?: Week): Promise<() => void> {
   // Over adb, because the emulator's Wi-Fi does not come back after airplane mode.
   await adb('reverse', 'tcp:443', 'tcp:443');
   const server = spawn(
     process.execPath,
-    [join(import.meta.dirname, 'tile-server.mts'), directory],
+    [
+      join(import.meta.dirname, 'tile-server.mts'),
+      directory,
+      ...(week ? [JSON.stringify(week)] : []),
+    ],
     {
       stdio: ['ignore', 'pipe', 'inherit'],
     },
@@ -255,6 +263,7 @@ async function serveTiles(directory: string): Promise<() => void> {
   await new Promise<void>((resolve, reject) => {
     server.stdout.on('data', (text) => {
       process.stdout.write(`tile server: ${text}`);
+      asked.push(...String(text).split('\n'));
       resolve();
     });
     server.on('exit', () => reject(new Error('the tile server does not start')));

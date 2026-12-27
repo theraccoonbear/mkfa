@@ -10,11 +10,13 @@ import {
 } from '@maplibre/maplibre-react-native';
 import type { LatLon } from '@mkfa/core';
 import type { Outline } from '@mkfa/core/land';
-import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CentreButton } from './CentreButton';
 import { bounds, ends, toLines, toLineString, toMultiPoint } from './geo';
+import { kept } from './kept/kept';
+import { keptFor, type Shown } from './kept/useKept';
 import { parcelLayers, parcelShapes } from './land/shapes';
 import { MapNotice } from './MapNotice';
 import {
@@ -55,11 +57,17 @@ export function RouteMap({ route }: { route: readonly LatLon[] }) {
   const insets = useSafeAreaInsets();
   const padding = { ...examplePadding, bottom: examplePadding.bottom + insets.bottom };
   return (
-    <BaseMap noticeBottom={EXAMPLE_NOTICE_BOTTOM}>
+    <BaseMap noticeBottom={EXAMPLE_NOTICE_BOTTOM} centre={middle(route)}>
       <Camera initialViewState={{ bounds: bounds(route), padding }} />
       <Line id="route" points={route} />
     </BaseMap>
   );
+}
+
+function middle(route: readonly LatLon[]): LatLon | undefined {
+  if (route.length === 0) return undefined;
+  const [west, south, east, north] = bounds(route);
+  return { lat: (south + north) / 2, lon: (west + east) / 2 };
 }
 
 /**
@@ -115,7 +123,12 @@ export function TrackMap({
     );
   return (
     <>
-      <BaseMap onMove={() => setMoved(true)} noticeTop={noticeTop} above={over}>
+      <BaseMap
+        onMove={() => setMoved(true)}
+        noticeTop={noticeTop}
+        above={over}
+        centre={live ? (last ?? middle(followed?.flat() ?? [])) : middle(stretches.flat())}
+      >
         {!center && ahead && (
           <Camera key="followed" initialViewState={{ bounds: ahead, padding }} />
         )}
@@ -205,23 +218,39 @@ export function TrackMap({
 
 /**
  * Android only. Without a network MapLibre there holds requests back and does
- * not report them as failed, and in the background it repeats failed ones.
+ * not report them as failed, and in the background it repeats failed ones. A map
+ * that is being kept goes on loading there.
  */
 function useConnection() {
   useEffect(() => {
-    const follow = () => NetworkManager.setConnected(AppState.currentState !== 'background');
+    const loading = () => kept.maps().some(({ state }) => state === 'loading');
+    let connected: boolean | undefined;
+    const follow = () => {
+      const next = AppState.currentState !== 'background' || loading();
+      if (next !== connected) NetworkManager.setConnected(next);
+      connected = next;
+    };
     follow();
     const subscription = AppState.addEventListener('change', follow);
-    return () => subscription.remove();
+    const unsubscribe = kept.subscribe(follow);
+    return () => {
+      subscription.remove();
+      unsubscribe();
+    };
   }, []);
 }
 
-/** A map with its notice. `onMove` is called when somebody moves it by hand. */
+/**
+ * A map with its notice. `onMove` is called when somebody moves it by hand. Around `centre` it
+ * begins: until it is on the screen, a kept map is chosen by that.
+ */
 export function BaseMap({
   children,
   onMove,
   noticeBottom,
   noticeTop,
+  centre,
+  onRegionDidChange,
   above,
   ...more
 }: {
@@ -229,9 +258,18 @@ export function BaseMap({
   onMove?: () => void;
   noticeBottom?: number;
   noticeTop?: number | undefined;
+  centre?: LatLon | undefined;
   above?: ReactNode;
 } & Pick<MapProps, 'onPress' | 'onRegionDidChange' | 'touchPitch' | 'touchRotate'>) {
-  const { style, state, givenUp, reports } = useMapStyle(uncached);
+  const shown = useRef<Shown>(undefined);
+  const start = useRef(centre);
+  start.current = centre;
+  const findKept = useCallback(() => {
+    const view = shown.current ?? (start.current && { centre: start.current });
+    return view && keptFor(view);
+  }, []);
+  const { style, state, givenUp, reports } = useMapStyle(uncached, findKept);
+  useEffect(() => kept.subscribe(reports.changed), [reports]);
   useConnection();
   useEffect(() => {
     LogManager.onLog(readLog);
@@ -255,6 +293,12 @@ export function BaseMap({
         onDidFinishLoadingMap={reports.finished}
         onRegionWillChange={(event) => {
           if (event.nativeEvent.userInteraction) onMove?.();
+        }}
+        onRegionDidChange={(event) => {
+          const { center, bounds: box, zoom } = event.nativeEvent;
+          shown.current = { centre: { lat: center[1], lon: center[0] }, box, zoom };
+          reports.changed();
+          onRegionDidChange?.(event);
         }}
         {...more}
       >

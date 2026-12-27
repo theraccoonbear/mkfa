@@ -1,6 +1,6 @@
 # ADR-1008: PAD-US and the Wisconsin parcels are the first land sources
 
-- **Status:** Accepted; the Wisconsin parcels were turned on by the owner on 2026-12-25
+- **Status:** Accepted; the Wisconsin parcels were turned on by the owner on 2026-12-25; redacted owner names are withheld rather than absent by ADR-1135
 - **Date:** 2026-12-24
 
 ## Context
@@ -31,7 +31,7 @@ The service first tried, `Manager_Name`, holds version 3.0. `Manager_Name_PADUS`
 
 **Endpoint.** `POST /land/lookup` with `{"lat", "lon"}`, because proxies log URLs. The sources are asked by POST as well. Per covering source the answer is `match` with every overlapping record, `unknown`, or `failed`. No covering source gives an empty list, which also means unknown.
 
-**Records.** Names stay as the source spells them. Empty, padded and redacted values ("NOT AVAILABLE" in Wisconsin) are absent; so are PAD-US's "Unknown", and "Designation" in place of an owner. PAD-US's free-text local names and Wisconsin's mailing addresses are not used. `category` must be shown: an easement or a proclamation boundary can cover private land.
+**Records.** Names stay as the source spells them. Empty, padded and redacted values ("NOT AVAILABLE" in Wisconsin) are absent; so are PAD-US's "Unknown", and "Designation" in place of an owner. A redacted owner name also sets `withheld` on the owner (ADR-1135). PAD-US's free-text local names and Wisconsin's mailing addresses are not used. `category` must be shown: an easement or a proclamation boundary can cover private land.
 
 **Public owners in Wisconsin.** The [V12 schema documentation](https://www.sco.wisc.edu/parcels/data/assets/V12/V12_Wisconsin_Statewide_Parcels_Schema_Documentation.pdf) defines `AUXCLASS` X1 as federal, X2 as state and X3 as county exempt land, W4 as county forest crop land and X4 as "Other exempt". `PROPCLASS` holds only the classes of taxable land. On 2026-12-25 the live data did not bear the definitions out: in Dane, Columbia and Sauk Counties X1 to X3 also stood on parcels of companies and private persons, and the State Capitol had none of them. So a class alone never sets `public: true`. A name does, when every owner's name is on a list of whole names, or is the county or municipality that the parcel lies in. In the classes X1, X2, X3 and W4 the beginning of a government name is enough, such as "WIS DEPT", unless the name also has a word such as "LLC", "TRUST" or "SOCIETY". Absent means not known, never private.
 
