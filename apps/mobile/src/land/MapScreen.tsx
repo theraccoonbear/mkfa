@@ -99,9 +99,11 @@ export function MapScreen({
             !beside && { paddingBottom: insets.bottom + 12 },
           ]}
         >
-          <Button label="Where am I" onPress={locate} narrow />
-          {openRecord && <Button label="Record" onPress={openRecord} plain narrow />}
-          <Button label="Recordings" onPress={openRecordings} plain narrow />
+          <Button label="Where am I" icon="my_location" onPress={locate} narrow />
+          {openRecord && (
+            <Button label="Record" icon="start_recording" onPress={openRecord} plain narrow />
+          )}
+          <Button label="Recordings" icon="recordings_list" onPress={openRecordings} plain narrow />
         </View>
         <ScrollView
           style={styles.scroll}
