@@ -23,6 +23,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `tools/ios` | Versions of the iOS toolchain (ADR-1006) |
 | `scripts` | Container engine (ADR-1128), image pulls, dev and Android containers, iOS build and simulator check, compose, stack test, merge, CI gate, web test, Pages site and comments, ADR index, worktree cleanup |
 | `docs/adr` | Decisions |
+| `assets/brand` | The brand kit's SVG sources, colours and spec, origin and licence (#138) |
 
 ## Vocabulary
 
