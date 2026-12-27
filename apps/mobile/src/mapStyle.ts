@@ -1,10 +1,12 @@
 import type { LatLon } from '@mkfa/core';
 import type { StyleSpecification } from 'maplibre-gl';
+// With its extension: the browser test runs this file in Node.
+import { colours } from './colours.ts';
 
 /** OpenFreeMap's public instance; its terms are recorded in ADR-1004. */
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 
-export const plainColour = '#e9e6df';
+export const plainColour = colours.topoPaper;
 
 /** Shown while the remote style does not load: a background for the route, and no map data. */
 export const plainStyle: StyleSpecification = {
@@ -15,7 +17,7 @@ export const plainStyle: StyleSpecification = {
 
 export const routeLine = {
   layout: { 'line-cap': 'round', 'line-join': 'round' },
-  paint: { 'line-color': '#d6336c', 'line-width': 5 },
+  paint: { 'line-color': colours.brightRaspberry, 'line-width': 5 },
 } as const;
 
 /**
@@ -29,21 +31,21 @@ export const followedLines = [
     type: 'line' as const,
     source: 'followed',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': 'white', 'line-width': 12 },
+    paint: { 'line-color': colours.white, 'line-width': 12 },
   },
   {
     id: 'followed-line',
     type: 'line' as const,
     source: 'followed',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#1864ab', 'line-width': 9 },
+    paint: { 'line-color': colours.publicLandBlue, 'line-width': 9 },
   },
   {
     id: 'followed-middle',
     type: 'line' as const,
     source: 'followed',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': 'white', 'line-width': 3 },
+    paint: { 'line-color': colours.white, 'line-width': 3 },
   },
 ] as const;
 
@@ -54,14 +56,14 @@ export const followedLines = [
 export const correctedDots = {
   leftOut: {
     'circle-radius': 4,
-    'circle-color': 'white',
-    'circle-stroke-color': '#212529',
+    'circle-color': colours.white,
+    'circle-stroke-color': colours.nearBlack,
     'circle-stroke-width': 2,
   },
   moved: {
     'circle-radius': 4,
-    'circle-color': '#212529',
-    'circle-stroke-color': 'white',
+    'circle-color': colours.nearBlack,
+    'circle-stroke-color': colours.white,
     'circle-stroke-width': 1,
   },
 } as const;

@@ -19,6 +19,7 @@ import {
   type Padding,
 } from './mapStyle';
 import { useMapStyle } from './useMapStyle';
+import { colours } from './colours';
 
 /** RouteMap for the browser. The credit is drawn by Attribution. */
 export function RouteMap({ route }: { route: readonly LatLon[] }) {
@@ -241,7 +242,7 @@ const drawing = (
       paint: {
         'circle-radius': 7,
         'circle-color': routeLine.paint['line-color'],
-        'circle-stroke-color': 'white',
+        'circle-stroke-color': colours.white,
         'circle-stroke-width': 2,
       },
     },

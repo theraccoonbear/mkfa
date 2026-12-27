@@ -1,5 +1,6 @@
 import { Linking, StyleSheet, Text } from 'react-native';
 import { useMapDataShown } from './useMapStyle';
+import { colours, withOpacity } from './colours';
 
 const credits = [
   { label: 'OpenFreeMap', url: 'https://openfreemap.org' },
@@ -28,9 +29,9 @@ const styles = StyleSheet.create({
   text: {
     paddingHorizontal: 6,
     paddingVertical: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
-    color: 'black',
+    backgroundColor: withOpacity(colours.white, 0.85),
+    color: colours.nearBlack,
     fontSize: 12,
   },
-  link: { color: '#0b4a8f' },
+  link: { color: colours.link },
 });

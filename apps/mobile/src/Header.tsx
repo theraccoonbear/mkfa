@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colours } from './colours';
 
 /** The title of a screen, with the way back to its parent. */
 export function Header({ title, back }: { title: string; back: () => void }) {
@@ -27,14 +28,14 @@ export function Header({ title, back }: { title: string; back: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'white' },
+  header: { flexDirection: 'row', alignItems: 'center', backgroundColor: colours.white },
   back: { minWidth: 56, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
-  arrow: { color: '#a61e4d', fontSize: 24 },
+  arrow: { color: colours.raspberry, fontSize: 24 },
   title: {
     flex: 1,
     paddingRight: 12,
     paddingVertical: 8,
-    color: 'black',
+    color: colours.nearBlack,
     fontSize: 18,
     fontWeight: '600',
   },

@@ -21,6 +21,7 @@ import type { Shown } from './read';
 import { RecordingUnavailable } from './RecordingUnavailable';
 import { beforeStart, cutOffBy, explanations, failure } from './texts';
 import { useRecording } from './useRecording';
+import { colours } from '../colours';
 
 const EXPLAINED = 'recording-explained';
 
@@ -250,13 +251,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: 'white',
+    backgroundColor: colours.white,
   },
   attribution: { alignItems: 'flex-end' },
-  below: { flexGrow: 0, backgroundColor: 'white' },
+  below: { flexGrow: 0, backgroundColor: colours.white },
   panel: { gap: 12, paddingTop: 12 },
   buttonsFirst: { flexDirection: 'column-reverse' },
   messages: { gap: 12 },
-  message: { color: 'black', fontSize: 15 },
+  message: { color: colours.nearBlack, fontSize: 15 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
 });
