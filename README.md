@@ -5,7 +5,7 @@ A route tracker for iOS and Android with land-ownership lookup. Early developmen
 - **Android:** [the latest build](https://github.com/theraccoonbear/mkfa/releases/latest), replaced after every green CI run of `main` ([ADR-1106](docs/adr/1106-latest-android-build-as-a-release.md)). Update by installing over the app; uninstalling deletes the recordings unless Android is told to keep the app's data
 - **Browser:** <https://theraccoonbear.github.io/mkfa/>
 
-Needs Docker, make and git.
+Needs docker or podman, make and git. The scripts use docker when it is installed, podman otherwise, or the one in `MKFA_ENGINE`. With SELinux enforcing they relabel the checkout for containers (`z`), which changes its labels on the host; `MKFA_LABEL=disable` runs the containers unconfined instead ([ADR-1128](docs/adr/1128-docker-or-podman.md)). `scripts/compose.sh` and `make stack-test` still need docker (#129).
 
 ```sh
 git config core.hooksPath tools/git-hooks   # once per clone
@@ -17,7 +17,7 @@ make recorder-test                          # feeds the app a track on an emulat
 
 The first `make apk` builds the Android toolchain image (3.3 GB). Install the APK with `adb install -r build/apk/mkfa-release.apk`, or copy it to an arm64 phone and open it.
 
-For live reload, install `make apk VARIANT=debug` and start Metro on the same network:
+For live reload, install `make apk VARIANT=debug` and start Metro on the same network (with podman: `podman run --userns=keep-id`, and `-v "$PWD:$PWD:z"` under SELinux):
 
 ```sh
 docker run --rm -it --init --network=host --user "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD/apps/mobile" \
@@ -49,7 +49,7 @@ make web        # build/web, to be served under /mkfa/; MKFA_WEB_BASE=/other cha
 make web-test   # builds it and checks it in a headless browser; screenshots in build/web-test*.png
 ```
 
-To run it locally with live reload, on <http://localhost:8081>:
+To run it locally with live reload, on <http://localhost:8081> (with podman as for Metro above):
 
 ```sh
 docker run --rm -it --init -p 127.0.0.1:8081:8081 --user "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" \
