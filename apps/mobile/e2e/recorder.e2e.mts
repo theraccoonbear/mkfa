@@ -259,8 +259,6 @@ test('refusal, approximate location and location switched off are shown', async 
   await tap('Start');
   await see('To draw and measure your route, .*');
   await tap('Continue');
-  await see('(?i)don.t allow');
-  throw new Error('deliberate failure, to be taken out again (#187)');
   await tap('(?i)don.t allow');
   // Notifications are asked for in the same request.
   await tap('(?i)don.t allow');
@@ -389,7 +387,6 @@ test('after a stop by the user or a reboot the app says that it was interrupted'
   await tap('Start');
   await see('Pause');
   await feed(220, 230);
-  throw new Error('deliberate failure, to be taken out again (#187)');
   // What the Stop button of Android's task manager does.
   await shell(`cmd activity stop-app ${APP}`);
   await feed(230, 235);
@@ -480,7 +477,6 @@ test('location switched off and access taken away while recording are shown', as
   await feed(340, 345);
   await shell('cmd location set-location-enabled false');
   await see('Location is switched off: nothing is being recorded.');
-  throw new Error('deliberate failure, to be taken out again (#187)');
   assert.match(await notifications(), /Location is off: nothing is being recorded/);
   await shell('cmd location set-location-enabled true');
   await feed(350, 355);
@@ -605,7 +601,6 @@ test('a gap, battery saver and location switched off are noted with the app clos
   const task = /taskId=(\d+)/.exec(await shell(`am stack list | grep ${APP}`))?.[1];
   assert(task, 'the app has a task');
   await shell(`am stack remove ${task}`);
-  throw new Error('deliberate failure, to be taken out again (#187)');
   const lastFix = track[324]?.time;
   const isGap = ({ kind, value }: StoredEvent) => kind === 'noFix' && value['lastFix'] === lastFix;
   const before = await noted('the beginning of the gap', isGap);
