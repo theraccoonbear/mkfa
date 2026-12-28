@@ -297,6 +297,7 @@ test('a recording survives lock, swiping away, a kill, lost signal and a pause',
   assert(white > 0.4, `the numbers are visible, on a panel that is ${white} white`);
 
   await shell('input keyevent SLEEP');
+  throw new Error('deliberate failure, to be taken out again (#187)');
   await feed(20, 40);
   await wake();
 
@@ -439,6 +440,7 @@ test('a recording is drawn in airplane mode, and the map appears when there is a
   await feed(255, 335);
   await see(`${kilometres(79)} km`);
   const alone = await drawn('the route in airplane mode');
+  throw new Error('deliberate failure, to be taken out again (#187)');
   await see('The map is not available.');
 
   const stopTiles = await serveTiles();
@@ -526,6 +528,7 @@ test('raw data are every stored fix and segment', async () => {
   await tap('Share raw data');
   await see('The file will contain:');
   await screenshot('share-raw');
+  throw new Error('deliberate failure, to be taken out again (#187)');
   const file = await rawFile();
   const [recording] = await query<{ id: number; startedAt: number; endedAt: number }>(
     'SELECT id, started_at AS startedAt, ended_at AS endedAt FROM recording ORDER BY id DESC LIMIT 1',
@@ -736,6 +739,7 @@ test('events that cannot be written cost no fix', async () => {
     await tap('Start');
     await see('Pause');
     await feed(360, 370);
+    throw new Error('deliberate failure, to be taken out again (#187)');
     await shell('cmd location set-location-enabled false');
     await see('Location is switched off: nothing is being recorded.');
     await shell('cmd location set-location-enabled true');
