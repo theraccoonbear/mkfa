@@ -21,12 +21,15 @@ import {
   tap,
   until,
 } from './device.mts';
+import { land } from './stand-in.mts';
 
 const TRACK = '/data/local/tmp/facing.csv';
 /** Where the panel below the map begins. */
 const PANEL = 600;
-/** The cone's fill on the map without tiles: 0.3 of #1864ab over #f1efea. */
-const FILL = [0xb0, 0xc5, 0xd7];
+/** The cone's fill, 0.3 of #1864ab, on the map without tiles and on those of the stand-in. */
+const FILLS = [[0xf1, 0xef, 0xea], land].map((ground) =>
+  [0x18, 0x64, 0xab].map((blue, i) => 0.3 * blue + 0.7 * (ground[i] ?? 0)),
+);
 
 /**
  * In the sea off Antarctica, from the test values that NOAA publishes with the World Magnetic Model
@@ -60,12 +63,12 @@ async function stand(seconds: number) {
   await shell(`chmod 644 ${TRACK}`);
   await instrument('Feed', { track: TRACK, from: '0', to: String(rows.length) });
 }
-const cone = async () => (await painted(PANEL, [FILL]))[0] ?? 0;
+const cone = async () => Math.max(...(await painted(PANEL, FILLS)));
 /** The part of Android's report on the sensors that names who listens now. */
 async function listening(): Promise<boolean> {
   const report = await shell('dumpsys sensorservice');
-  const now = /active connections([\s\S]*?)(?:Previous Registrations|$)/.exec(report)?.[1];
-  assert(now !== undefined, `no connections in ${report.slice(0, 2000)}`);
+  const now = /open event connections([\s\S]*?)(?:Previous Registrations|$)/.exec(report)?.[1];
+  assert(now !== undefined, `no connections in ${report.slice(-2000)}`);
   return now.includes(APP);
 }
 const quiet = (what: string) => until(what, async () => !(await listening()), 5);
