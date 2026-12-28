@@ -67,7 +67,7 @@ test('a link opens a fixed address, and nothing is asked for before', async () =
 
 test('the files that it links to are in the repository', () => {
   const files = [...TERMS, ...APP_LINKS].flatMap(({ url }) => url.split('/blob/main/')[1] ?? []);
-  expect(files).toHaveLength(5);
+  expect(files).toHaveLength(6);
   expect(files.filter((file) => !existsSync(`${ROOT}/${file}`))).toEqual([]);
 });
 
