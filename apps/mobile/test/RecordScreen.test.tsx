@@ -72,6 +72,7 @@ const mockRecorder: jest.Mocked<Recorder> = {
     segments: [{ id: 1, cause: 'START', startedAt: T0 }],
   })),
   fixes: jest.fn(async (_, after) => stored.filter(({ id }) => id > after).slice(0, 10)),
+  events: jest.fn<Promise<null>, [number]>(async () => null),
   saveSummary: jest.fn<Promise<void>, [number, Summary]>(async () => undefined),
   add: jest.fn(),
   remove: jest.fn<Promise<void>, [number]>(async () => undefined),

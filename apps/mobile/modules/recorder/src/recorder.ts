@@ -1,9 +1,9 @@
 import { requireOptionalNativeModule } from 'expo';
 import type { SyncedRecording } from '@mkfa/core';
-import type { Receiver, Recorder } from './types';
+import type { Receiver, Recorder, RecorderEvent } from './types';
 import { unavailable } from './unavailable';
 
-type Native = Omit<Recorder, 'available' | 'add' | 'saveSummary'> &
+type Native = Omit<Recorder, 'available' | 'add' | 'events' | 'saveSummary'> &
   Receiver & {
     /** One list per field, over the fixes of all recordings; a missing altitude is NaN. */
     add(
@@ -13,6 +13,8 @@ type Native = Omit<Recorder, 'available' | 'add' | 'saveSummary'> &
       lon: number[],
       altitude: number[],
     ): Promise<number[]>;
+    /** Each value is JSON. */
+    events(recording: number): Promise<(Omit<RecorderEvent, 'value'> & { value: string })[] | null>;
     readForeignText(uri: string, limit: number): Promise<string | null>;
     saveSummary(
       recording: number,
@@ -38,6 +40,11 @@ export const recorder: Recorder = native
       finished: () => native.finished(),
       find: (recording) => native.find(recording),
       fixes: (recording, after) => native.fixes(recording, after),
+      events: async (recording) =>
+        (await native.events(recording))?.map((event) => ({
+          ...event,
+          value: JSON.parse(event.value) as RecorderEvent['value'],
+        })) ?? null,
       saveSummary: (recording, { version, distance, duration }) =>
         native.saveSummary(recording, version, distance, duration),
       add: (recordings) => {

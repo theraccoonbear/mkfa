@@ -88,6 +88,12 @@ export function SharePanel({
                   • accuracy, altitude and measured speed, where the device gave them
                 </Text>
                 <Text style={styles.text}>• the times of start, pauses and end</Text>
+                {contents.events && (
+                  <Text style={styles.text}>
+                    • what can explain gaps, with times: location switched on or off, satellite
+                    reception, battery saver, screen on or off, storage, and why the app was ended
+                  </Text>
+                )}
                 <Text style={styles.text}>• {VERSIONS}</Text>
               </>
             )}

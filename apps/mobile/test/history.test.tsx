@@ -68,6 +68,7 @@ const mockRecorder = {
   fixes: jest.fn(
     async (id: number, after: number) => get(id)?.fixes.filter((fix) => fix.id > after) ?? [],
   ),
+  events: jest.fn(async () => null),
   saveSummary: jest.fn(async (id: number, summary: Summary) => {
     const found = get(id);
     if (found) found.summary = summary;

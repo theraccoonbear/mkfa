@@ -161,6 +161,8 @@ export interface Contents {
   /** Above sea level, which only a GPX file has. */
   readonly elevations: boolean;
   readonly times: readonly [number, number] | undefined;
+  /** Whether it has events of the recorder, which only raw data can have. */
+  readonly events?: boolean;
 }
 
 /** Writes a recording page by page. Undefined once `stopped` says so. */
@@ -173,14 +175,26 @@ export async function writeRecording(
 ): Promise<Contents | undefined> {
   const gpx =
     format === 'gpx' ? recordingWriter(await loadGeoid(), maxGapOf(recording)) : undefined;
-  const writer = gpx ?? rawWriter(recording);
+  // The fixes matter more: events that cannot be read do not keep them from being shared.
+  const events = gpx
+    ? undefined
+    : await source.events(recording.id).then(
+        (noted) => noted ?? undefined,
+        () => null,
+      );
+  const writer = gpx ?? rawWriter(recording, events);
   for (let after = 0; !stopped();) {
     const fixes = await source.fixes(recording.id, after);
     const last = fixes.at(-1);
     if (!last) {
       await append(writer.end());
       const { points, times } = writer;
-      return { points, elevations: gpx?.elevations ?? false, times };
+      return {
+        points,
+        elevations: gpx?.elevations ?? false,
+        times,
+        ...(events?.length && { events: true }),
+      };
     }
     await append(writer.add(fixes));
     after = last.id;
