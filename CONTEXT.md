@@ -42,6 +42,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Recorder**: the native module that writes points to on-device storage (ADR-0001, ADR-1005), or what does it in the browser while the page is open (ADR-1059).
 - **Event**: something the Android recorder notes beside the fixes because it can explain a gap, such as lost reception, battery saver or a killed process. Never has a position; leaves the device only in raw data (ADR-1159).
 - **Segment**: a part of a recording between start, pause, resume and interruptions. A recording is **interrupted** when it is unfinished but nothing is being recorded. An imported recording has the track segments of its file (ADR-1042).
+- **Gap**: more than 15 s without a position within a segment. It is not a pause: its time is in the duration, but nothing is drawn or counted across it (ADR-1160).
 - **Stretch**: fixes of one segment without a gap of more than 15 s, or of any length when imported; only these are drawn and measured.
 - **Summary**: distance and duration of a finished recording, calculated in TypeScript and stored beside it with the version of the calculation (ADR-1040).
 - **Piece**: up to 1000 consecutive fixes of a recording, the unit of upload and download (ADR-1043).

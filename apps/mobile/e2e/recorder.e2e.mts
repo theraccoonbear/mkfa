@@ -546,11 +546,12 @@ test('a gap, battery saver and location switched off are noted with the app clos
   await noted('location switched off', ({ kind }) => kind === 'locationOff');
   await shell('cmd location set-location-enabled true');
   await noted('location switched on', ({ kind }) => kind === 'locationOn');
-  await feed(350, 355);
+  // 21 s after the last one: a gap also on the screen.
+  await feed(365, 370);
   assert.deepEqual(stateOf(await storedFixes()), [
     ...expected(320, 325, 0),
     ...expected(340, 345, 0),
-    ...expected(350, 355, 0),
+    ...expected(365, 370, 0),
   ]);
 
   await open();
@@ -560,6 +561,12 @@ test('a gap, battery saver and location switched off are noted with the app clos
   const stored = await storedEvents();
   await tap('Recordings');
   await tap('.*, (.* kilometres, .*|distance not calculated yet)');
+  await see('No position received, .*, for 16 seconds\\. .*');
+  await see(
+    'No position received, .*, for 21 seconds\\. Location was switched off at .* and on again at .*',
+  );
+  await read('Without a position for 37 seconds in all: .*');
+  await screenshot('gaps');
   await tap('Share raw data');
   await see('The file will contain:');
   await see('• what can explain gaps, with times: .*');

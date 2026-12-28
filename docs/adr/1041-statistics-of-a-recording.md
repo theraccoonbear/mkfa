@@ -1,6 +1,6 @@
 # ADR-1041: Statistics are calculated when a recording is opened, and the profile is drawn with plain views
 
-- **Status:** Accepted; elevations are those of the ground by ADR-1110
+- **Status:** Accepted; elevations are those of the ground by ADR-1110; gaps and pauses are listed by ADR-1160
 - **Date:** 2026-12-25
 
 ## Context
@@ -20,7 +20,7 @@ The screen of a finished recording has to show moving time, average and moving s
 | Climb, descent | By ADR-1002, within the stretches: only changes of more than 3 m on the ground (ADR-1110), or of more than 10 m by GPS |
 | Splits | Moving time and moving speed for each whole kilometre or mile of the distance, and for the rest |
 
-Time without a position is in the duration but adds no distance, so it lowers the average. From one minute on the screen says how much it is.
+Time without a position is in the duration but adds no distance, so it lowers the average. The screen lists the gaps (ADR-1160), and says from one minute on how much else is missing.
 
 Splits show moving time because it adds up to the moving time above, and because it needs no rule for which split a pause or a lost signal belongs to. They appear from one whole kilometre or mile on, the first 50 at once and the others on request.
 

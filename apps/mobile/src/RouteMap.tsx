@@ -23,6 +23,7 @@ import {
   EXAMPLE_NOTICE_BOTTOM,
   examplePadding,
   followedLines,
+  gapRing,
   positionCircles,
   routeLine,
   routePadding,
@@ -90,6 +91,7 @@ export function TrackMap({
   above,
   parcels,
   corrected,
+  gapEnds,
   followed,
 }: {
   stretches: readonly (readonly LatLon[])[];
@@ -99,6 +101,8 @@ export function TrackMap({
   noticeTop?: number;
   above?: ReactNode;
   corrected?: Corrected | undefined;
+  /** Where the line ends and goes on because no position came. */
+  gapEnds?: readonly LatLon[] | undefined;
   /** The parcels around the last point. */
   parcels?: readonly Outline[] | undefined;
   /** Given from the start, even if empty: layers lie in the order in which they were added. */
@@ -157,7 +161,7 @@ export function TrackMap({
               coordinates: pieces.map(({ points }) => toLineString(points).coordinates),
             }}
           >
-            <Layer id={`track-${id}-line`} type="line" beforeId="leftOut-symbols" {...routeLine} />
+            <Layer id={`track-${id}-line`} type="line" beforeId="gap-ends" {...routeLine} />
           </GeoJSONSource>
         ) : (
           pieces.map(({ key, points }) => (
@@ -165,7 +169,7 @@ export function TrackMap({
               key={`${id}-${key}`}
               id={`track-${id}-${key}`}
               points={points}
-              beforeId="leftOut-symbols"
+              beforeId="gap-ends"
             />
           ))
         )}
@@ -173,6 +177,9 @@ export function TrackMap({
          * Lines are added as the route grows, and on Android a new style adds all sources in any
          * order. So each layer names a neighbour, and those named are there even if empty.
          */}
+        <GeoJSONSource id="gapEnds" data={toMultiPoint(gapEnds ?? [])}>
+          <Layer id="gap-ends" type="circle" beforeId="leftOut-symbols" {...gapRing} />
+        </GeoJSONSource>
         <GeoJSONSource id="leftOut" data={toMultiPoint(corrected?.leftOut ?? [])}>
           <Layer
             id="leftOut-symbols"
