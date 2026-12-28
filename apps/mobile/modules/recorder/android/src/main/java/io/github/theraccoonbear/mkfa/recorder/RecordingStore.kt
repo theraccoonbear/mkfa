@@ -58,9 +58,6 @@ val MIGRATIONS: List<List<String>> = listOf(
 /** Android's own handler deletes the file. This one leaves it, for the store. */
 private val LEAVE_IT = DatabaseErrorHandler { }
 
-/** Fixes that wait in memory while they cannot be stored: more than five hours. */
-private const val MAX_WAITING = 20_000
-
 /**
  * The recordings on this device. A damaged file is never deleted: it is put aside, and a new one
  * is begun (ADR-1173). Values reach SQLite only as bound arguments of
@@ -74,6 +71,8 @@ class RecordingStore(
   private val isRecording: () -> Boolean = { false },
   /** How long a new file is used at least, in ms: a broken memory would fill up with files. */
   private val patience: Long = 60_000,
+  /** Fixes that wait in memory while they cannot be stored: more than five hours. */
+  private val maxWaiting: Int = 20_000,
   move: (File, File) -> Boolean = File::renameTo,
 ) : SQLiteOpenHelper(context, path, null, migrations.size, LEAVE_IT) {
   private val files = DamagedFiles(context.getDatabasePath(path), move)
@@ -83,8 +82,8 @@ class RecordingStore(
   @Volatile private var exchanged = 0
   private var exchangedAt: Long? = null
 
-  /** The segment in a new file that goes on for the one which was running. */
-  @Volatile private var successor: Long? = null
+  /** The recording and its segment in a new file that go on for those which were running. */
+  @Volatile private var successor: Pair<Long, Long>? = null
 
   /** Whether this process has begun a new file in the place of a damaged one. */
   @Volatile var isRenewed = false
@@ -94,6 +93,9 @@ class RecordingStore(
   val damaged: Int get() = files.count()
 
   private val waiting = ArrayDeque<Pair<Long, Fix>>()
+
+  /** Fixes that had no room in [waiting]. */
+  private var dropped = 0
 
   init {
     setWriteAheadLoggingEnabled(true)
@@ -115,7 +117,7 @@ class RecordingStore(
     }
     if (isRecording()) {
       begin(db, now)
-      successor = longOrNull(db, "SELECT max(id) FROM segment")
+      successor = lastId(db) to checkNotNull(longOrNull(db, "SELECT max(id) FROM segment"))
     }
     isRenewed = true
   }
@@ -215,21 +217,23 @@ class RecordingStore(
 
   /**
    * Commits one fix, unless the segment has ended in the meantime. One that cannot be stored
-   * waits in memory, and is stored before the next.
+   * waits in memory, and is stored before the next. When there are too many, the oldest is given
+   * up. Returns how many were given up since the last time that storing worked.
    */
-  fun add(segment: Long, fix: Fix) {
-    synchronized(waiting) {
-      if (waiting.size < MAX_WAITING) waiting.add(segment to fix)
-      storeWaiting()
+  fun add(segment: Long, fix: Fix): Int = synchronized(waiting) {
+    if (waiting.size == maxWaiting) {
+      waiting.removeFirst()
+      dropped++
     }
+    waiting.add(segment to fix)
+    storeWaiting()
   }
 
-  private fun storeWaiting() {
-    synchronized(waiting) {
-      if (waiting.isEmpty()) return
-      write { db -> waiting.forEach { (segment, fix) -> insert(db, segment, fix) } }
-      waiting.clear()
-    }
+  private fun storeWaiting(): Int = synchronized(waiting) {
+    if (waiting.isEmpty()) return 0
+    write { db -> waiting.forEach { (segment, fix) -> insert(db, segment, fix) } }
+    waiting.clear()
+    dropped.also { dropped = 0 }
   }
 
   private fun insert(db: SQLiteDatabase, segment: Long, fix: Fix) {
@@ -248,8 +252,15 @@ class RecordingStore(
   /** The segment itself, or the one that goes on for it in a new file. */
   fun current(segment: Long): Long = access { db -> current(db, segment) }
 
+  /**
+   * The same for a recording with its segment. Reads nothing, so that it works whatever the state
+   * of the database is: the ids of a new file are higher than those before.
+   */
+  fun current(recording: Long, segment: Long): Pair<Long, Long> =
+    successor?.takeIf { segment < it.second } ?: (recording to segment)
+
   private fun current(db: SQLiteDatabase, segment: Long): Long {
-    val next = successor ?: return segment
+    val (_, next) = successor ?: return segment
     return if (longOrNull(db, "SELECT max(id) FROM segment WHERE id = ?", segment) == null) next else segment
   }
 
@@ -291,6 +302,19 @@ class RecordingStore(
   fun unfinished(): Recording? = recording("ended_at IS NULL")
 
   fun find(id: Long): Recording? = recording("id = ?", id)
+
+  /**
+   * All recordings that there are, for whoever removes what belongs to none. Fails while a
+   * damaged file is kept: which ones it holds is not known.
+   */
+  fun ids(): Set<Long> {
+    val ids = access { db ->
+      db.rawQuery("SELECT id FROM recording", null).map { it.getLong(0) }.toSet()
+    }
+    // Afterwards, since the damage may only have shown now.
+    check(damaged == 0) { "a damaged file is kept" }
+    return ids
+  }
 
   /** The finished recordings, newest first. Reads no fixes. */
   fun finished(): List<FinishedRecording> = access { db ->
@@ -373,18 +397,7 @@ class RecordingStore(
     )
   }
 
-  private fun <T> write(block: (SQLiteDatabase) -> T): T = access { db ->
-    db.beginTransaction()
-    val result = try {
-      block(db).also { db.setTransactionSuccessful() }
-    } catch (e: Throwable) {
-      // SQLite may have ended it itself. The first error is the one that tells what is wrong.
-      runCatching { db.endTransaction() }.onFailure(e::addSuppressed)
-      throw e
-    }
-    db.endTransaction()
-    result
-  }
+  private fun <T> write(block: (SQLiteDatabase) -> T): T = access { db -> db.transact(block) }
 
   companion object {
     @Volatile private var instance: RecordingStore? = null
@@ -400,13 +413,29 @@ class RecordingStore(
   }
 }
 
+/** One transaction: all of the block, or nothing. */
+internal fun <T> SQLiteOpenHelper.write(block: (SQLiteDatabase) -> T): T = writableDatabase.transact(block)
+
+private fun <T> SQLiteDatabase.transact(block: (SQLiteDatabase) -> T): T {
+  beginTransaction()
+  val result = try {
+    block(this).also { setTransactionSuccessful() }
+  } catch (e: Throwable) {
+    // SQLite may have ended it itself. The first error is the one that tells what is wrong.
+    runCatching { endTransaction() }.onFailure(e::addSuppressed)
+    throw e
+  }
+  endTransaction()
+  return result
+}
+
 private fun lastId(db: SQLiteDatabase): Long =
   checkNotNull(longOrNull(db, "SELECT max(id) FROM recording"))
 
 private fun longOrNull(db: SQLiteDatabase, sql: String, vararg args: Long): Long? =
   db.rawQuery(sql, args.map { "$it" }.toTypedArray()).map { it.longOrNull(0) }.first()
 
-private fun <T> Cursor.map(row: (Cursor) -> T): List<T> = use {
+internal fun <T> Cursor.map(row: (Cursor) -> T): List<T> = use {
   buildList { while (it.moveToNext()) add(row(it)) }
 }
 

@@ -12,7 +12,9 @@ import { HOST, land, TERRAIN_HOST } from './stand-in.mts';
 const run = promisify(execFile);
 export const APP = 'io.github.theraccoonbear.mkfa';
 const TESTS = `${APP}.recorder.test`;
-export const DATABASE = `/data/data/${APP}/no_backup/recordings.db`;
+const DIRECTORY = `/data/data/${APP}/no_backup`;
+export const DATABASE = `${DIRECTORY}/recordings.db`;
+export const EVENTS = `${DIRECTORY}/events.db`;
 const COPY = '/data/local/tmp/recordings-copy';
 
 export async function adb(...args: string[]): Promise<string> {
@@ -127,6 +129,18 @@ export async function whiteness(left: number, top: number, right: number, bottom
   return white / ((right - left) * (bottom - top));
 }
 
+/** How many pixels in a rectangle of the screen have a colour. */
+export async function coloured(
+  rectangle: readonly [number, number, number, number],
+  wanted: readonly number[],
+): Promise<number> {
+  let found = 0;
+  await pixels(rectangle, (_x, _y, colour) => {
+    if (near(colour, wanted)) found++;
+  });
+  return found;
+}
+
 /** How many pixels of the map above a panel have each of the colours. */
 export async function painted(
   bottom: number,
@@ -175,7 +189,7 @@ export async function map() {
 }
 
 /**
- * Waits for a route line that is longer than the dot at its end, on tiles or on
+ * Waits for a route line that is longer than a symbol on it, on tiles or on
  * none, and returns its box.
  */
 export async function drawn(what: string, tiles: boolean | 'any' = false, seconds = 60) {
@@ -298,7 +312,7 @@ export interface Row {
 /** Gives the app another database, as if it had been there before an update. */
 export async function replaceDatabase(file: string): Promise<void> {
   await shell(`am force-stop ${APP}`);
-  await shell(`rm -f ${DATABASE} ${DATABASE}-wal ${DATABASE}-shm ${DATABASE}-journal`);
+  await shell(`rm -f ${DATABASE} ${DATABASE}-wal ${DATABASE}-shm ${DATABASE}-journal ${EVENTS}*`);
   await adb('push', file, DATABASE);
   await shell(`chown $(stat -c %u:%g /data/data/${APP}) ${DATABASE}`);
   await shell(`chmod 660 ${DATABASE}`);
@@ -306,31 +320,31 @@ export async function replaceDatabase(file: string): Promise<void> {
 }
 
 /**
- * Copies the app's database and its write-ahead log on the device. The app is
+ * Copies a database of the app and its write-ahead log on the device. The app is
  * paused meanwhile: a checkpoint between the two copies would leave a database
  * and a log that do not belong together. One command on the device, so that the
  * app goes on also when the connection breaks. Done again when the app has
  * started or ended meanwhile, because a new process is not paused.
  */
-const copyDatabase = () =>
+const copyDatabase = (database: string) =>
   shell(`trap '[ -z "$pid" ] || kill -CONT $pid 2>/dev/null' EXIT
     while
       rm -rf ${COPY}
       mkdir ${COPY} || exit 1
       pid=$(pidof ${APP})
       [ -z "$pid" ] || kill -STOP $pid
-      cp ${DATABASE} ${COPY}/copy.db || exit 1
+      cp ${database} ${COPY}/copy.db || exit 1
       # Without a log everything is in the database file.
-      [ ! -e ${DATABASE}-wal ] || cp ${DATABASE}-wal ${COPY}/copy.db-wal || exit 1
+      [ ! -e ${database}-wal ] || cp ${database}-wal ${COPY}/copy.db-wal || exit 1
       [ -z "$pid" ] || kill -CONT $pid
       [ "$(pidof ${APP})" != "$pid" ]
     do :; done`);
 
-/** Reads a copy of the app's database, with its write-ahead log. */
-export async function query<T>(sql: string): Promise<T[]> {
+/** Reads a copy of a database of the app, with its write-ahead log. */
+export async function query<T>(sql: string, file = DATABASE): Promise<T[]> {
   const directory = await mkdtemp(join(tmpdir(), 'recordings-'));
   try {
-    await copyDatabase();
+    await copyDatabase(file);
     await adb('pull', `${COPY}/.`, directory);
     const database = new DatabaseSync(join(directory, 'copy.db'));
     try {
@@ -350,6 +364,33 @@ export const storedFixes = () =>
     time, lat, lon, accuracy, altitude, altitude_accuracy, speed, speed_accuracy
     FROM fix JOIN segment ON segment.id = segment_id
     WHERE recording_id = (SELECT max(id) FROM recording) ORDER BY fix.id`);
+
+export interface StoredEvent {
+  readonly id: number;
+  /** Counted from 0 in its recording, as in `storedFixes`. */
+  readonly segment: number;
+  readonly time: number;
+  readonly kind: string;
+  readonly value: Readonly<Record<string, unknown>>;
+}
+
+/** The events of the newest recording (ADR-1159). */
+export async function storedEvents(): Promise<StoredEvent[]> {
+  const segments = await query<{ id: number; recording: number }>(
+    `SELECT id, recording_id AS recording FROM segment
+      WHERE recording_id = (SELECT max(id) FROM recording) ORDER BY id`,
+  );
+  const rows = await query<Omit<StoredEvent, 'value'> & { value: string }>(
+    `SELECT id, segment_id AS segment, time, kind, value FROM event
+      WHERE recording_id = ${segments[0]?.recording ?? 0} ORDER BY id`,
+    EVENTS,
+  );
+  return rows.map((row) => ({
+    ...row,
+    segment: segments.findIndex(({ id }) => id === row.segment),
+    value: JSON.parse(row.value) as StoredEvent['value'],
+  }));
+}
 
 /** Waits until the device finds the stand-in, by name. */
 export const reachTiles = () =>

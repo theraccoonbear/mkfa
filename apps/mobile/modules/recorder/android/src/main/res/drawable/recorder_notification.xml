@@ -1,9 +1,24 @@
+<!-- The brand kit's notification icon (assets/brand/icon-variants/android-notification.svg)
+  as a white silhouette: the system colours it and ignores every colour but its opacity.
+  The clip leaves out the centre of the diamond, which the kit draws in the ground colour. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
   android:width="24dp"
   android:height="24dp"
   android:viewportWidth="24"
   android:viewportHeight="24">
-  <path
-    android:fillColor="#FFFFFFFF"
-    android:pathData="M12,2a7,7 0,0 0,-7 7c0,5.25 7,13 7,13s7,-7.75 7,-13a7,7 0,0 0,-7 -7zM12,11.5a2.5,2.5 0,1 1,0 -5a2.5,2.5 0,0 1,0 5z" />
+  <group>
+    <clip-path android:pathData="M0,0H24V24H0Z M12.6,10.7L11.4,12L12.6,13.3L13.8,12Z" />
+    <path
+      android:strokeColor="#FFFFFFFF"
+      android:strokeWidth="2.2"
+      android:strokeLineCap="butt"
+      android:strokeLineJoin="bevel"
+      android:pathData="M2.2,17.5L3.8,6.8L6.5,15.6L9.2,7L11,17.2L12.8,12" />
+    <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="M12.8,10.6L17.8,10.6L17.8,7.6L22.4,12L17.8,16.4L17.8,13.4L12.8,13.4Z" />
+    <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="M12.6,8.6L15.4,12L12.6,15.4L9.8,12Z" />
+  </group>
 </vector>

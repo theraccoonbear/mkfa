@@ -3,12 +3,13 @@ import type { Outline } from '@mkfa/core/land';
 import { NavigationControl, type GeoJSONSource, type Map } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { createMap, setStyle, uncached } from '../browserMap';
-import { MapNotice } from '../MapNotice';
+import { MapNotice, NoSignal } from '../MapNotice';
 import { useMapStyle } from '../useMapStyle';
 import { lastPlace, OVERVIEW, rememberPlace, type View } from './lastPlace';
 import type { Position } from './position';
 import { placeLayers, placeShapes } from './shapes';
 import { useView, type Stage } from './useView';
+import { colours } from '../colours';
 
 /** A second tap within this time is a double tap, which zooms. */
 const DOUBLE_TAP_MS = 300;
@@ -118,6 +119,7 @@ export function PlaceMap({
   return (
     <>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
+      <NoSignal state={state} empty={!place && !position && parcels.length === 0} />
       {keyboard && (
         <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
           <div style={{ ...line, width: 28, height: 2 }} />
@@ -134,7 +136,7 @@ const line = {
   top: '50%',
   left: '50%',
   transform: 'translate(-50%, -50%)',
-  background: 'black',
+  background: colours.nearBlack,
   boxShadow: '0 0 0 1px white',
 } as const;
 

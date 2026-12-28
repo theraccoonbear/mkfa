@@ -28,7 +28,7 @@ import {
   tap,
   until,
 } from './device.mts';
-import { land } from './stand-in.mts';
+import { land, SERVICE } from './stand-in.mts';
 
 const work = join(import.meta.dirname, '../../../build/emulator');
 const PLACE = `/data/data/${APP}/cache/last-place`;
@@ -67,6 +67,38 @@ async function stored(sql: string): Promise<unknown> {
     } finally {
       database.close();
     }
+  } finally {
+    await rm(directory, { recursive: true });
+  }
+}
+
+/**
+ * Takes the description of the tiles out of MapLibre's store, while the app is not running.
+ * MapLibre uses a stored one before it has asked for a newer one, and then it depends on the moment
+ * from which week tiles are asked for.
+ */
+async function forgetDescription(): Promise<void> {
+  const directory = await mkdtemp(join(tmpdir(), 'store-'));
+  const copy = join(directory, 'store.db');
+  try {
+    await adb('pull', STORE, copy);
+    // There when the app was ended while it wrote; SQLite then takes back what is unfinished.
+    if ((await shell(`ls ${STORE}-journal 2>/dev/null || true`)) !== '') {
+      await adb('pull', `${STORE}-journal`, `${copy}-journal`);
+    }
+    const database = new DatabaseSync(copy);
+    try {
+      const { changes } = database
+        .prepare('DELETE FROM resources WHERE url = ?')
+        .run(`${SERVICE}/planet`);
+      assert.equal(changes, 1, 'the description of the tiles is not in the store');
+    } finally {
+      database.close();
+    }
+    await shell(`rm -f ${STORE}-journal`);
+    await adb('push', copy, STORE);
+    await shell(`chown $(stat -c %u:%g /data/data/${APP}) ${STORE}; chmod 600 ${STORE}`);
+    await shell(`restorecon ${STORE}`);
   } finally {
     await rm(directory, { recursive: true });
   }
@@ -115,6 +147,8 @@ test('after the app was closed the download goes on by itself, to its end', asyn
 test('the kept map shows when the server has other tiles that do not arrive', async () => {
   stop();
   await kill();
+  // So that only the kept map can draw the tiles of the first week.
+  await forgetDescription();
   stop = await serve({ week: 2, noTiles: true });
   await open();
   await until('the tiles of the new week', async () =>

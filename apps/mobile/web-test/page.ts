@@ -8,6 +8,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import geodesic from 'geographiclib-geodesic';
+import { colours as palette } from '../src/colours.ts';
 import { MAP_STYLE_URL, plainColour } from '../src/mapStyle.ts';
 import { syntheticRoute } from '../src/syntheticRoute.ts';
 import { openPage } from './browser.ts';
@@ -125,8 +126,9 @@ const colours = {
   ground,
   land,
   plain: hex(plainColour),
-  position: hex('#1864ab'),
-  parcel: hex('#212529'),
+  position: hex(palette.publicLandBlue),
+  parcel: hex(palette.nearBlack),
+  start: hex(palette.raspberry),
 };
 type Seen = Record<keyof typeof colours | 'route' | 'left' | 'top' | 'right' | 'bottom', number>;
 
@@ -156,10 +158,10 @@ async function measure(data: string) {
     context.drawImage(image, 0, 0);
     const { data } = context.getImageData(0, 0, image.width, image.height);
     const near = (i, colour) => colour.every((c, k) => Math.abs(data[i + k] - c) < 8);
-    const seen = { ground: 0, land: 0, plain: 0, position: 0, parcel: 0, route: 0, left: image.width, top: image.height, right: 0, bottom: 0 };
+    const seen = { ground: 0, land: 0, plain: 0, position: 0, parcel: 0, start: 0, route: 0, left: image.width, top: image.height, right: 0, bottom: 0 };
     for (let i = 0; i < data.length; i += 4) {
       for (const [name, colour] of colours) if (near(i, colour)) seen[name]++;
-      if (!near(i, [0xd6, 0x33, 0x6c])) continue;
+      if (!near(i, ${JSON.stringify(hex(palette.brightRaspberry))})) continue;
       const x = (i / 4) % image.width, y = Math.floor(i / 4 / image.width);
       seen.route++;
       seen.left = Math.min(seen.left, x); seen.right = Math.max(seen.right, x);

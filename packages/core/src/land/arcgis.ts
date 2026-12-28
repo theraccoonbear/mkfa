@@ -43,6 +43,7 @@ export class ArcgisLayer {
   readonly #fetch: typeof fetch;
   readonly #info = new ExpiringCache<LayerInfo>(INFO_MS, 1);
   readonly #latest = new ExpiringCache<string>(INFO_MS, 1);
+  readonly #rows = new ExpiringCache<Attributes[]>(INFO_MS, 1);
 
   constructor(url: string, fetcher: typeof fetch) {
     this.#url = url;
@@ -88,6 +89,18 @@ export class ArcgisLayer {
     return day;
   }
 
+  /** Every record of a small layer, without shapes, such as one row per county; kept for an hour. */
+  rows(fields: readonly string[], signal: AbortSignal): Promise<Attributes[]> {
+    return this.#rows.get(fields.join(','), async () => {
+      const answer = await this.#request(
+        '/query',
+        { f: 'json', where: '1=1', outFields: fields.join(','), returnGeometry: 'false' },
+        signal,
+      );
+      return features(answer, fields).map(({ attributes }) => attributes);
+    });
+  }
+
   /**
    * Every feature that covers the point, with coded values spelled out. When the service refuses
    * the outlines or they are too large, the features come without them.
@@ -128,24 +141,7 @@ export class ArcgisLayer {
       },
       signal,
     );
-    if (answer.exceededTransferLimit) throw new SafeError('source left records out');
-    if (!Array.isArray(answer.features)) throw new SafeError('source answered without records');
-    if (answer.features.length === 0) return [];
-    if (!Array.isArray(answer.fields)) throw new SafeError('source did not describe its fields');
-    const names = codedNames(answer.fields);
-    return answer.features.map((feature: unknown) => {
-      const attributes = isObject(feature) ? feature.attributes : undefined;
-      if (!isObject(attributes)) throw new SafeError('source sent a malformed record');
-      const spelled = fields.map((field) => {
-        const value = attributes[field];
-        if (value !== null && typeof value !== 'string' && typeof value !== 'number') {
-          throw new SafeError(`source sent no usable ${field}`);
-        }
-        return [field, names.get(field)?.get(value) ?? value];
-      });
-      const shape = isObject(feature) && isObject(feature.geometry) ? feature.geometry : undefined;
-      return { attributes: Object.fromEntries(spelled), outline: toOutline(shape?.rings) };
-    });
+    return features(answer, fields);
   }
 
   /**
@@ -176,6 +172,28 @@ export class ArcgisLayer {
     }
     return body;
   }
+}
+
+/** The records of a query's answer, with coded values spelled out. */
+function features(answer: Record<string, unknown>, fields: readonly string[]): Feature[] {
+  if (answer.exceededTransferLimit) throw new SafeError('source left records out');
+  if (!Array.isArray(answer.features)) throw new SafeError('source answered without records');
+  if (answer.features.length === 0) return [];
+  if (!Array.isArray(answer.fields)) throw new SafeError('source did not describe its fields');
+  const names = codedNames(answer.fields);
+  return answer.features.map((feature: unknown) => {
+    const attributes = isObject(feature) ? feature.attributes : undefined;
+    if (!isObject(attributes)) throw new SafeError('source sent a malformed record');
+    const spelled = fields.map((field) => {
+      const value = attributes[field];
+      if (value !== null && typeof value !== 'string' && typeof value !== 'number') {
+        throw new SafeError(`source sent no usable ${field}`);
+      }
+      return [field, names.get(field)?.get(value) ?? value];
+    });
+    const shape = isObject(feature) && isObject(feature.geometry) ? feature.geometry : undefined;
+    return { attributes: Object.fromEntries(spelled), outline: toOutline(shape?.rings) };
+  });
 }
 
 async function readJson(response: Response): Promise<unknown> {

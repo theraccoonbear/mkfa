@@ -22,6 +22,7 @@ import type { Shown } from './read';
 import { RecordingUnavailable } from './RecordingUnavailable';
 import { beforeStart, cutOffBy, explanations, failure, notSaved } from './texts';
 import { useRecording } from './useRecording';
+import { colours } from '../colours';
 
 const EXPLAINED = 'recording-explained';
 
@@ -179,7 +180,7 @@ function Recorder({ openRecordings, openMap }: Ways) {
         <View style={styles.messages}>
           {choice && !blocked && <FollowLine followed={followed} progress={progress} />}
           {messages.map((message) => (
-            <Text key={message} style={styles.message}>
+            <Text key={message} style={[styles.message, message === damagedText && styles.notice]}>
               {message}
             </Text>
           ))}
@@ -190,13 +191,15 @@ function Recorder({ openRecordings, openMap }: Ways) {
         </View>
         <View style={styles.buttons}>
           {blocked && <Remedy {...blocked} ask={() => begin(true)} />}
-          {status === 'idle' && !blocked && <Button label="Start" onPress={() => begin(false)} />}
-          {running && !elsewhere && <Button label="Pause" onPress={pause} plain />}
+          {status === 'idle' && !blocked && (
+            <Button label="Start" icon="start_recording" onPress={() => begin(false)} />
+          )}
+          {running && !elsewhere && <Button label="Pause" icon="pause" onPress={pause} plain />}
           {(status === 'paused' || status === 'interrupted') && !blocked && (
-            <Button label="Resume" onPress={() => begin(false)} />
+            <Button label="Resume" icon="start_recording" onPress={() => begin(false)} />
           )}
           {status !== 'idle' && !elsewhere && (
-            <Button label="Stop" onPress={stop} plain={!running} />
+            <Button label="Stop" icon="stop" onPress={stop} plain={!running} />
           )}
           {blocked && <Button label="Not now" onPress={() => setBlocked(undefined)} plain />}
           {damaged && (
@@ -206,8 +209,10 @@ function Recorder({ openRecordings, openMap }: Ways) {
               plain
             />
           )}
-          {!blocked && <Button label="Recordings" onPress={openHistory} plain />}
-          {!blocked && openMap && <Button label="Map" onPress={openMap} plain />}
+          {!blocked && (
+            <Button label="Recordings" icon="recordings_list" onPress={openHistory} plain />
+          )}
+          {!blocked && openMap && <Button label="Map" icon="map" onPress={openMap} plain />}
         </View>
       </ScrollView>
     </View>
@@ -259,13 +264,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: 'white',
+    backgroundColor: colours.white,
   },
   attribution: { alignItems: 'flex-end' },
-  below: { flexGrow: 0, backgroundColor: 'white' },
+  below: { flexGrow: 0, backgroundColor: colours.white },
   panel: { gap: 12, paddingTop: 12 },
   buttonsFirst: { flexDirection: 'column-reverse' },
   messages: { gap: 12 },
-  message: { color: 'black', fontSize: 15 },
+  message: { color: colours.nearBlack, fontSize: 15 },
+  notice: { padding: 12, borderRadius: 8, backgroundColor: colours.paleYellow },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
 });

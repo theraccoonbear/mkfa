@@ -8,8 +8,11 @@ interface Tools {
   readonly page: Page;
   readonly press: (label: string) => Promise<unknown>;
   readonly becomes: (expression: string, expected: unknown, what: string) => Promise<void>;
-  /** Takes a screenshot and counts the pixels of the route in it. */
-  readonly look: (name: string) => Promise<{ readonly route: number }>;
+  /** Takes a screenshot and counts the pixels of the route and of the colours of its ends in it. */
+  readonly look: (
+    name: string,
+    mapOnly?: boolean,
+  ) => Promise<{ readonly route: number; readonly start: number; readonly parcel: number }>;
 }
 
 const START = Date.UTC(2026, 4, 1, 12);
@@ -43,6 +46,15 @@ export async function checkGpx({ page, press, becomes, look }: Tools): Promise<v
   const drawn = async (name: string) => {
     for (let tries = 0; (await look(name)).route < 300; tries++) {
       assert.ok(tries < 40, `the route is on the map: ${name}`);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  };
+  /** Until the ends of the route are marked: 97 px² of raspberry, 189 px² of almost black. */
+  const marked = async (name: string) => {
+    for (let tries = 0; ; tries++) {
+      const { start, parcel } = await look(name, true);
+      if (start > 40 && parcel > 100) return;
+      assert.ok(tries < 40, `the ends are marked: ${JSON.stringify({ start, parcel })}`);
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
   };
@@ -107,9 +119,10 @@ export async function checkGpx({ page, press, becomes, look }: Tools): Promise<v
   await press('Add to recordings');
   await becomes(text('32 of 900 points corrected'), true, 'it says how many are corrected');
   await both('judged');
+  await marked('web-test-judged-ends');
   const toggle = () => page.evaluate(`document.querySelector('[role=switch]').click()`);
   await toggle();
-  await becomes(text('left out, ●'), true, 'it says what was done with them');
+  await becomes(text('left out, ◆'), true, 'it says what was done with them');
   assert.equal(await page.evaluate(kilometres), real, 'the numbers stay');
   await both('received');
   await toggle();

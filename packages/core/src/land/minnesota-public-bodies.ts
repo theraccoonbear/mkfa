@@ -22,7 +22,7 @@ const PUBLIC_BODIES = [
 ];
 
 /** Case, punctuation and the usual abbreviations aside. */
-const plain = (name: string) =>
+export const plain = (name: string) =>
   name
     .toUpperCase()
     .replace(/[^A-Z0-9&]+/g, ' ')

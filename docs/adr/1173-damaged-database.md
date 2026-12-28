@@ -31,7 +31,7 @@ All recordings of a phone are in one SQLite file, `recordings.db` (ADR-1005), an
 | The process ends, or a rename fails, after the first of several files | Before anything is opened, the rest is moved to the same number. SQLite would delete a log without its database |
 | Damage again | The next number. Within a minute of the last time the file stays in use and accesses fail, or broken storage would fill up with files |
 | The disk is full | No damage. Nothing is moved |
-| Fixes cannot be stored, for any of these reasons | They wait in memory, up to 20,000, and are stored in their order before the next one, a pause or the end. They are lost if the process ends before |
+| Fixes cannot be stored, for any of these reasons | They wait in memory, up to 20,000, and are stored in their order before the next one, a pause or the end. Beyond that the oldest are given up, and the event `storageWorks` counts both. Those that wait are lost if the process ends before |
 
 **Ids go on.** The ids of the new file begin at the time in milliseconds. The app remembers recordings by their id, such as the one that is followed, and must not find another one under it.
 
@@ -39,7 +39,13 @@ All recordings of a phone are in one SQLite file, `recordings.db` (ADR-1005), an
 
 **Schema and version stay** (2), and there is no migration. An older build opens the new file. It does not know the kept ones and leaves them alone, but it deletes a damaged file as before.
 
-**`events.db`** (ADR-1159) keeps Android's own handler: a damaged file is deleted and a new one begins. It holds only what explains gaps, no recording depends on it, and keeping it would need the same care for little use.
+**`events.db`** (ADR-1159) keeps Android's own handler: a damaged file is deleted and a new one begins. It holds only what explains gaps, no recording depends on it, and keeping it would need the same care for little use. Neither file depends on the other: damage to one changes nothing in the other.
+
+**Events after damage to the recordings**
+
+- The events of a running recording go on under the ids of the new one, from the moment it begins. Those before keep the ids of the recording in the kept file.
+- The app removes events whose recording does not exist. While a damaged file is kept it does not do so, since nobody can tell which recordings that file has. The events of a recording that the user deletes, or that has no fix, are still removed by its id.
+- There is no event about the damage itself: the notice and the kept file tell of it.
 
 ## Consequences
 

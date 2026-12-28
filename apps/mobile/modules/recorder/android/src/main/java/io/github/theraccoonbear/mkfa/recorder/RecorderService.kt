@@ -38,6 +38,7 @@ class RecorderService : Service() {
   private val locations by lazy { getSystemService(Context.LOCATION_SERVICE) as LocationManager }
   private var listener: LocationListener? = null
   private var segment: Long? = null
+  private var events: EventLog? = null
 
   override fun onBind(intent: Intent?) = null
 
@@ -64,7 +65,7 @@ class RecorderService : Service() {
         val now = System.currentTimeMillis()
         if (isLost) store.start(now) else store.continueRecording(Cause.RESTART, now)
       }
-      listen(checkNotNull(store.unfinished()).segments.last().id)
+      listen(checkNotNull(store.unfinished()))
     } catch (e: RuntimeException) {
       // Not allowed to be in the foreground or to use the location, or no database.
       return interrupted()
@@ -75,6 +76,7 @@ class RecorderService : Service() {
 
   override fun onDestroy() {
     listener?.let(locations::removeUpdates)
+    events?.end()
     thread.quitSafely()
     // When the segment is still running, nobody asked for this.
     val running = store.unfinished()?.segments?.last()?.takeIf { it.endedAt == null }?.id
@@ -84,11 +86,15 @@ class RecorderService : Service() {
     super.onDestroy()
   }
 
-  private fun listen(id: Long) {
+  private fun listen(recording: Recording) {
     listener?.let(locations::removeUpdates)
+    events?.end()
+    val id = recording.segments.last().id
     segment = id
     problem = null
-    listener = Listener(id).also {
+    val log = EventLog(this, recording).also { events = it }
+    log.begin()
+    listener = Listener(id, log).also {
       locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, INTERVAL_MS, 0f, it, thread.looper)
     }
   }
@@ -108,7 +114,10 @@ class RecorderService : Service() {
     return giveUp()
   }
 
-  private inner class Listener(private val segment: Long) : LocationListener {
+  private inner class Listener(
+    private val segment: Long,
+    private val events: EventLog,
+  ) : LocationListener {
     private val since = SystemClock.elapsedRealtimeNanos()
 
     /**
@@ -118,16 +127,24 @@ class RecorderService : Service() {
     override fun onLocationChanged(location: Location) {
       if (location.isBefore(since)) return
       try {
-        store.add(segment, location.toFix())
+        val lost = store.add(segment, location.toFix())
         report(null)
+        events.fix(location.time, stored = true, lost)
       } catch (e: SQLiteException) {
         report(Problem.STORAGE)
+        events.fix(location.time, stored = false)
       }
     }
 
-    override fun onProviderDisabled(provider: String) = report(Problem.LOCATION_OFF)
+    override fun onProviderDisabled(provider: String) {
+      report(Problem.LOCATION_OFF)
+      events.location(on = false)
+    }
 
-    override fun onProviderEnabled(provider: String) = report(null)
+    override fun onProviderEnabled(provider: String) {
+      report(null)
+      events.location(on = true)
+    }
 
     @Deprecated("Called by Android 9 and older")
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit

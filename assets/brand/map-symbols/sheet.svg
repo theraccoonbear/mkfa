@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 56" width="2000" height="480">
+  <rect width="240" height="56" fill="#FFFFFF"/>
+  <g id="symbol-01_current_position" transform="translate(12 16)">
+    <circle cx="12" cy="12" r="9.5" fill="#212529"/>
+    <circle cx="12" cy="12" r="8" fill="#FFFFFF"/>
+    <circle cx="12" cy="12" r="5.4" fill="#1864AB"/>
+  </g>
+  <g id="symbol-02_start_point" transform="translate(60 16)">
+    <polygon points="6.5,4.5 19.5,12 6.5,19.5" fill="#212529" stroke="#212529" stroke-width="4.6" stroke-linejoin="round"/>
+    <polygon points="6.5,4.5 19.5,12 6.5,19.5" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2.6" stroke-linejoin="round"/>
+    <polygon points="6.5,4.5 19.5,12 6.5,19.5" fill="#A61E4D"/>
+  </g>
+  <g id="symbol-03_end_point" transform="translate(108 16)">
+    <rect x="4" y="4" width="16" height="16" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="3.2" stroke-linejoin="miter"/>
+    <rect x="4.5" y="4.5" width="15" height="15" fill="#212529"/>
+    <rect x="9" y="9" width="6" height="6" fill="#FFFFFF"/>
+  </g>
+  <g id="symbol-04_corrected_gps_point" transform="translate(156 16)">
+    <polygon points="12,4.2 19.8,12 12,19.8 4.2,12" fill="#212529" stroke="#212529" stroke-width="3.8" stroke-linejoin="miter"/>
+    <polygon points="12,4.2 19.8,12 12,19.8 4.2,12" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="miter"/>
+    <polygon points="12,4.2 19.8,12 12,19.8 4.2,12" fill="#D6336C"/>
+    <polygon points="12,9.6 14.4,12 12,14.4 9.6,12" fill="#FFFFFF"/>
+  </g>
+  <g id="symbol-05_left_out_gps_point" transform="translate(204 16)">
+    <line x1="6.5" y1="6.5" x2="17.5" y2="17.5" stroke="#212529" stroke-width="6.2" stroke-linecap="round"/>
+    <line x1="17.5" y1="6.5" x2="6.5" y2="17.5" stroke="#212529" stroke-width="6.2" stroke-linecap="round"/>
+    <line x1="6.5" y1="6.5" x2="17.5" y2="17.5" stroke="#FFFFFF" stroke-width="4.4" stroke-linecap="round"/>
+    <line x1="17.5" y1="6.5" x2="6.5" y2="17.5" stroke="#FFFFFF" stroke-width="4.4" stroke-linecap="round"/>
+    <line x1="6.5" y1="6.5" x2="17.5" y2="17.5" stroke="#495057" stroke-width="2.6" stroke-linecap="round"/>
+    <line x1="17.5" y1="6.5" x2="6.5" y2="17.5" stroke="#495057" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+</svg>

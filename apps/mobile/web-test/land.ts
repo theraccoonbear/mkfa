@@ -131,7 +131,8 @@ export async function checkLand(tools: Tools): Promise<void> {
   ]) {
     await shows(part);
   }
-  await until('position', 100, 'web-test-position-phone');
+  // The dot of the kit's symbol covers 92 px², its edge included.
+  await until('position', 60, 'web-test-position-phone');
   await outlined();
   assert.equal(asked.length, 4, 'one lookup asks each source for the layer and for the place');
   assert.deepEqual(pointOf(asked.find((form) => pointOf(form)) ?? ''), { x: lon, y: lat });
@@ -142,7 +143,7 @@ export async function checkLand(tools: Tools): Promise<void> {
     'only the area is kept',
   );
   await size(1280, 800);
-  await until('position', 100, 'web-test-position-desktop');
+  await until('position', 60, 'web-test-position-desktop');
 
   // The last place looked at, where only the parcel data has an entry, in both states.
   await openAt(LANDMARKS.capitol, 'nothing');
@@ -211,7 +212,12 @@ export async function checkLand(tools: Tools): Promise<void> {
   await openAt(LANDMARKS.devilsLake, 'everything');
   await until('plain', 100_000, 'web-test-land-offline');
   await shows('The map is not available.');
+  const pictures = `[...document.querySelectorAll('[data-testid=no-signal] svg')].map((svg) =>
+    (({ width, height }) => [width, height])(svg.getBoundingClientRect()))`;
+  await becomes(pictures, [[240, 240]], 'the picture for no signal is on the empty map');
+  await look('web-test-no-signal');
   await tapMiddle();
+  await becomes(pictures, [], 'the picture makes room for the place');
   await shows('No connection, so there is no answer for this place.');
   assert.equal(await page.evaluate(text('Unknown')), false, 'a failure is not "unknown"');
   await look('web-test-land-offline');

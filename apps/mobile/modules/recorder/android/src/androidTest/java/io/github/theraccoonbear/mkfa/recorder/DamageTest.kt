@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteFullException
 import android.database.sqlite.SQLiteOpenHelper
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -35,8 +36,9 @@ class DamageTest {
   private fun open(
     isRecording: Boolean = false,
     patience: Long = 60_000,
+    maxWaiting: Int = 20_000,
     move: (File, File) -> Boolean = File::renameTo,
-  ) = RecordingStore(context, database.path, MIGRATIONS, { isRecording }, patience, move)
+  ) = RecordingStore(context, database.path, MIGRATIONS, { isRecording }, patience, maxWaiting, move)
     .also { store = it }
 
   private fun RecordingStore.running() = unfinished()!!.segments.last().id
@@ -285,6 +287,104 @@ class DamageTest {
     store.pause(time)
     val stored = store.fixes(store.unfinished()!!.id, 0, 20_000).map { it.fix.time }
     assertEquals((1..time).toList(), stored)
+  }
+
+  @Test
+  fun whenTooManyFixesWaitTheOldestAreGivenUpAndCounted() {
+    val segment = recorded()
+    damageHeader()
+    var works = false
+    open(isRecording = true, maxWaiting = 3, move = { from, to -> works && from.renameTo(to) })
+    (1L..4L).forEach { assertThrows(SQLiteException::class.java) { store.add(segment, fix(it)) } }
+    works = true
+    assertEquals(2, store.add(segment, fix(5)))
+    assertEquals(0, store.add(segment, fix(6)))
+    val times = store.fixes(store.unfinished()!!.id, 0, 10).map { it.fix.time }
+    assertEquals(listOf(3L, 4L, 5L, 6L), times)
+  }
+
+  /** Waits for the thread of the events. */
+  private fun EventStore.await(recording: Long, kind: EventKind) {
+    val until = SystemClock.uptimeMillis() + 10_000
+    while (of(recording).orEmpty().none { it.kind == kind.key }) {
+      assertTrue("no ${kind.key} in ${of(recording)}", SystemClock.uptimeMillis() < until)
+      Thread.sleep(50)
+    }
+  }
+
+  @Test
+  fun eventsGoOnWithTheRecordingAndThoseBeforeStay() {
+    val segment = recorded()
+    open(isRecording = true)
+    val before = store.unfinished()!!
+    EventStore(context, File(directory, "events.db").path).use { events ->
+      // Of a recording in the file that will be damaged.
+      events.add(Event(2, 2, 15_000, EventKind.LOCATION_OFF))
+      val log = EventLog(context, before, store, events)
+      try {
+        log.begin()
+        // Written after the events of recordings that are gone have been removed.
+        events.await(before.id, EventKind.POWER)
+        store.close()
+        damageHeader()
+        store.add(segment, fix(30_002))
+        val after = store.unfinished()!!
+        assertEquals(after.id to after.segments.single().id, store.current(before.id, segment))
+        assertEquals(after.id to after.segments.single().id, store.current(after.id, after.segments.single().id))
+        log.location(on = false)
+        events.await(after.id, EventKind.LOCATION_OFF)
+        assertEquals(
+          listOf(after.segments.single().id),
+          events.of(after.id)!!.map { it.segment }.distinct(),
+        )
+        assertTrue(events.of(before.id)!!.all { it.segment == segment && it.kind != "locationOff" })
+
+        // Nobody knows which recordings the kept file has.
+        assertThrows(IllegalStateException::class.java) { store.ids() }
+        events.prune(store::ids)
+        assertEquals(1, events.of(2)?.size)
+        assertNotNull(events.of(before.id))
+        // One that the user deletes still takes its events along.
+        events.remove(after.id)
+        assertNull(events.of(after.id))
+        assertNotNull(events.of(before.id))
+      } finally {
+        log.end()
+      }
+    }
+  }
+
+  /** The damage shows only when the recordings are asked for. */
+  @Test
+  fun eventsStayWhenTheDamageIsFoundWhileCleaningUp() {
+    recorded()
+    damageHeader()
+    open()
+    EventStore(context, File(directory, "events.db").path).use { events ->
+      events.add(Event(2, 2, 15_000, EventKind.LOCATION_OFF))
+      events.prune(store::ids)
+      assertEquals(1, store.damaged)
+      assertEquals(1, events.of(2)?.size)
+    }
+  }
+
+  @Test
+  fun damagedEventsDoNotTouchTheRecordings() {
+    val segment = recorded()
+    open()
+    val file = File(directory, "events.db")
+    val event = Event(3, segment, 30_001, EventKind.LOCATION_OFF)
+    EventStore(context, file.path).use { it.add(event) }
+    file.writeBytes(ByteArray(8192) { 0x5a })
+    EventStore(context, file.path).use { events ->
+      // A new file, as ADR-1173 decides.
+      events.add(event.copy(time = 30_002))
+      assertEquals(listOf(30_002L), events.of(3)?.map { it.time })
+    }
+    store.add(segment, fix(30_003))
+    assertEquals(listOf(30_001L, 30_003L), store.fixes(3, 0, 10).map { it.fix.time })
+    assertEquals(3, store.ids().size)
+    assertEquals(0, store.damaged)
   }
 
   @Test

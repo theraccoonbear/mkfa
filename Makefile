@@ -4,7 +4,7 @@ DEPS := node_modules/.package-lock.json
 # What a build is made of, for files of raw data (ADR-1076). Empty without git.
 COMMIT = EXPO_PUBLIC_MKFA_COMMIT=$(shell git describe --always --dirty --abbrev=40 --exclude='*')
 
-.PHONY: check test script-test stack-test format apk recorder-test web web-test
+.PHONY: check test script-test stack-test format apk recorder-test web web-test brand icons symbols illustrations
 check: $(DEPS)
 	$(DEV) npm run check
 
@@ -49,6 +49,30 @@ web: $(DEPS)
 
 web-test: web
 	scripts/web-test.sh $(MKFA_WEB_BASE)
+
+# The app's PNG icons and launch image, from the SVGs in assets/brand (ADR-1138).
+BRAND := tools/brand
+brand: $(BRAND)/node_modules/.package-lock.json
+	$(DEV) node $(BRAND)/render.ts
+
+$(BRAND)/node_modules/.package-lock.json: $(BRAND)/package-lock.json
+	MKFA_DEV_NET=1 $(DEV) npm ci --prefix $(BRAND) --no-audit --no-fund
+	touch $@
+
+# The interface icons of the app, one SVG each and their shapes as data, from the kit's sheet.
+icons:
+	$(DEV) node tools/brand/icons.ts
+	$(DEV) npx prettier --write apps/mobile/src/icons/shapes.ts
+
+# The map symbols: one SVG each, and the images of the map as PNG and SVG.
+symbols: $(BRAND)/node_modules/.package-lock.json
+	$(DEV) node $(BRAND)/symbols.ts
+	$(DEV) npx prettier --write apps/mobile/src/mapSymbols.ts apps/mobile/src/mapSymbolPngs.ts
+
+# The illustrations of the app and the lockup of its About screen as data, from the kit's SVGs.
+illustrations:
+	$(DEV) node tools/brand/illustrations.ts
+	$(DEV) npx prettier --write apps/mobile/src/illustrations/shapes.ts apps/mobile/src/about/lockup.ts
 
 $(DEPS): package-lock.json
 	MKFA_DEV_NET=1 $(DEV) npm ci --no-audit --no-fund

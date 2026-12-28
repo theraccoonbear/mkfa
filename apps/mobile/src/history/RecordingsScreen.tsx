@@ -5,12 +5,14 @@ import type { FinishedRecording, Recordings } from '../../modules/recorder';
 import { Button } from '../Button';
 import { dateAndTime, formatDistance, spokenDistance, spokenDuration } from '../format';
 import { Header } from '../Header';
+import { Illustration } from '../Illustration';
 import { damagedText } from '../record/damaged';
 import { formatDuration } from '../record/elapsed';
 import { useUnits } from '../units';
 import { UnitsSwitch } from '../UnitsSwitch';
 import { ExamplesNotice } from './ExamplesNotice';
 import { useHistory } from './useHistory';
+import { colours } from '../colours';
 
 /** The finished recordings, newest first. `covered` means that another screen lies on this one. */
 export function RecordingsScreen({
@@ -19,6 +21,7 @@ export function RecordingsScreen({
   open,
   openExamples,
   openFile,
+  openAbout,
   back,
   openRecorder = back,
 }: {
@@ -29,17 +32,22 @@ export function RecordingsScreen({
   openExamples?: (() => void) | undefined;
   /** Lets the user choose a GPX file. */
   openFile?: (() => void) | undefined;
+  /** To the screen about the app. */
+  openAbout?: () => void;
   /** To the unfinished recording. */
   openRecorder?: () => void;
   back: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const { list, unfinished, damaged, failed } = useHistory(source, !covered);
+  const about = openAbout && <Button label="About mkfa" onPress={openAbout} plain />;
   return (
     <View style={styles.screen}>
       <Header title="Recordings" back={back} />
       <ExamplesNotice source={source} />
       {failed && <Text style={styles.message}>The recordings cannot be read.</Text>}
+      {/* A report of that needs the build, which is on the About screen. */}
+      {failed && !list && about && <View style={styles.actions}>{about}</View>}
       {list && (
         <FlatList
           data={list}
@@ -51,8 +59,9 @@ export function RecordingsScreen({
               <View style={styles.actions}>
                 <UnitsSwitch />
                 {openFile && <Button label="Open GPX file" onPress={openFile} plain />}
+                {about}
               </View>
-              {damaged && <Text style={styles.message}>{damagedText}</Text>}
+              {damaged && <Text style={[styles.message, styles.notice]}>{damagedText}</Text>}
               {unfinished && (
                 <View style={styles.unfinished}>
                   <Text style={styles.text}>
@@ -65,6 +74,7 @@ export function RecordingsScreen({
           }
           ListEmptyComponent={
             <>
+              <Illustration name="empty-recordings" style={styles.illustration} />
               <Text style={styles.message}>There are no recordings yet.</Text>
               {openExamples && (
                 <View style={styles.examples}>
@@ -128,7 +138,9 @@ const Separator = () => <View style={styles.separator} />;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  message: { padding: 16, color: 'black', fontSize: 16 },
+  message: { padding: 16, color: colours.nearBlack, fontSize: 16 },
+  notice: { backgroundColor: colours.paleYellow },
+  illustration: { alignSelf: 'center', width: 240, height: 240, marginTop: 16 },
   examples: { flexDirection: 'row', paddingHorizontal: 16 },
   actions: {
     flexDirection: 'row',
@@ -137,7 +149,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
-  unfinished: { gap: 12, padding: 16, backgroundColor: '#f1f3f5' },
+  unfinished: { gap: 12, padding: 16, backgroundColor: colours.topoPaper },
   row: {
     minHeight: 64,
     justifyContent: 'center',
@@ -145,9 +157,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
-  pressed: { backgroundColor: '#f1f3f5' },
-  date: { color: 'black', fontSize: 16, fontWeight: '600' },
+  pressed: { backgroundColor: colours.topoPaper },
+  date: { color: colours.nearBlack, fontSize: 16, fontWeight: '600' },
   numbers: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 },
-  text: { color: 'black', fontSize: 16, fontVariant: ['tabular-nums'] },
-  separator: { height: 1, backgroundColor: '#dee2e6' },
+  text: { color: colours.nearBlack, fontSize: 16, fontVariant: ['tabular-nums'] },
+  separator: { height: 1, backgroundColor: colours.lightContour },
 });

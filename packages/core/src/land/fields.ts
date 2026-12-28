@@ -10,7 +10,7 @@ export function text(value: unknown, noValue?: RegExp): string | undefined {
  * data (#154). Never a part of a value: a person's or a company's name can contain the same word.
  */
 export const UNKNOWN_OWNER =
-  /^(unknown|unknown owner|owner unknown|unknown ownership|unknown unknown|unknown owner untilresearched|no owner name)$/i;
+  /^(unknown|unknown owner|owner unknown|unknown ownership|unknown unknown|unknown owner untilresearched|no owner name|unknown, no patent of record|unknown heirs \| see notes)$/i;
 
 /** YYYY, YYYY-MM or YYYY-MM-DD; absent unless it is a real date. */
 export function isoDate(year: string, month?: string, day?: string): string | undefined {
