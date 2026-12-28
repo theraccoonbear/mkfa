@@ -209,7 +209,11 @@ export function RecordingScreen({
           )}
           {view && asRecorded && !asking && !sharing && (
             <>
-              <AsRecordedPanel track={view.received} duration={view.duration} />
+              <AsRecordedPanel
+                track={view.received}
+                duration={view.duration}
+                listed={breaks.missing}
+              />
               <UnitsSwitch />
             </>
           )}
