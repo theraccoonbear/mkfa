@@ -3,6 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../Button';
 import { RouteScreen } from '../RouteScreen';
 import { syntheticRoute } from '../syntheticRoute';
+import { colours } from '../colours';
 
 /** Shown where there is no native recorder: the browser, and iOS until M6. */
 export function RecordingUnavailable({ openRecordings }: { openRecordings: () => void }) {
@@ -29,8 +30,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: 'white',
-    color: 'black',
+    backgroundColor: colours.white,
+    color: colours.nearBlack,
     fontSize: 14,
   },
   button: { position: 'absolute', alignSelf: 'center' },

@@ -244,6 +244,7 @@ export function createBrowserRecorder(
     finished: store.finished,
     find: store.find,
     fixes: store.fixes,
+    events: async () => null,
     saveSummary: store.saveSummary,
     add: store.import,
     remove: store.remove,

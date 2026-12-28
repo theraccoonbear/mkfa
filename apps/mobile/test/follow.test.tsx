@@ -17,6 +17,7 @@ jest.mock('@maplibre/maplibre-react-native', () => {
   };
   return {
     Camera: Stub,
+    Images: () => null,
     Layer: Stub,
     LogManager: { onLog: () => undefined },
     Map,

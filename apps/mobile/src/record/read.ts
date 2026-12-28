@@ -23,6 +23,8 @@ export interface Shown {
   readonly received: Track<Fix>;
   /** Whether it was made on foot; if not, it is shown as received (ADR-1168). */
   readonly travel: Travel;
+  /** No route could be worked out, so it is shown as received (ADR-1178). */
+  readonly unreliable: boolean;
   /** Received positions that the judged route does not use, or has elsewhere. */
   readonly leftOut: readonly LatLon[];
   readonly moved: readonly LatLon[];
@@ -83,6 +85,7 @@ export async function read(
         settled: track,
         received,
         travel: reading.finder.travel(),
+        unreliable: open.unreliable,
         leftOut: [...leftOut, ...open.leftOut],
         moved: [...moved, ...open.moved],
         fixes: reading.fixes,

@@ -6,9 +6,15 @@
     "version": "0.0.0",
     "platforms": ["android", "ios", "web"],
     "orientation": "default",
+    "icon": "./assets/icon.png",
     "android": {
       "package": "io.github.theraccoonbear.mkfa",
       "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "backgroundColor": "#A61E4D",
+        "monochromeImage": "./assets/adaptive-monochrome.png"
+      },
       "blockedPermissions": [
         "android.permission.ACCESS_WIFI_STATE",
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -70,6 +76,9 @@
         "LSSupportsOpeningDocumentsInPlace": false
       }
     },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
     "plugins": [
       "@maplibre/maplibre-react-native",
       [
@@ -85,6 +94,14 @@
               "application/octet-stream"
             ]
           }
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#A61E4D",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160
         }
       ]
     ]

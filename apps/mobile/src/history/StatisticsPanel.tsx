@@ -1,7 +1,7 @@
 import { ELEVATION_THRESHOLD, trackSplits, type Split, type Track } from '@mkfa/core';
 import { TERRAIN_THRESHOLD } from '@mkfa/core/terrain';
 import { useMemo, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../Button';
 import {
   formatDistance,
@@ -20,12 +20,13 @@ import {
 import { formatDuration } from '../record/elapsed';
 import { useUnits, type Units } from '../units';
 import { ElevationProfile, SHORTEST_PROFILE } from './ElevationProfile';
+import { TerrainCredit } from './TerrainCredit';
 import type { Ground, Statistics } from './useStatistics';
+import { colours } from '../colours';
+import { Icon, type IconName } from '../Icon';
 
 /** More rows than that would take long to appear, and are shown on request. */
 const FIRST_SPLITS = 50;
-/** Every source of the tiles with the words that it asks for. */
-const TERRAIN_CREDITS = 'https://github.com/tilezen/joerd/blob/master/docs/attribution.md';
 /** Less time without a position is not worth a sentence. */
 export const MISSING_MS = 60_000;
 
@@ -58,8 +59,8 @@ export function StatisticsPanel({
         <Speed label="Moving" metres={movingDistance} seconds={movingTime} units={units} />
         {elevation && (
           <>
-            <Height label="Climb" metres={elevation.gain} units={units} />
-            <Height label="Descent" metres={elevation.loss} units={units} />
+            <Height label="Climb" icon="climb" metres={elevation.gain} units={units} />
+            <Height label="Descent" icon="descent" metres={elevation.loss} units={units} />
             <Height label="Lowest" metres={elevation.lowest.elevation} units={units} />
             <Height label="Highest" metres={elevation.highest.elevation} units={units} />
           </>
@@ -112,15 +113,7 @@ function GroundNote({ ground, known, units }: { ground: Ground; known: boolean; 
     return (
       <Text style={styles.note}>
         Height of the ground under the route, above sea level, from map tiles for this area.{' '}
-        {uncounted(TERRAIN_THRESHOLD)} Heights:{' '}
-        <Text
-          accessibilityRole="link"
-          style={styles.link}
-          onPress={() => Linking.openURL(TERRAIN_CREDITS)}
-        >
-          Terrain Tiles
-        </Text>
-        , with 3DEP, SRTM and GMTED2010 data courtesy of the U.S. Geological Survey, and others.
+        {uncounted(TERRAIN_THRESHOLD)} Heights: <TerrainCredit />
       </Text>
     );
   }
@@ -151,11 +144,13 @@ export function Value({
   shown,
   spoken,
   wide = false,
+  icon,
 }: {
   label: string;
   shown: string;
   spoken: string;
   wide?: boolean;
+  icon?: IconName;
 }) {
   return (
     <View
@@ -164,15 +159,35 @@ export function Value({
       accessibilityLabel={`${label} ${spoken}`}
       style={wide ? styles.wide : styles.half}
     >
-      <Text style={styles.label}>{label}</Text>
+      <View style={styles.labelRow}>
+        {icon && <Icon name={icon} size={16} colour={colours.gray} />}
+        <Text style={styles.label}>{label}</Text>
+      </View>
       <Text style={styles.value}>{shown}</Text>
     </View>
   );
 }
 
-const Height = ({ label, metres, units }: { label: string; metres: number; units: Units }) => (
-  <Value label={label} shown={formatHeight(metres, units)} spoken={spokenHeight(metres, units)} />
-);
+function Height({
+  label,
+  metres,
+  units,
+  icon,
+}: {
+  label: string;
+  metres: number;
+  units: Units;
+  icon?: IconName;
+}) {
+  return (
+    <Value
+      label={label}
+      shown={formatHeight(metres, units)}
+      spoken={spokenHeight(metres, units)}
+      {...(icon && { icon })}
+    />
+  );
+}
 
 function Speed({
   label,
@@ -261,13 +276,18 @@ const styles = StyleSheet.create({
   values: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 8 },
   half: { flexGrow: 1, flexBasis: '45%' },
   wide: { flexBasis: '100%' },
-  label: { color: '#495057', fontSize: 14 },
-  value: { color: 'black', fontSize: 18, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  note: { color: '#495057', fontSize: 14 },
-  link: { color: '#0b4a8f' },
-  text: { color: 'black', fontSize: 15 },
-  title: { marginTop: 8, color: 'black', fontSize: 18, fontWeight: '600' },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  label: { color: colours.gray, fontSize: 14 },
+  value: {
+    color: colours.nearBlack,
+    fontSize: 18,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  note: { color: colours.gray, fontSize: 14 },
+  text: { color: colours.nearBlack, fontSize: 15 },
+  title: { marginTop: 8, color: colours.nearBlack, fontSize: 18, fontWeight: '600' },
   row: { flexDirection: 'row', gap: 12, paddingVertical: 6 },
-  line: { borderTopWidth: 1, borderTopColor: '#dee2e6' },
-  cell: { flex: 1, color: 'black', fontSize: 16, fontVariant: ['tabular-nums'] },
+  line: { borderTopWidth: 1, borderTopColor: colours.lightContour },
+  cell: { flex: 1, color: colours.nearBlack, fontSize: 16, fontVariant: ['tabular-nums'] },
 });

@@ -18,7 +18,9 @@ import { AsRecordedCard, AsRecordedPanel } from './AsRecorded';
 import { ExamplesNotice } from './ExamplesNotice';
 import { ReceivedSwitch } from './ReceivedSwitch';
 import { StatisticsPanel } from './StatisticsPanel';
+import { UnreliableNotice } from './UnreliableNotice';
 import { useStatistics } from './useStatistics';
+import { colours } from '../colours';
 
 /** One finished recording on the map, with its statistics. */
 export function RecordingScreen({
@@ -43,8 +45,11 @@ export function RecordingScreen({
   const [sharing, setSharing] = useState<Format>();
   const [asReceived, setAsReceived] = useState(false);
   const notOnFoot = shown?.travel.notOnFoot ?? false;
+  // The card of ADR-1168 takes precedence over the notice of ADR-1178.
+  const unreliable = !notOnFoot && (shown?.unreliable ?? false);
+  const asRecorded = notOnFoot || unreliable;
   // Those are for a route on foot, and a drive would ask for the ground along all of its way.
-  const statistics = useStatistics(notOnFoot ? undefined : shown);
+  const statistics = useStatistics(asRecorded ? undefined : shown);
   const duration = shown ? elapsedMs(shown.recording, shown.recording.endedAt ?? 0) : 0;
 
   useEffect(() => {
@@ -88,7 +93,7 @@ export function RecordingScreen({
               <TrackMap
                 // Fits the route again when the screen is turned.
                 key={String(beside)}
-                stretches={(asReceived || notOnFoot ? shown.received : shown.track).stretches}
+                stretches={(asReceived || asRecorded ? shown.received : shown.track).stretches}
                 corrected={asReceived ? shown : undefined}
                 live={false}
                 id={id}
@@ -119,14 +124,15 @@ export function RecordingScreen({
           ]}
         >
           {shown && notOnFoot && !asking && !sharing && <AsRecordedCard travel={shown.travel} />}
+          {unreliable && !asking && !sharing && <UnreliableNotice />}
           {/* They make room for the question, so that its buttons are seen with large text too. */}
           {shown && !((asking || sharing) && beside) && (
             <Numbers
-              distance={(notOnFoot ? shown.received : shown.track).distance}
+              distance={(asRecorded ? shown.received : shown.track).distance}
               duration={duration}
             />
           )}
-          {shown && !notOnFoot && shown.fixes > 0 && !asking && !sharing && (
+          {shown && !asRecorded && shown.fixes > 0 && !asking && !sharing && (
             <ReceivedSwitch shown={shown} on={asReceived} change={setAsReceived} />
           )}
           {shown && statistics && !asking && !sharing && (
@@ -141,6 +147,7 @@ export function RecordingScreen({
               <UnitsSwitch />
             </>
           )}
+          {unreliable && !asking && !sharing && <UnitsSwitch />}
           {message !== undefined && <Text style={styles.message}>{message}</Text>}
           {asking && (
             <Text accessibilityLiveRegion="polite" style={styles.message}>
@@ -159,17 +166,32 @@ export function RecordingScreen({
             <View style={styles.buttons}>
               {asking ? (
                 <>
-                  <Button label="Delete" onPress={remove} />
+                  <Button label="Delete" icon="delete" onPress={remove} />
                   <Button label="Keep" onPress={() => setAsking(false)} plain />
                 </>
               ) : (
                 <>
-                  {follow && shown.fixes > 0 && (
+                  {follow && !shown.unreliable && shown.fixes > 0 && (
                     <Button label="Follow this route" onPress={() => follow(shown.recording)} />
                   )}
-                  <Button label={SHARE_LABELS.gpx} onPress={() => setSharing('gpx')} plain />
-                  <Button label={SHARE_LABELS.json} onPress={() => setSharing('json')} plain />
-                  <Button label="Delete recording" onPress={() => setAsking(true)} plain />
+                  <Button
+                    label={SHARE_LABELS.gpx}
+                    icon="share"
+                    onPress={() => setSharing('gpx')}
+                    plain
+                  />
+                  <Button
+                    label={SHARE_LABELS.json}
+                    icon="share"
+                    onPress={() => setSharing('json')}
+                    plain
+                  />
+                  <Button
+                    label="Delete recording"
+                    icon="delete"
+                    onPress={() => setAsking(true)}
+                    plain
+                  />
                 </>
               )}
             </View>
@@ -190,6 +212,6 @@ const styles = StyleSheet.create({
   // A fixed share: the route is fitted into the map once, before the statistics are there.
   below: { flexGrow: 0, height: '58%' },
   panel: { gap: 12, paddingTop: 12 },
-  message: { color: 'black', fontSize: 15 },
+  message: { color: colours.nearBlack, fontSize: 15 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
 });

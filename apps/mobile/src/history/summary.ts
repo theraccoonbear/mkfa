@@ -35,7 +35,7 @@ function summaryVersion(): string {
   const route = new JudgedRoute();
   const final = measure(EMPTY_TRACK, route.add(probeFixes()).points);
   const { distance, duration } = numbers(PROBE, measure(final, route.provisional().points));
-  return [2, distance.toFixed(3), duration, ...JUDGEMENT_SETTINGS].join(':');
+  return [3, distance.toFixed(3), duration, ...JUDGEMENT_SETTINGS].join(':');
 }
 
 let version: string | undefined;
@@ -58,9 +58,11 @@ export async function summarize(
     const fixes = await source.fixes(id, after);
     const last = fixes.at(-1);
     if (!last) {
-      track = measure(track, route.provisional().points);
-      // What was not made on foot is shown as received (ADR-1168).
-      const shown = finder.travel().notOnFoot ? received : track;
+      const open = route.provisional();
+      // What was not made on foot, or has no reliable route, is shown as received
+      // (ADR-1168, ADR-1178).
+      const asRecorded = finder.travel().notOnFoot || open.unreliable;
+      const shown = asRecorded ? received : measure(track, open.points);
       return { version: currentVersion(), ...numbers(recording, shown) };
     }
     track = measure(track, (await addInTurns(route, fixes)).points);

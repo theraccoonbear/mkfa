@@ -10,10 +10,11 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `packages/core/src/land` | Adapters of the land sources and the lookup, for backend and browser, with `fetch` passed in (ADR-1058) |
 | `packages/core/src/terrain` | Height of the ground from terrain tiles (ADR-1110) |
 | `apps/mobile` | The app: Expo, React Native, MapLibre (ADR-1004), and its browser build (ADR-1010) |
-| `apps/mobile/modules/recorder` | The recorder: Kotlin module (ADR-1005), the one for the browser (ADR-1059), their TypeScript interface and the stand-in for platforms without one |
+| `apps/mobile/modules/recorder` | The recorder: Kotlin module (ADR-1005) with its events (ADR-1159), the one for the browser (ADR-1059), their TypeScript interface and the stand-in for platforms without one |
 | `apps/mobile/src/land` | First screen in the browser and on Android: the map, and whether a place is public land and who owns it (ADR-1058, ADR-1094); the parcel around the position while recording (ADR-1083) |
 | `apps/mobile/src/kept` | Maps kept for use without a signal, on Android: the screen, the limits and the download (ADR-1114) |
 | `apps/mobile/modules/kept-map` | Kotlin module that puts the style of a kept map into MapLibre's store (ADR-1114) |
+| `apps/mobile/src/about` | The About screen: name, build, notice, credits and links (ADR-1174) |
 | `apps/mobile/src/history` | List of recordings, their summaries, the statistics of one (ADR-1041), and made-up examples (ADR-1040, ADR-1059) |
 | `apps/mobile/src/follow` | Following the route of a recording while another one is made (ADR-1119) |
 | `apps/mobile/src/gpx` | Sharing a recording as a GPX file or as raw data (ADR-1076), and opening a GPX file (ADR-1042) |
@@ -23,6 +24,8 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `docker/android` | Android toolchain image |
 | `docker/emulator` | The same with an emulator |
 | `tools/ios` | Versions of the iOS toolchain (ADR-1006) |
+| `tools/brand` | Renders the app's PNG icons and launch image from the brand SVGs (ADR-1138) |
+| `apps/mobile/assets` | Those PNGs, committed |
 | `scripts` | Container engine (ADR-1128), image pulls, dev and Android containers, iOS build and simulator check, compose, stack test, merge, CI gate, web test, Pages site and comments, ADR index, worktree cleanup |
 | `docs/adr` | Decisions |
 | `assets/brand` | The brand kit's SVG sources, colours and spec, origin and licence (#138) |
@@ -32,12 +35,13 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Point**: one GPS fix: position, time, and accuracy or altitude when known.
 - **Altitude**: metres above the WGS84 ellipsoid, as recorded and stored. **Elevation**: metres above sea level, as shown and as in GPX files (ADR-1036).
 - **Ground**: the height of the terrain under the judged route, from tiles; climb, descent and the profile use it, or the altitudes by GPS while it is not there (ADR-1110).
-- **Judgement**: whether a fix is kept, moved to an estimated position or left out, and why. Calculated from the stored fixes, which never change (ADR-1074). The **judged route** is what is drawn and calculated with, smoothed (ADR-1099); files hold the received points.
+- **Judgement**: whether a fix is kept, moved to an estimated position or left out, and why. Calculated from the stored fixes, which never change (ADR-1074). The **judged route** is what is drawn and calculated with, smoothed (ADR-1099); files hold the received points. When most fixes are left out and nowhere 5 minutes are a route, it is **not reliable**, and the points are shown as received (ADR-1178).
 - **KFA** (Key Facilitated Ablation): the name of the **Judgement** as a whole, with the **judged route** it gives. Ablation takes implausible fixes out of use, leaving them out or moving them to an estimated position; the key that facilitates it is the plausible fixes, chosen together, against which the others are judged (ADR-1166).
 - **Fast stretch**: a part of a recording that was not made on foot, by the speed of the positions and the measured speed together. A recording without a part on foot is **not made on foot**: it is shown as received, without KFA (ADR-1168).
 - **Route**: the ordered points of one recording. Private by default.
 - **Followed route**: the judged route of a finished recording, shown under the one being recorded. **Progress** is the distance left along it, or the distance to it for who is off it (ADR-1119).
 - **Recorder**: the native module that writes points to on-device storage (ADR-0001, ADR-1005), or what does it in the browser while the page is open (ADR-1059).
+- **Event**: something the Android recorder notes beside the fixes because it can explain a gap, such as lost reception, battery saver or a killed process. Never has a position; leaves the device only in raw data (ADR-1159).
 - **Segment**: a part of a recording between start, pause, resume and interruptions. A recording is **interrupted** when it is unfinished but nothing is being recorded. An imported recording has the track segments of its file (ADR-1042).
 - **Stretch**: fixes of one segment without a gap of more than 15 s, or of any length when imported; only these are drawn and measured.
 - **Summary**: distance and duration of a finished recording, calculated in TypeScript and stored beside it with the version of the calculation (ADR-1040).
@@ -47,7 +51,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Kept map**: the map of an area that the user has loaded for use without a signal, with the style and the tiles of that day (ADR-1114). "Offline map" on the screen.
 - **Outline**: where a parcel ends, as parts with holes, generalised by the source to about a metre (ADR-1078).
 - **Withheld**: an owner name that the source says it holds back, such as Wisconsin's "NOT AVAILABLE"; shown as not published by the county. A blank name, or a placeholder such as "UNKNOWN OWNER", is not known, not withheld (ADR-1135).
-- **Source**: an outside GIS service, reached only through its adapter in `packages/core/src/land`: PAD-US and the parcels of Wisconsin and of the seven Minnesota metro counties (ADR-0002, ADR-1008, ADR-1019). The browser build and the Android app ask them directly while the backend is not online (ADR-1058, ADR-1094).
+- **Source**: an outside GIS service, reached only through its adapter in `packages/core/src/land`: PAD-US, the parcels of Wisconsin, of the seven Minnesota metro counties, and of 31 more Minnesota counties from MnGeo's compilation (ADR-0002, ADR-1008, ADR-1019, ADR-1133). The browser build and the Android app ask them directly while the backend is not online (ADR-1058, ADR-1094).
 
 ## Milestones
 

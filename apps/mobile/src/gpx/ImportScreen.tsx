@@ -10,6 +10,7 @@ import { Numbers } from '../Numbers';
 import { TrackMap } from '../RouteMap';
 import { preview, Refusal, type Preview } from './convert';
 import type { GpxFile } from './limits';
+import { colours } from '../colours';
 
 /** Shows what a GPX file holds, and adds it to the recordings when asked to. */
 export function ImportScreen({
@@ -160,8 +161,8 @@ const styles = StyleSheet.create({
   notice: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: '#fff3bf',
-    color: 'black',
+    backgroundColor: colours.paleYellow,
+    color: colours.nearBlack,
     fontSize: 14,
   },
   content: { flex: 1 },
@@ -171,6 +172,6 @@ const styles = StyleSheet.create({
   side: { flexGrow: 0, width: '42%', maxWidth: 400 },
   below: { flexGrow: 0, maxHeight: '60%' },
   panel: { gap: 12, paddingTop: 12 },
-  text: { color: 'black', fontSize: 15 },
+  text: { color: colours.nearBlack, fontSize: 15 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
 });

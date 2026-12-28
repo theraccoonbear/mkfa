@@ -12,7 +12,7 @@ import {
   type SegmentedPoint,
   smoothedRoute,
 } from '../src/index.ts';
-import { CASES, everySecond, makeTrial, random, uneven } from './flaky.ts';
+import { CASES, everySecond, makeTrial, random, sliding, uneven } from './flaky.ts';
 import { fix } from './track.ts';
 
 const WALK = 1.4;
@@ -102,6 +102,59 @@ test('says which fixes are not used as they are', () => {
   expect(moved).toEqual([fixes[50]]);
   expect(leftOut).toEqual([fixes[60]]);
   expect(points).toHaveLength(199);
+});
+
+describe('no reliable route', () => {
+  const unreliable = (fixes: readonly SegmentedFix[]) => {
+    const route = new JudgedRoute();
+    route.add(fixes);
+    return route.provisional().unreliable;
+  };
+  test('comes out of slides from beginning to end', () => {
+    expect(unreliable(sliding(1800).fixes)).toBe(true);
+    // Nor out of two segments of them.
+    const paused = sliding(1800).fixes.map((one, i) => (i < 900 ? one : { ...one, segment: 2 }));
+    expect(unreliable(paused)).toBe(true);
+  });
+
+  test('is not said when most of it was a walk', () => {
+    const { fixes, truth } = sliding(1800, 300);
+    expect(unreliable(fixes)).toBe(false);
+    // The walk after the slides is all there, on its own.
+    const [first, last] = [fixes[300], fixes[1799]];
+    const stretch = trackOf(routeOf(fixes).points).stretches.at(-1) ?? [];
+    expect([stretch[0]?.time, stretch.at(-1)?.time]).toEqual([first?.time, last?.time]);
+    const missed = truth.slice(300, 1800).filter(({ time }, i) => stretch[i]?.time !== time);
+    expect(missed).toEqual([]);
+    expect(Math.abs(trackOf(stretch).distance - 1499 * WALK)).toBeLessThan(0.02 * 1499 * WALK);
+  });
+
+  test.each([
+    [290, true],
+    [320, false],
+  ])('is said when nowhere 5 minutes are a route: %s s before a drive, %s', (seconds, expected) => {
+    // 20 m/s for 20 minutes.
+    const drive = Array.from({ length: 1200 }, (_, i) => at(seconds + i, seconds * WALK + i * 20));
+    expect(unreliable([...walk(0, seconds), ...drive])).toBe(expected);
+  });
+
+  test.each(CASES.map((one) => [one.name, one] as const))('is not said of: %s', (_, one) => {
+    for (const rate of [everySecond, uneven])
+      expect(unreliable(makeTrial(one, 4, rate).fixes)).toBe(false);
+  });
+
+  test.each<[string, SegmentedFix[]]>([
+    ['no fixes', []],
+    ['one fix', walk(0, 1)],
+    ['equal times', walk(0, 300).map((one) => ({ ...one, time: at(0).time }))],
+    ['invalid positions', walk(0, 300).map((one) => ({ ...one, lat: NaN }))],
+    ['invalid times', walk(0, 300).map((one) => ({ ...one, time: NaN }))],
+  ])('is not said of %s, which can be read', (_, fixes) => {
+    const { points, leftOut, moved } = routeOf(fixes);
+    expect(points.length + leftOut.length).toBe(fixes.length);
+    expect(moved).toEqual([]);
+    expect(unreliable(fixes)).toBe(false);
+  });
 });
 
 test('a rest without any drift corrects nothing', () => {

@@ -2,6 +2,7 @@ import type { LatLon } from '@mkfa/core';
 import {
   landLookup,
   minnesotaParcels,
+  minnesotaStatewideParcels,
   padUs,
   wisconsinParcels,
   type LandSource,
@@ -44,5 +45,6 @@ function withLookup(create: (ask: typeof fetch) => LandSource) {
 export const parcelSources = [
   withLookup((ask) => wisconsinParcels(ask, { outlines: true })),
   withLookup((ask) => minnesotaParcels(ask, { outlines: true })),
+  withLookup((ask) => minnesotaStatewideParcels(ask, { outlines: true })),
 ];
 export const sources = [...parcelSources, withLookup((ask) => padUs(ask))];

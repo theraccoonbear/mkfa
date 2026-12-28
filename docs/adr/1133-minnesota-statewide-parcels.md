@@ -1,11 +1,22 @@
 # ADR-1133: A statewide Minnesota parcel compilation exists and could cover counties outside the metro
 
-- **Status:** Accepted on 2026-12-27 (Option 2)
+- **Status:** Accepted on 2026-12-27 (Option 2); implemented as `mn-statewide-parcels` in #143
 - **Date:** 2026-12-26
 
 ## Decision
 
-On 2026-12-27 the owner of the project accepted Option 2: the compilation becomes a second source, `mn-statewide-parcels`, for counties outside the Metropolitan Council source whose owner fields a recorded sample shows to be filled; `mn-metro-parcels` stays for the metro counties. The questions on terms and law below are tracked in the release-readiness issue #140 and do not block the adapter.
+On 2026-12-27 the owner of the project accepted Option 2: the compilation becomes a second source, `mn-statewide-parcels`, for counties outside the Metropolitan Council source whose owner fields a recorded sample shows to be filled; `mn-metro-parcels` stays for the metro counties. The questions on terms and law below are tracked in the release-readiness issue #140 and do not block the adapter. This departs from ADR-0002, which has each source's terms checked and recorded before it ships.
+
+## Implementation (#143)
+
+Measured on 2026-12-27 in [docs/research/mn-parcel-completeness.md](../research/mn-parcel-completeness.md).
+
+- **Counties.** 31 counties are enabled: those in the compilation, outside the seven metro counties, whose `owner_name` is empty on at most 10% of parcels. 22 counties leave it empty on 90% or more and are not enabled. The seven metro counties are left out whichever of them `mn-metro-parcels` serves (three on 2026-12-27, seven with #137), so no point has two answers.
+- **Coverage.** `covers()` is true within the extent of an enabled county's parcels plus 0.01 degrees, as in ADR-1019; it only spares requests. The county code `co_code` of each parcel decides: parcels of other counties are dropped, so a county outside the compilation, one with empty owner fields or a metro county answers "unknown" here.
+- **Date.** Layer 1 has one row per county for all 87, with `acqdate`, the day MnGeo acquired the county's data; it is read once an hour (`ArcgisLayer.rows`). The answer's date is the oldest `acqdate` of the enabled counties around the point; a record's date is its `exp_date` where filled, otherwise its county's `acqdate`. A county without one fails the source.
+- **Owners.** The rules of ADR-1019, plus: the whole values in `UNKNOWN_OWNER` (`packages/core/src/land/fields.ts`, ADR-1008), such as "Unknown Owner" and "Unknown, No Patent of Record", are no name; "%" starts a care-of line; Wabasha's lines joined by " | " are further owners. A second line that starts with a digit is dropped.
+- **Public owners.** `isPublicBody` of ADR-1019 first, then whole names found in the enabled counties (`minnesota-statewide-public-bodies.ts`), and the county or city that the parcel lies in. Where `ctu_name` is empty, the postal community `postcomm` stands in for the city.
+- **Attribution.** Fixed text with the dataset page and MnGeo's disclaimer.
 
 ## Context
 
@@ -96,11 +107,11 @@ For the 28 counties outside the compilation, the MnGeo property page links one o
 
 1. Is showing owner names for a point, from a quarterly compilation, within Minn. Stat. 480.40 to 480.50 and 13.045 for these counties? Not settled for the metro either (ADR-1019). The owner accepted that for the metro on 2026-12-25; extending it to up to 52 more counties is a new decision. Tracked in #140.
 2. Does the MnGeo disclaimer allow caching and redistribution through our server? The page could not be read here. Tracked in #140.
-3. Which of the 52 counties fill `owner_name`? The documentation does not say. Answer with one recorded sample per county, taken by hand and replayed in tests (no test calls a live service).
-4. Dodge: included or not?
-5. What are the county outlines for coverage, and does layer 1 carry them?
+3. Which of the 52 counties fill `owner_name`? The documentation does not say. Answer with one recorded sample per county, taken by hand and replayed in tests (no test calls a live service). Answered in #143: 31 of the 53 outside the metro, Dodge included.
+4. Dodge: included or not? Answered in #143: layer 0 has 12,364 parcels of Dodge.
+5. What are the county outlines for coverage, and does layer 1 carry them? Answered in #143: layer 1 has polygons and one row for each of the 87 counties; coverage uses the county code of each parcel instead.
 6. Is there a way to take in a removal request faster than the quarterly cycle (shared with ADR-1019)? Tracked in #140.
-7. Does `exp_date` hold up per county, given the vendor change that empties date fields?
+7. Does `exp_date` hold up per county, given the vendor change that empties date fields? Answered in #143: it is empty in 49 of the 60 counties; the acquisition date of layer 1 is used.
 
 ## Proposed follow-up issues
 

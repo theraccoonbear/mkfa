@@ -12,6 +12,7 @@ import { outlinesOf } from './parcelView';
 import { PlaceMap } from './PlaceMap';
 import { ASKING, askPosition, type Position } from './position';
 import { useLandLookup } from './useLandLookup';
+import { colours } from '../colours';
 
 /** Above this the middle of the circle says little about where one is. */
 const ROUGH_METRES = 100;
@@ -98,9 +99,11 @@ export function MapScreen({
             !beside && { paddingBottom: insets.bottom + 12 },
           ]}
         >
-          <Button label="Where am I" onPress={locate} narrow />
-          {openRecord && <Button label="Record" onPress={openRecord} plain narrow />}
-          <Button label="Recordings" onPress={openRecordings} plain narrow />
+          <Button label="Where am I" icon="my_location" onPress={locate} narrow />
+          {openRecord && (
+            <Button label="Record" icon="start_recording" onPress={openRecord} plain narrow />
+          )}
+          <Button label="Recordings" icon="recordings_list" onPress={openRecordings} plain narrow />
         </View>
         <ScrollView
           style={styles.scroll}
@@ -126,11 +129,11 @@ export function MapScreen({
           )}
           <Text style={styles.small}>
             Privacy: when you tap the map or press “Where am I”, that place is sent from {sentFrom}{' '}
-            to the map service of PAD-US and, in Wisconsin and around Minneapolis and Saint Paul, to
-            the service with the county parcels: that of the State of Wisconsin or of the
-            Metropolitan Council in Minnesota. Esri hosts the first two. The map itself comes from
-            OpenFreeMap, which can see the area shown. {kept} only the area last looked at, to about
-            a kilometre.
+            to the map service of PAD-US and, in Wisconsin and much of Minnesota, to the services
+            with the county parcels: that of the State of Wisconsin, or those of the Metropolitan
+            Council and of MnGeo, the state’s geospatial office, in Minnesota. Esri hosts the first
+            two. The map itself comes from OpenFreeMap, which can see the area shown. {kept} only
+            the area last looked at, to about a kilometre.
           </Text>
         </ScrollView>
       </View>
@@ -150,8 +153,8 @@ const styles = StyleSheet.create({
   below: { height: '48%', flexDirection: 'column-reverse' },
   scroll: { flex: 1 },
   panel: { gap: 12, paddingVertical: 12, paddingLeft: 12 },
-  title: { color: 'black', fontSize: 20, fontWeight: '600' },
+  title: { color: colours.nearBlack, fontSize: 20, fontWeight: '600' },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 12, paddingLeft: 12 },
-  text: { color: 'black', fontSize: 15 },
-  small: { color: '#495057', fontSize: 13 },
+  text: { color: colours.nearBlack, fontSize: 15 },
+  small: { color: colours.gray, fontSize: 13 },
 });

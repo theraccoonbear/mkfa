@@ -49,6 +49,7 @@ export function PlaceMap({
     >
       <BaseMap
         onMove={byHand}
+        empty={!place && !position && parcels.length === 0}
         onPress={({ nativeEvent }) => {
           const [lon, lat] = nativeEvent.lngLat;
           choose({ lat, lon });

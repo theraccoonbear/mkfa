@@ -1,6 +1,7 @@
 import {
   Camera,
   GeoJSONSource,
+  Images,
   Layer,
   LogManager,
   Map,
@@ -13,21 +14,23 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { AppState, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CentreButton } from './CentreButton';
-import { bounds, toLines, toLineString, toMultiPoint } from './geo';
+import { bounds, ends, toLines, toLineString, toMultiPoint } from './geo';
 import { kept } from './kept/kept';
 import { keptFor, type Shown } from './kept/useKept';
 import { parcelLayers, parcelShapes } from './land/shapes';
-import { MapNotice } from './MapNotice';
+import { MapNotice, NoSignal, nothingIn } from './MapNotice';
 import {
-  correctedDots,
   EXAMPLE_NOTICE_BOTTOM,
   examplePadding,
   followedLines,
+  positionCircles,
   routeLine,
   routePadding,
+  symbolLayouts,
   type Corrected,
   type Padding,
 } from './mapStyle';
+import { SYMBOL_PNGS } from './mapSymbolPngs';
 import { useMapStyle } from './useMapStyle';
 
 /** Points per source: only the source that grows is sent to the map again. */
@@ -75,6 +78,7 @@ function middle(route: readonly LatLon[]): LatLon | undefined {
  * What is `above` the notice lies on the map too, and the view around the map
  * is at least as high as both.
  * Another line for the same recording does not move the map.
+ * Its ends are marked: while `live` the last point is the position.
  * The route that is `followed` lies under the recording, and is shown whole until that has a point.
  */
 export function TrackMap({
@@ -101,7 +105,7 @@ export function TrackMap({
   followed?: readonly (readonly LatLon[])[];
 }) {
   const [moved, setMoved] = useState(false);
-  const last = stretches.at(-1)?.at(-1);
+  const { first, last } = ends(stretches);
   const center: [number, number] | undefined = last && [last.lon, last.lat];
   const pieces = chunks(stretches);
   const ahead = useMemo(
@@ -124,6 +128,7 @@ export function TrackMap({
         noticeTop={noticeTop}
         above={over}
         centre={live ? (last ?? middle(followed?.flat() ?? [])) : middle(stretches.flat())}
+        empty={!last && nothingIn(followed, parcels, corrected?.leftOut, corrected?.moved)}
       >
         {!center && ahead && (
           <Camera key="followed" initialViewState={{ bounds: ahead, padding }} />
@@ -141,6 +146,7 @@ export function TrackMap({
               initialViewState={{ bounds: bounds(stretches.flat()), padding }}
             />
           ))}
+        <Images images={SYMBOL_PNGS} />
         {(live || followed) && <Parcels parcels={parcels} />}
         {followed && <FollowedLine stretches={followed} />}
         {pieces.length > MAX_SOURCES ? (
@@ -151,31 +157,59 @@ export function TrackMap({
               coordinates: pieces.map(({ points }) => toLineString(points).coordinates),
             }}
           >
-            <Layer id={`track-${id}-line`} type="line" {...routeLine} />
+            <Layer id={`track-${id}-line`} type="line" beforeId="leftOut-symbols" {...routeLine} />
           </GeoJSONSource>
         ) : (
           pieces.map(({ key, points }) => (
-            <Line key={`${id}-${key}`} id={`track-${id}-${key}`} points={points} />
+            <Line
+              key={`${id}-${key}`}
+              id={`track-${id}-${key}`}
+              points={points}
+              beforeId="leftOut-symbols"
+            />
           ))
         )}
-        {corrected &&
-          (['leftOut', 'moved'] as const).map((kind) => (
-            <GeoJSONSource key={kind} id={kind} data={toMultiPoint(corrected[kind])}>
-              <Layer id={`${kind}-dots`} type="circle" paint={correctedDots[kind]} />
-            </GeoJSONSource>
-          ))}
+        {/*
+         * Lines are added as the route grows, and on Android a new style adds all sources in any
+         * order. So each layer names a neighbour, and those named are there even if empty.
+         */}
+        <GeoJSONSource id="leftOut" data={toMultiPoint(corrected?.leftOut ?? [])}>
+          <Layer
+            id="leftOut-symbols"
+            type="symbol"
+            beforeId="moved-symbols"
+            layout={symbolLayouts.leftOut}
+          />
+        </GeoJSONSource>
+        <GeoJSONSource id="moved" data={toMultiPoint(corrected?.moved ?? [])}>
+          <Layer
+            id="moved-symbols"
+            type="symbol"
+            beforeId="route-start"
+            layout={symbolLayouts.moved}
+          />
+        </GeoJSONSource>
+        <GeoJSONSource id="first" data={toMultiPoint(first ? [first] : [])}>
+          <Layer id="route-start" type="symbol" layout={symbolLayouts.start} />
+        </GeoJSONSource>
         {center && (
           <GeoJSONSource id="last" data={{ type: 'Point', coordinates: center }}>
-            <Layer
-              id="last-point"
-              type="circle"
-              paint={{
-                'circle-radius': 7,
-                'circle-color': routeLine.paint['line-color'],
-                'circle-stroke-color': 'white',
-                'circle-stroke-width': 2,
-              }}
-            />
+            {live ? (
+              positionCircles.map((layer, i) => (
+                <Layer
+                  key={layer.id}
+                  afterId={positionCircles[i - 1]?.id ?? 'route-start'}
+                  {...layer}
+                />
+              ))
+            ) : (
+              <Layer
+                id="route-end"
+                type="symbol"
+                afterId="route-start"
+                layout={symbolLayouts.end}
+              />
+            )}
           </GeoJSONSource>
         )}
       </BaseMap>
@@ -210,6 +244,7 @@ function useConnection() {
 /**
  * A map with its notice. `onMove` is called when somebody moves it by hand. Around `centre` it
  * begins: until it is on the screen, a kept map is chosen by that.
+ * `empty` means that nothing is drawn on it.
  */
 export function BaseMap({
   children,
@@ -219,6 +254,7 @@ export function BaseMap({
   centre,
   onRegionDidChange,
   above,
+  empty = false,
   ...more
 }: {
   children: ReactNode;
@@ -227,6 +263,7 @@ export function BaseMap({
   noticeTop?: number | undefined;
   centre?: LatLon | undefined;
   above?: ReactNode;
+  empty?: boolean;
 } & Pick<MapProps, 'onPress' | 'onRegionDidChange' | 'touchPitch' | 'touchRotate'>) {
   const shown = useRef<Shown>(undefined);
   const start = useRef(centre);
@@ -271,6 +308,7 @@ export function BaseMap({
       >
         {children}
       </Map>
+      <NoSignal state={state} empty={empty} />
       {above === undefined ? (
         <MapNotice state={state} bottom={noticeBottom} top={noticeTop} />
       ) : (
@@ -314,10 +352,19 @@ const FollowedLine = memo(function FollowedLine({
 
 /** While recording, the newest part is judged anew each time and mostly comes out the same. */
 const Line = memo(
-  function Line({ id, points }: { id: string; points: readonly LatLon[] }) {
+  function Line({
+    id,
+    points,
+    beforeId,
+  }: {
+    id: string;
+    points: readonly LatLon[];
+    /** Never changes for a line. */
+    beforeId?: string;
+  }) {
     return (
       <GeoJSONSource id={id} data={toLineString(points)}>
-        <Layer id={`${id}-line`} type="line" {...routeLine} />
+        <Layer id={`${id}-line`} type="line" {...(beforeId && { beforeId })} {...routeLine} />
       </GeoJSONSource>
     );
   },
