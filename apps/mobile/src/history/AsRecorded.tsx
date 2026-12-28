@@ -8,7 +8,24 @@ import { useUnits } from '../units';
 import { MISSING_MS, Title, Value } from './StatisticsPanel';
 
 /** Says that a recording was not made on foot, so that it is shown without KFA (ADR-1168). */
-export function AsRecordedCard({ travel: { fast } }: { travel: Travel }) {
+export function AsRecordedCard({
+  travel: { fast },
+  chosen,
+}: {
+  travel: Travel;
+  /** The user wants it so, whatever was found. */
+  chosen: boolean;
+}) {
+  if (chosen) {
+    return (
+      <View style={styles.card}>
+        <Text style={styles.lead}>Shown as recorded.</Text>
+        <Text style={styles.text}>
+          You chose this, so the clean-up for routes on foot was not used.
+        </Text>
+      </View>
+    );
+  }
   if (fast.some(({ muchTooFast }) => muchTooFast)) {
     return (
       <View style={styles.card}>

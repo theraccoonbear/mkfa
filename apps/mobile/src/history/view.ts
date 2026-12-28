@@ -11,7 +11,7 @@ import type { Fix, Recording, Recordings } from '../../modules/recorder';
 import { elapsedBetween, elapsedMs } from '../record/elapsed';
 import { addInTurns } from '../record/judge';
 import { extendJudged, maxGapOf, type Shown } from '../record/read';
-import { type Choice, choiceOf } from './choice';
+import type { Choice } from './choice';
 
 /**
  * How a finished recording is shown (ADR-1168): after KFA as a whole or in its parts on foot, or as
@@ -124,14 +124,15 @@ export async function divide(
   return undefined;
 }
 
-/** What to show of a recording that has been read. Undefined once `stopped` says so. */
+/** What to show of a recording that has been read, and by the `choice` of the user. Undefined once `stopped` says so. */
 export async function viewOf(
   source: Recordings,
   shown: Shown,
+  choice: Choice | undefined,
   stopped = () => false,
 ): Promise<View | undefined> {
   const { recording, travel, track, received, fixes, leftOut, moved, unreliable } = shown;
-  const found = kindOf(choiceOf(recording), travel, unreliable);
+  const found = kindOf(choice, travel, unreliable);
   const divided =
     found === 'partOnFoot' ? await divide(source, recording, travel, stopped) : undefined;
   if (stopped()) return undefined;

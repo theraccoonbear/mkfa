@@ -38,7 +38,7 @@ function recorded(legs: readonly Leg[], after = 0) {
   };
   const view = async () => {
     const shown = await read(source, recording, undefined);
-    const found = shown && (await viewOf(source, shown));
+    const found = shown && (await viewOf(source, shown, choiceOf(recording)));
     if (!found) throw new Error('not read');
     return found;
   };
@@ -120,7 +120,7 @@ test('hikes without a reliable route do not make a ride known', async () => {
     fixes: async (_: number, from: number) => bad.slice(from, from + 700),
   };
   const shown = await read(flawed, recording, undefined);
-  const view = shown && (await viewOf(flawed, shown));
+  const view = shown && (await viewOf(flawed, shown, undefined));
   expect(shown?.travel.fast).toHaveLength(1);
   expect(view).toMatchObject({ kind: 'unreliable', rides: [] });
   expect(view?.track).toBe(shown?.received);

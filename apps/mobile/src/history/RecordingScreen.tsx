@@ -7,7 +7,6 @@ import { Button } from '../Button';
 import { dateAndTime } from '../format';
 import { Header } from '../Header';
 import { Numbers } from '../Numbers';
-import { elapsedMs } from '../record/elapsed';
 import { read, type Shown } from '../record/read';
 import { SHARE_LABELS } from '../gpx/files';
 import type { Format } from '../gpx/limits';
@@ -16,12 +15,15 @@ import { TrackMap } from '../RouteMap';
 import { UnitsSwitch } from '../UnitsSwitch';
 import { BreaksPanel } from './BreaksPanel';
 import { AsRecordedCard, AsRecordedPanel } from './AsRecorded';
+import { type Choice, choiceOf, choose } from './choice';
 import { ExamplesNotice } from './ExamplesNotice';
 import { ReceivedSwitch } from './ReceivedSwitch';
-import { StatisticsPanel } from './StatisticsPanel';
+import { RidesCard, RidesPanel } from './Rides';
+import { StatisticsPanel, Title } from './StatisticsPanel';
 import { UnreliableNotice } from './UnreliableNotice';
 import { endsOnLine, useBreaks } from './useBreaks';
 import { useStatistics } from './useStatistics';
+import { type View as RecordingView, viewOf } from './view';
 import { colours } from '../colours';
 
 /** One finished recording on the map, with its statistics. */
@@ -42,23 +44,27 @@ export function RecordingScreen({
   // Beside the map instead of below it, or a turned phone has no height left for the route.
   const beside = width > height;
   const [shown, setShown] = useState<Shown>();
+  const [choice, setChoice] = useState<Choice>();
+  const [view, setView] = useState<RecordingView>();
   const [message, setMessage] = useState<string | undefined>('Reading the recording…');
   const [asking, setAsking] = useState(false);
   const [sharing, setSharing] = useState<Format>();
   const [asReceived, setAsReceived] = useState(false);
-  const notOnFoot = shown?.travel.notOnFoot ?? false;
-  // The card of ADR-1168 takes precedence over the notice of ADR-1178.
-  const unreliable = !notOnFoot && (shown?.unreliable ?? false);
-  const asRecorded = notOnFoot || unreliable;
+  const kind = view?.kind;
+  const inParts = kind === 'partOnFoot';
+  const onFoot = inParts || kind === 'onFoot';
+  // One card at most: that of ADR-1168, or the notice of ADR-1178.
+  const asRecorded = kind === 'notOnFoot' || kind === 'asRecorded';
   // Those are for a route on foot, and a drive would ask for the ground along all of its way.
-  const statistics = useStatistics(asRecorded ? undefined : shown);
-  const breaks = useBreaks(source, shown);
-  const stretches = (asReceived || asRecorded ? shown?.received : shown?.track)?.stretches;
-  const gapEnds = useMemo(
-    () => stretches && endsOnLine(breaks.listed, stretches),
-    [breaks.listed, stretches],
-  );
-  const duration = shown ? elapsedMs(shown.recording, shown.recording.endedAt ?? 0) : 0;
+  const statistics = useStatistics(onFoot ? view : undefined);
+  const breaks = useBreaks(source, shown, view?.times);
+  const rides = useMemo(() => view?.rides.flatMap(({ track }) => track.stretches), [view]);
+  const stretches = useMemo(() => {
+    const route = (asReceived ? view?.received : view?.track)?.stretches ?? [];
+    if (!rides || rides.length === 0) return route;
+    return [...route, ...rides].sort((a, b) => (a[0]?.time ?? 0) - (b[0]?.time ?? 0));
+  }, [view, rides, asReceived]);
+  const gapEnds = useMemo(() => endsOnLine(breaks.listed, stretches), [breaks.listed, stretches]);
 
   useEffect(() => {
     let left = false;
@@ -69,7 +75,8 @@ export function RecordingScreen({
         const all = recording && (await read(source, recording, undefined, () => left));
         if (left) return;
         setShown(all ?? undefined);
-        setMessage(all ? undefined : 'This recording does not exist.');
+        setChoice(all ? choiceOf(all.recording) : undefined);
+        if (!all) setMessage('This recording does not exist.');
       } catch {
         if (!left) setMessage('The recording cannot be read.');
       }
@@ -80,9 +87,34 @@ export function RecordingScreen({
     };
   }, [source, id]);
 
+  useEffect(() => {
+    if (!shown) return;
+    let left = false;
+    // An error is dropped: nothing about a recording belongs in a log.
+    viewOf(source, shown, choice, () => left).then(
+      (found) => {
+        if (left || !found) return;
+        setView(found);
+        setMessage(undefined);
+      },
+      () => !left && setMessage('The recording cannot be read.'),
+    );
+    return () => {
+      left = true;
+    };
+  }, [source, shown, choice]);
+
+  const decide = (next: Choice | undefined) => {
+    if (!shown) return;
+    choose(shown.recording, next);
+    setChoice(next);
+    setAsReceived(false);
+  };
+
   const remove = async () => {
     try {
       await source.remove(id);
+      if (shown) choose(shown.recording, undefined);
       back();
     } catch {
       setAsking(false);
@@ -96,14 +128,15 @@ export function RecordingScreen({
       <ExamplesNotice source={source} />
       <View style={[styles.content, beside && styles.row]}>
         <View style={styles.map}>
-          {shown && (
+          {view && (
             <>
               <TrackMap
                 // Fits the route again when the screen is turned.
                 key={String(beside)}
-                stretches={(asReceived || asRecorded ? shown.received : shown.track).stretches}
+                stretches={stretches}
+                rides={rides}
                 gapEnds={gapEnds}
-                corrected={asReceived ? shown : undefined}
+                corrected={asReceived ? view : undefined}
                 live={false}
                 id={id}
                 // Room for the notice above the route and for the credit below it.
@@ -132,39 +165,48 @@ export function RecordingScreen({
             },
           ]}
         >
-          {shown && notOnFoot && !asking && !sharing && <AsRecordedCard travel={shown.travel} />}
-          {unreliable && !asking && !sharing && <UnreliableNotice />}
+          {shown && asRecorded && !asking && !sharing && (
+            <AsRecordedCard travel={shown.travel} chosen={kind === 'asRecorded'} />
+          )}
+          {view && inParts && !asking && !sharing && (
+            <>
+              <RidesCard rides={view.rides} />
+              <Title>On foot</Title>
+            </>
+          )}
+          {kind === 'unreliable' && !asking && !sharing && <UnreliableNotice />}
           {/* They make room for the question, so that its buttons are seen with large text too. */}
-          {shown && !((asking || sharing) && beside) && (
-            <Numbers
-              distance={(asRecorded ? shown.received : shown.track).distance}
-              duration={duration}
-            />
+          {view && !((asking || sharing) && beside) && (
+            <Numbers distance={view.track.distance} duration={view.duration} />
           )}
-          {shown && !asRecorded && shown.fixes > 0 && !asking && !sharing && (
-            <ReceivedSwitch shown={shown} on={asReceived} change={setAsReceived} />
+          {view && inParts && !asking && !sharing && <RidesPanel rides={view.rides} />}
+          {view && onFoot && view.fixes > 0 && !asking && !sharing && (
+            <ReceivedSwitch shown={view} on={asReceived} change={setAsReceived} />
           )}
-          {shown && !asking && !sharing && (
-            <BreaksPanel breaks={breaks} startedAt={shown.recording.startedAt} />
+          {view && !asking && !sharing && (
+            <BreaksPanel breaks={breaks} startedAt={view.recording.startedAt} inParts={inParts} />
           )}
-          {shown && statistics && !asking && !sharing && (
+          {view && statistics && !asking && !sharing && (
             <>
               <StatisticsPanel
-                track={shown.track}
-                duration={duration}
+                track={view.track}
+                duration={view.duration}
                 listed={breaks.missing}
                 statistics={statistics}
               />
               <UnitsSwitch />
             </>
           )}
-          {shown && notOnFoot && !asking && !sharing && (
+          {view && asRecorded && !asking && !sharing && (
             <>
-              <AsRecordedPanel track={shown.received} duration={duration} />
+              <AsRecordedPanel track={view.received} duration={view.duration} />
               <UnitsSwitch />
             </>
           )}
-          {unreliable && !asking && !sharing && <UnitsSwitch />}
+          {kind === 'unreliable' && !asking && !sharing && <UnitsSwitch />}
+          {view && choice === 'onFoot' && !asking && !sharing && (
+            <Text style={styles.message}>You said that all of this was on foot.</Text>
+          )}
           {message !== undefined && <Text style={styles.message}>{message}</Text>}
           {asking && (
             <Text accessibilityLiveRegion="polite" style={styles.message}>
@@ -191,6 +233,9 @@ export function RecordingScreen({
                   {follow && !shown.unreliable && shown.fixes > 0 && (
                     <Button label="Follow this route" onPress={() => follow(shown.recording)} />
                   )}
+                  {view && view.fixes > 0 && (
+                    <ChoiceButtons kind={view.kind} choice={choice} decide={decide} />
+                  )}
                   <Button
                     label={SHARE_LABELS.gpx}
                     icon="share"
@@ -216,6 +261,29 @@ export function RecordingScreen({
         </ScrollView>
       </View>
     </View>
+  );
+}
+
+/** What was found can be wrong, so the user has the last word (ADR-1168). */
+function ChoiceButtons({
+  kind,
+  choice,
+  decide,
+}: {
+  kind: RecordingView['kind'];
+  choice: Choice | undefined;
+  decide: (choice: Choice | undefined) => void;
+}) {
+  if (choice) return <Button label="Undo this choice" onPress={() => decide(undefined)} plain />;
+  return (
+    <>
+      {(kind === 'notOnFoot' || kind === 'partOnFoot') && (
+        <Button label="This was on foot" onPress={() => decide('onFoot')} plain />
+      )}
+      {(kind === 'onFoot' || kind === 'partOnFoot') && (
+        <Button label="Show as recorded" onPress={() => decide('asRecorded')} plain />
+      )}
+    </>
   );
 }
 

@@ -25,6 +25,7 @@ import {
   followedLines,
   gapRing,
   positionCircles,
+  rideLines,
   routeLine,
   routePadding,
   symbolLayouts,
@@ -92,6 +93,7 @@ export function TrackMap({
   parcels,
   corrected,
   gapEnds,
+  rides,
   followed,
 }: {
   stretches: readonly (readonly LatLon[])[];
@@ -103,6 +105,8 @@ export function TrackMap({
   corrected?: Corrected | undefined;
   /** Where the line ends and goes on because no position came. */
   gapEnds?: readonly LatLon[] | undefined;
+  /** Those of the stretches that were not made on foot. */
+  rides?: readonly (readonly LatLon[])[] | undefined;
   /** The parcels around the last point. */
   parcels?: readonly Outline[] | undefined;
   /** Given from the start, even if empty: layers lie in the order in which they were added. */
@@ -111,7 +115,7 @@ export function TrackMap({
   const [moved, setMoved] = useState(false);
   const { first, last } = ends(stretches);
   const center: [number, number] | undefined = last && [last.lon, last.lat];
-  const pieces = chunks(stretches);
+  const pieces = chunks(rides ? stretches.filter((one) => !rides.includes(one)) : stretches);
   const ahead = useMemo(
     () => followed && followed.length > 0 && bounds(followed.flat()),
     [followed],
@@ -153,6 +157,13 @@ export function TrackMap({
         <Images images={SYMBOL_PNGS} />
         {(live || followed) && <Parcels parcels={parcels} />}
         {followed && <FollowedLine stretches={followed} />}
+        {rides && rides.length > 0 && (
+          <GeoJSONSource id="rides" data={toLines(rides)}>
+            {rideLines.map((layer, i) => (
+              <Layer key={layer.id} beforeId={rideLines[i + 1]?.id ?? 'gap-ends'} {...layer} />
+            ))}
+          </GeoJSONSource>
+        )}
         {pieces.length > MAX_SOURCES ? (
           <GeoJSONSource
             id={`track-${id}`}

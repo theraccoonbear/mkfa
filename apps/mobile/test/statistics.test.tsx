@@ -278,7 +278,7 @@ describe('a recording that was not made on foot', () => {
   test('a run and a walk with bad positions stay with KFA', async () => {
     await open(ride(13, 1200), 1200);
     said(/^Moving time/);
-    expect(everything()).not.toMatch(/s recorded/);
+    expect(everything()).not.toMatch(/Shown as recorded|As recorded,/);
     await screen.unmount();
     // Slides away at 15 m/s for 2 minutes and back, while the receiver measures a walk.
     const slide = walk(0, 1201, 1, 1, 1.4).map((fix, i) => ({
@@ -289,7 +289,7 @@ describe('a recording that was not made on foot', () => {
     await open(slide, 1200);
     said(/^Moving time/);
     read(/ of 1201 points corrected$/);
-    expect(everything()).not.toMatch(/s recorded/);
+    expect(everything()).not.toMatch(/Shown as recorded|As recorded,/);
   });
 
   test('the card makes room for the question before deleting', async () => {
