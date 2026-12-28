@@ -2,6 +2,8 @@
 
 # mkfa
 
+[![CI status on main](https://github.com/theraccoonbear/mkfa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/theraccoonbear/mkfa/actions/workflows/ci.yml) [![Release workflow status (latest Android build)](https://github.com/theraccoonbear/mkfa/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/theraccoonbear/mkfa/actions/workflows/release.yml) [![Pages workflow status (browser build deployment)](https://github.com/theraccoonbear/mkfa/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/theraccoonbear/mkfa/actions/workflows/pages.yml)
+
 A route tracker for iOS and Android with land-ownership lookup. Early development.
 
 The name stands for Mapper with Key Facilitated Ablation. KFA, the clean-up of the GPS track, keeps implausible fixes out of the drawn route and the statistics, or puts estimates in their place; the stored fixes never change ([ADR-1166](docs/adr/1166-the-clean-up-is-named-kfa.md)).
