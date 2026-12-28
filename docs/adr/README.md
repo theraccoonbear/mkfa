@@ -47,4 +47,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1146](1146-illustrations.md) | Accepted | The no-signal illustration shows only on a map with nothing drawn on it |
 | [1159](1159-events-of-the-recorder.md) | Accepted | Events that can explain a gap are kept beside the recordings, in a file of their own |
 | [1166](1166-the-clean-up-is-named-kfa.md) | Accepted | The clean-up of the track is named KFA |
+| [1174](1174-about-screen.md) | Accepted | The About screen is opened from the list of recordings and repeats no list of its own |
 <!-- adr-index:end -->

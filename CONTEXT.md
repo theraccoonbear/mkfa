@@ -14,6 +14,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `apps/mobile/src/land` | First screen in the browser and on Android: the map, and whether a place is public land and who owns it (ADR-1058, ADR-1094); the parcel around the position while recording (ADR-1083) |
 | `apps/mobile/src/kept` | Maps kept for use without a signal, on Android: the screen, the limits and the download (ADR-1114) |
 | `apps/mobile/modules/kept-map` | Kotlin module that puts the style of a kept map into MapLibre's store (ADR-1114) |
+| `apps/mobile/src/about` | The About screen: name, build, notice, credits and links (ADR-1174) |
 | `apps/mobile/src/history` | List of recordings, their summaries, the statistics of one (ADR-1041), and made-up examples (ADR-1040, ADR-1059) |
 | `apps/mobile/src/follow` | Following the route of a recording while another one is made (ADR-1119) |
 | `apps/mobile/src/gpx` | Sharing a recording as a GPX file or as raw data (ADR-1076), and opening a GPX file (ADR-1042) |

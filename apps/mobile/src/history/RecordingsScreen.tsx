@@ -20,6 +20,7 @@ export function RecordingsScreen({
   open,
   openExamples,
   openFile,
+  openAbout,
   back,
   openRecorder = back,
 }: {
@@ -30,17 +31,22 @@ export function RecordingsScreen({
   openExamples?: (() => void) | undefined;
   /** Lets the user choose a GPX file. */
   openFile?: (() => void) | undefined;
+  /** To the screen about the app. */
+  openAbout?: () => void;
   /** To the unfinished recording. */
   openRecorder?: () => void;
   back: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const { list, unfinished, failed } = useHistory(source, !covered);
+  const about = openAbout && <Button label="About mkfa" onPress={openAbout} plain />;
   return (
     <View style={styles.screen}>
       <Header title="Recordings" back={back} />
       <ExamplesNotice source={source} />
       {failed && <Text style={styles.message}>The recordings cannot be read.</Text>}
+      {/* A report of that needs the build, which is on the About screen. */}
+      {failed && !list && about && <View style={styles.actions}>{about}</View>}
       {list && (
         <FlatList
           data={list}
@@ -52,6 +58,7 @@ export function RecordingsScreen({
               <View style={styles.actions}>
                 <UnitsSwitch />
                 {openFile && <Button label="Open GPX file" onPress={openFile} plain />}
+                {about}
               </View>
               {unfinished && (
                 <View style={styles.unfinished}>

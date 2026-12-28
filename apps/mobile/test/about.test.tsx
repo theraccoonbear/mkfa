@@ -1,0 +1,97 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Linking } from 'react-native';
+import app from '../app.json';
+import { AboutScreen } from '../src/about/AboutScreen';
+import { APP_LINKS, TERMS } from '../src/about/links';
+import { LOCKUP, LOCKUP_VIEW_BOX } from '../src/about/lockup';
+import { MAP_CREDITS } from '../src/Attribution';
+import { colours } from '../src/colours';
+import { BOUNDARIES_NOTE } from '../src/land/describe';
+
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+// Not imported: with the types of Node, those of the app would change.
+const { existsSync, readFileSync } = jest.requireActual<{
+  existsSync(path: string): boolean;
+  readFileSync(path: string): Uint8Array;
+}>('node:fs');
+/** Jest runs in the directory of the app. */
+const ROOT = '../..';
+
+const back = jest.fn();
+const fetcher = jest.spyOn(globalThis, 'fetch');
+beforeEach(async () => {
+  jest.clearAllMocks();
+  await render(<AboutScreen back={back} />);
+});
+
+test('names the app in full and says what KFA does', () => {
+  expect(screen.getByRole('header', { name: 'About mkfa' })).toBeTruthy();
+  expect(
+    screen.getByRole('heading', { name: 'Mapper with Key Facilitated Ablation' }),
+  ).toBeTruthy();
+  expect(screen.getByText(/^KFA, the clean-up of the GPS track, keeps implausible/)).toBeTruthy();
+});
+
+test('the version and the commit can be selected; without git the commit is not known', () => {
+  const lines = screen.getByText(`Version ${app.expo.version}\nCommit not known`);
+  expect(lines.props.selectable).toBe(true);
+});
+
+test('has the notice, every source and every credit', () => {
+  expect(screen.getByText(new RegExp(`^${BOUNDARIES_NOTE}.* no legal advice\\.$`))).toBeTruthy();
+  for (const name of [
+    /Protected Areas Database of the United States/,
+    /Wisconsin Statewide Parcels/,
+    /Parcels of .*Minnesota/,
+    /Terrain Tiles.*courtesy of the U\.S\. Geological Survey/,
+  ]) {
+    expect(screen.getByText(name)).toBeTruthy();
+  }
+  for (const { label } of MAP_CREDITS)
+    expect(screen.getByRole('link', { name: label })).toBeTruthy();
+});
+
+test('a link opens a fixed address, and nothing is asked for before', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+  for (const { label, url } of [...MAP_CREDITS, ...TERMS, ...APP_LINKS]) {
+    await fireEvent.press(screen.getByRole('link', { name: label }));
+    expect(open).toHaveBeenLastCalledWith(url);
+    expect(url).toMatch(/^https:\/\/[^?#]+$/);
+  }
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+test('the files that it links to are in the repository', () => {
+  const files = [...TERMS, ...APP_LINKS].flatMap(({ url }) => url.split('/blob/main/')[1] ?? []);
+  expect(files).toHaveLength(5);
+  expect(files.filter((file) => !existsSync(`${ROOT}/${file}`))).toEqual([]);
+});
+
+test('the lockup has every shape of the kit, unchanged and in its order', () => {
+  const svg = String(readFileSync(`${ROOT}/assets/brand/brand-mark/lockup-horizontal.svg`));
+  const group = /<g transform="([^"]*)">([\s\S]*)<\/g>/.exec(svg);
+  const inGroup: string[] = group?.[2]?.match(/<[^>]*>/g) ?? [];
+  expect(inGroup).toHaveLength(14);
+  const expected = (svg.match(/<(?!svg|\/|g )[^>]*>/g) ?? []).map((shape) =>
+    inGroup.includes(shape) ? shape.replace('/>', ` transform="${group?.[1]}"/>`) : shape,
+  );
+  const drawn = LOCKUP.map(
+    ({ kind, ...attributes }) =>
+      `<${kind} ${Object.entries(attributes)
+        .map(([key, value]) => `${key.replace(/[A-Z]/g, (l) => `-${l.toLowerCase()}`)}="${value}"`)
+        .join(' ')}/>`,
+  );
+  expect(drawn).toEqual(expected);
+  expect(svg).toContain(`viewBox="${LOCKUP_VIEW_BOX}"`);
+  const kit: string[] = Object.values(colours);
+  const used = JSON.stringify(LOCKUP).match(/#\w+/g) ?? [];
+  expect(used.filter((colour) => !kit.includes(colour.toLowerCase()))).toEqual([]);
+});
+
+test('screen readers skip the lockup, since the title says the same', () => {
+  expect(screen.queryByTestId('lockup')).toBeNull();
+  expect(screen.getByTestId('lockup', { includeHiddenElements: true })).toBeTruthy();
+});

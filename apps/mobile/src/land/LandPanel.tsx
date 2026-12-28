@@ -1,7 +1,7 @@
 import type { LandRecord } from '@mkfa/core/land';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../Button';
-import { describeCategory, headline } from './describe';
+import { BOUNDARIES_NOTE, describeCategory, headline } from './describe';
 import type { Answer, Land } from './useLandLookup';
 import { colours } from '../colours';
 
@@ -24,12 +24,7 @@ export function LandPanel({ land, retry }: { land: Land; retry: () => void }) {
       {answers.map((answer) => (
         <Source key={answer.id} answer={answer} />
       ))}
-      {answered && (
-        <Text style={styles.small}>
-          Boundaries are approximate and are not legal boundaries. Signs and rules at the place come
-          first.
-        </Text>
-      )}
+      {answered && <Text style={styles.small}>{BOUNDARIES_NOTE}</Text>}
     </View>
   );
 }

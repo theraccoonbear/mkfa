@@ -2,7 +2,7 @@ import { Linking, StyleSheet, Text } from 'react-native';
 import { useMapDataShown } from './useMapStyle';
 import { colours, withOpacity } from './colours';
 
-const credits = [
+export const MAP_CREDITS = [
   { label: 'OpenFreeMap', url: 'https://openfreemap.org' },
   { label: '© OpenMapTiles', url: 'https://www.openmaptiles.org/' },
   { label: 'Data from OpenStreetMap', url: 'https://www.openstreetmap.org/copyright' },
@@ -13,7 +13,7 @@ export function Attribution() {
   if (!useMapDataShown()) return null;
   return (
     <Text style={styles.text}>
-      {credits.map(({ label, url }, i) => (
+      {MAP_CREDITS.map(({ label, url }, i) => (
         <Text key={url}>
           {i > 0 && ' '}
           <Text accessibilityRole="link" style={styles.link} onPress={() => Linking.openURL(url)}>

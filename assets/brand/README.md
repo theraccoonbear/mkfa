@@ -27,6 +27,7 @@ The SVGs are the sources. They are copied from the kit unchanged, with shorter f
 | `map-symbols/04-corrected-gps-point.svg` | from the sheet | `fix-corrected.png`, `mapSymbols.ts` |
 | `map-symbols/05-left-out-gps-point.svg` | from the sheet | `fix-left-out.png`, `mapSymbols.ts` |
 | `map-symbols/terrain-test.svg` | `05_map_symbols/mkfa_step5_map_symbols_terrain_test.svg` | reference only: the symbols on three grounds |
+| `brand-mark/lockup-horizontal.svg` | `02_brand_mark/mkfa_step2_05_lockup_horizontal.svg` | the About screen, by way of `apps/mobile/src/about/lockup.ts`, written by `make illustrations` (ADR-1174) |
 | `illustrations/empty-recordings.svg` | `06_illustrations_and_banner/mkfa_step6_01_empty_recordings.svg` | the empty list of recordings, by way of `apps/mobile/src/illustrations/shapes.ts`, written by `make illustrations` (ADR-1146) |
 | `illustrations/no-signal.svg` | `06_illustrations_and_banner/mkfa_step6_02_no_signal.svg` | a map without data and with nothing on it, by way of the same file (ADR-1146) |
 | `illustrations/project-banner.svg` | `06_illustrations_and_banner/mkfa_step6_03_project_banner.svg` | top of the [README](../../README.md) |

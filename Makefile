@@ -69,10 +69,10 @@ symbols: $(BRAND)/node_modules/.package-lock.json
 	$(DEV) node $(BRAND)/symbols.ts
 	$(DEV) npx prettier --write apps/mobile/src/mapSymbols.ts apps/mobile/src/mapSymbolPngs.ts
 
-# The illustrations of the app as data, from the kit's SVGs.
+# The illustrations of the app and the lockup of its About screen as data, from the kit's SVGs.
 illustrations:
 	$(DEV) node tools/brand/illustrations.ts
-	$(DEV) npx prettier --write apps/mobile/src/illustrations/shapes.ts
+	$(DEV) npx prettier --write apps/mobile/src/illustrations/shapes.ts apps/mobile/src/about/lockup.ts
 
 $(DEPS): package-lock.json
 	MKFA_DEV_NET=1 $(DEV) npm ci --no-audit --no-fund

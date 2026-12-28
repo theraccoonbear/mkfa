@@ -1,7 +1,7 @@
 import { ELEVATION_THRESHOLD, trackSplits, type Split, type Track } from '@mkfa/core';
 import { TERRAIN_THRESHOLD } from '@mkfa/core/terrain';
 import { useMemo, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../Button';
 import {
   formatDistance,
@@ -20,14 +20,13 @@ import {
 import { formatDuration } from '../record/elapsed';
 import { useUnits, type Units } from '../units';
 import { ElevationProfile, SHORTEST_PROFILE } from './ElevationProfile';
+import { TerrainCredit } from './TerrainCredit';
 import type { Ground, Statistics } from './useStatistics';
 import { colours } from '../colours';
 import { Icon, type IconName } from '../Icon';
 
 /** More rows than that would take long to appear, and are shown on request. */
 const FIRST_SPLITS = 50;
-/** Every source of the tiles with the words that it asks for. */
-const TERRAIN_CREDITS = 'https://github.com/tilezen/joerd/blob/master/docs/attribution.md';
 /** Less time without a position is not worth a sentence. */
 const MISSING_MS = 60_000;
 
@@ -114,15 +113,7 @@ function GroundNote({ ground, known, units }: { ground: Ground; known: boolean; 
     return (
       <Text style={styles.note}>
         Height of the ground under the route, above sea level, from map tiles for this area.{' '}
-        {uncounted(TERRAIN_THRESHOLD)} Heights:{' '}
-        <Text
-          accessibilityRole="link"
-          style={styles.link}
-          onPress={() => Linking.openURL(TERRAIN_CREDITS)}
-        >
-          Terrain Tiles
-        </Text>
-        , with 3DEP, SRTM and GMTED2010 data courtesy of the U.S. Geological Survey, and others.
+        {uncounted(TERRAIN_THRESHOLD)} Heights: <TerrainCredit />
       </Text>
     );
   }
@@ -294,7 +285,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   note: { color: colours.gray, fontSize: 14 },
-  link: { color: colours.link },
   text: { color: colours.nearBlack, fontSize: 15 },
   title: { marginTop: 8, color: colours.nearBlack, fontSize: 18, fontWeight: '600' },
   row: { flexDirection: 'row', gap: 12, paddingVertical: 6 },
