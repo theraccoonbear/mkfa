@@ -1,6 +1,6 @@
 # ADR-1074: Fixes are judged by the cheapest explanation at the pace of the moment
 
-- **Status:** Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25; its route is smoothed by ADR-1099; when no route is reliable, ADR-1178 applies
+- **Status:** Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25; its route is smoothed by ADR-1099; whole recordings of a ride are shown without it by ADR-1168; when no route is reliable, ADR-1178 applies
 - **Date:** 2026-12-25
 
 ## Context
@@ -82,7 +82,7 @@ Synthetic routes from a public landmark, with the errors of #74 from a seeded ge
 - **A start that settles** in steps that add up to a short run looks like one, so a part of it stays. In the synthetic case the distance of a walk of 4 minutes is 4.7% off instead of 23.8%.
 - **A short sprint** loses some good fixes when they come every 1 to 30 s: 1.9%, against 0.8% by hindsight. With a fix a second it loses none.
 - Between two fixes 1 s apart up to 17 mph remained in the recordings looked at, a few metres of error.
-- A ride in a car or on a ferry is cut to pieces. That is the owner's decision.
+- A ride in a car or on a ferry is cut to pieces. That is the owner's decision. A recording that is a ride as a whole is not judged any more but shown as received (ADR-1168).
 
 ## In the app
 

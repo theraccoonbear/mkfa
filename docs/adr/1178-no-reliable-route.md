@@ -29,6 +29,6 @@ The second keeps the hike of somebody who then drove home, and a good walk after
 ## Consequences
 
 - The stored fixes, the files and the judgements do not change. The presentation changes for recordings that opened before with a route made of leftovers.
-- A ride is such a recording too, so the notice names a vehicle as a reason. Recordings that are known to be rides are the subject of #168, whose card takes precedence.
+- A ride is such a recording too, so the notice names a vehicle as a reason. A recording that was not made on foot (ADR-1168) gets the card of that decision instead of this notice, never both. "Follow this route" stays hidden whenever there is no reliable route.
 - Positions scattered at random around the truth are not recognised: the judgement puts most of them between a few that happen to fit, so they count as in use.
 - The record screen, following a route chosen before and the preview of a GPX file do not say it yet; they no longer fail.

@@ -5,6 +5,7 @@ import {
   JUDGEMENT_SETTINGS,
   type SegmentedPoint,
   type Track,
+  TravelFinder,
 } from '@mkfa/core';
 import type { Recording, Recordings, Summary } from '../../modules/recorder';
 import { elapsedMs } from '../record/elapsed';
@@ -50,6 +51,7 @@ export async function summarize(
   const recording = await source.find(id);
   if (!recording) return undefined;
   const route = new JudgedRoute(maxGapOf(recording));
+  const finder = new TravelFinder();
   let track: Track = EMPTY_TRACK;
   let received: Track = EMPTY_TRACK;
   for (let after = 0; !stopped();) {
@@ -57,12 +59,15 @@ export async function summarize(
     const last = fixes.at(-1);
     if (!last) {
       const open = route.provisional();
-      // Without a reliable route it is shown as received (ADR-1178).
-      const shown = open.unreliable ? received : measure(track, open.points);
+      // What was not made on foot, or has no reliable route, is shown as received
+      // (ADR-1168, ADR-1178).
+      const asRecorded = finder.travel().notOnFoot || open.unreliable;
+      const shown = asRecorded ? received : measure(track, open.points);
       return { version: currentVersion(), ...numbers(recording, shown) };
     }
     track = measure(track, (await addInTurns(route, fixes)).points);
     received = measure(received, fixes, maxGapOf(recording));
+    finder.add(fixes);
     after = last.id;
   }
   return undefined;

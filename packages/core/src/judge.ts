@@ -4,6 +4,7 @@ import { isValidLatLon, type LatLon } from './latlon.ts';
 import type { RecordedFix } from './recording.ts';
 import { SMOOTHING_SETTINGS } from './smooth.ts';
 import type { SegmentedPoint } from './track.ts';
+import { TRAVEL_SETTINGS } from './travel.ts';
 
 // Which fixes of a route on foot are plausible, and where the others probably
 // were (ADR-1074). The fixes themselves are never changed.
@@ -53,12 +54,15 @@ const ALTITUDE_ERROR = 12;
 const SLOPE = 0.6;
 const CLIMB = 0.2;
 
-/** Every number above, and those of the smoothing. When one changes, what was calculated from judged routes is out of date. */
+/**
+ * Every number above, those of the smoothing, and those that decide whether a recording is judged
+ * at all. When one changes, what was calculated from judged routes is out of date.
+ */
 export const JUDGEMENT_SETTINGS: readonly number[] = [
   ...[FASTEST, SPAN, POSITION_ERROR, SUSTAINED, DOUBT, UNKNOWN_PACE, PACE_FIXES, PACE_KNOWN],
   ...[PACE_WINDOW, HASTE, LEAP, STEP_ERROR, STEP_ERROR_GROWTH, REST_RADIUS, REST_SECONDS],
   ...[REST_FIXES, WAY_SPEED, WAY_SECONDS, MAX_WINDOW, FILL_SECONDS, FILL_METRES],
-  ...[ALTITUDE_ERROR, SLOPE, CLIMB, ...CHAIN_SETTINGS, ...SMOOTHING_SETTINGS],
+  ...[ALTITUDE_ERROR, SLOPE, CLIMB, ...CHAIN_SETTINGS, ...SMOOTHING_SETTINGS, ...TRAVEL_SETTINGS],
 ];
 
 export type SegmentedFix = RecordedFix & SegmentedPoint;
