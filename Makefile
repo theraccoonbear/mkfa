@@ -36,10 +36,11 @@ apk: $(DEPS)
 	scripts/android.sh env $(COMMIT) apps/mobile/build-apk.sh $(VARIANT)
 
 # Feeds the app a track on an emulator, which needs KVM. Gradle and the emulator
-# run one after the other.
+# run one after the other. PART=recorder or PART=others runs only some of the tests.
+PART ?=
 recorder-test: $(DEPS)
 	scripts/android.sh env $(COMMIT) apps/mobile/build-apk.sh test
-	scripts/android.sh --emulator apps/mobile/e2e/run.sh
+	scripts/android.sh --emulator apps/mobile/e2e/run.sh $(PART)
 
 # The browser build in build/web, for a site that serves it under this path.
 MKFA_WEB_BASE ?= /mkfa

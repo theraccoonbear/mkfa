@@ -59,6 +59,16 @@ export async function booted(): Promise<void> {
   await shell('wm dismiss-keyguard');
 }
 
+/** Installs the app and the tools that the tests use beside it. */
+export async function installed(): Promise<void> {
+  await booted();
+  const apks = join(import.meta.dirname, '../../../build/apk-test');
+  await adb('install', '-r', join(apks, 'app.apk'));
+  await adb('install', '-r', '-t', join(apks, 'recorder-test.apk'));
+  await shell(`appops set ${TESTS} android:mock_location allow`);
+  await adb('logcat', '-G', '16M');
+}
+
 /** Runs one of the classes of the recorder's instrumented tests. */
 export async function instrument(name: string, args: Record<string, string> = {}): Promise<string> {
   const extras = Object.entries(args).map(([key, value]) => `-e ${key} '${value}'`);

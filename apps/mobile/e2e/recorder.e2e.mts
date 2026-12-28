@@ -19,6 +19,7 @@ import {
   DATABASE,
   drawn,
   EVENTS,
+  installed,
   instrument,
   notifications,
   open,
@@ -40,7 +41,6 @@ import {
 } from './device.mts';
 
 const root = join(import.meta.dirname, '../../..');
-const apks = join(root, 'build/apk-test');
 const DEVICE_TRACK = '/data/local/tmp/track.csv';
 
 /** A straight walk of 1.5 m/s in Devil's Lake State Park, one fix a second: computed, not recorded. */
@@ -170,10 +170,7 @@ const noted = (what: string, wanted: (event: StoredEvent) => boolean) =>
   );
 const powerOf = ({ value }: StoredEvent) => value['power'] as Record<string, unknown> | undefined;
 
-await booted();
-await adb('install', '-r', join(apks, 'app.apk'));
-await adb('install', '-r', '-t', join(apks, 'recorder-test.apk'));
-await shell(`appops set ${APP}.recorder.test android:mock_location allow`);
+await installed();
 const trackFile = join(root, 'build/emulator/track.csv');
 await writeFile(
   trackFile,
@@ -187,7 +184,6 @@ await writeFile(
 );
 await adb('push', trackFile, DEVICE_TRACK);
 await shell(`chmod 644 ${DEVICE_TRACK}`);
-await adb('logcat', '-G', '16M');
 
 /** A recording that a failed test leaves running would make the tests after it fail too. */
 afterEach(async (context) => {
