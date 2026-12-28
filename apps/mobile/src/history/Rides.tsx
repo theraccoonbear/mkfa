@@ -7,13 +7,20 @@ import { useUnits } from '../units';
 import type { Ride } from './view';
 
 /** Says that a recording was made on foot only in parts, so that the rest has no KFA (ADR-1168). */
-export function RidesCard({ rides }: { rides: readonly Ride[] }) {
+export function RidesCard({
+  rides,
+  of = 'recording',
+}: {
+  rides: readonly Ride[];
+  /** A file can have several recordings. */
+  of?: 'recording' | 'file';
+}) {
   return (
     <View style={styles.card}>
       <Text style={styles.text}>
         {rides.length === 1
-          ? 'A part of this recording was too fast for walking. It is shown as recorded and is not in the numbers on foot.'
-          : 'Parts of this recording were too fast for walking. They are shown as recorded and are not in the numbers on foot.'}
+          ? `A part of this ${of} was too fast for walking. It is shown as recorded and is not in the numbers on foot.`
+          : `Parts of this ${of} were too fast for walking. They are shown as recorded and are not in the numbers on foot.`}
       </Text>
     </View>
   );

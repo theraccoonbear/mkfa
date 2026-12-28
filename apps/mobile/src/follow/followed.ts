@@ -1,6 +1,8 @@
 import { FollowedRoute, type LatLon } from '@mkfa/core';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { Recording, Recordings } from '../../modules/recorder';
+import { choiceOf } from '../history/choice';
+import { isOnFoot, viewOf } from '../history/view';
 import { read } from '../record/read';
 import { readSetting, writeSetting } from '../setting';
 import { nextTask } from '../turns';
@@ -23,6 +25,8 @@ interface State {
   readonly choice?: Choice;
   /** Missing until the recording has been read. */
   readonly followed?: Followed;
+  /** The recording that was chosen has no route on foot, so nothing is followed (ADR-1168). */
+  readonly refused?: true;
 }
 
 let state: State | undefined;
@@ -51,6 +55,12 @@ export function stopFollowing(): void {
   set({});
 }
 
+/** Reads the route anew if it is the followed one: what the user says of it has changed. */
+export function reconsider({ id, startedAt }: Choice): void {
+  const { choice } = get();
+  if (choice?.id === id && choice.startedAt === startedAt) set({ choice: { id, startedAt } });
+}
+
 /** The route that is followed, read from the recordings when it is not there yet. */
 export function useFollowed(source: Recordings): State {
   const now = useSyncExternalStore((listener) => {
@@ -69,9 +79,14 @@ export function useFollowed(source: Recordings): State {
       if (recording?.startedAt !== choice.startedAt) return set({});
       if (get().followed) return;
       const shown = await read(source, recording, undefined, gone);
+      const view = shown && (await viewOf(source, shown, choiceOf(recording), gone));
       await nextTask();
-      if (!shown || gone()) return;
-      const { stretches } = shown.track;
+      if (!view || gone()) return;
+      if (!isOnFoot(view.kind)) {
+        writeSetting(SETTING, '');
+        return set({ refused: true });
+      }
+      const { stretches } = view.track;
       set({ choice, followed: { stretches, route: new FollowedRoute(stretches) } });
     };
     // The error is dropped: nothing about a recording belongs in a log.

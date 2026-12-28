@@ -9,7 +9,7 @@ A saved recording, also one from a GPX file, is to be shown under the route bein
 
 ## Decision
 
-**What is followed** is a recording, chosen on its screen with "Follow this route". Only its id and its start are stored, not a copy of the route, so nothing of a deleted recording stays behind. The start is compared because an id can be used again, and because previews in the browser share their settings but not their recordings (ADR-1059). The choice outlives the app, and ends with Stop or with one tap on "Stop following". Nothing is sent anywhere.
+**What is followed** is a recording, chosen on its screen with "Follow this route". Only its id and its start are stored, not a copy of the route, so nothing of a deleted recording stays behind. The start is compared because an id can be used again, and because previews in the browser share their settings but not their recordings (ADR-1059). The choice outlives the app, and ends with Stop or with one tap on "Stop following". Nothing is sent anywhere. Of a recording that was made on foot only in parts, those parts are followed, and one without any is not offered (ADR-1168).
 
 **On the map** the followed route is a double blue line with a white edge, wider than the single one that is recorded and under it. So they differ in shape and brightness, not only in colour, and both are seen where one lies on the other. Before the first position the map shows the whole route. A dashed line was tried first: the browser drew it, the Android emulator only its edge.
 

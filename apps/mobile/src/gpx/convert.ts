@@ -1,7 +1,5 @@
 import {
-  EMPTY_TRACK,
   GpxError,
-  JudgedRoute,
   loadGeoid,
   MAX_GPX_RECORDINGS,
   MAX_SEGMENTS,
@@ -12,25 +10,35 @@ import {
   type GpxRecordings,
   type ImportedRecording,
   type LatLon,
-  type SegmentedFix,
-  type Track,
+  type Travel,
 } from '@mkfa/core';
-import type { Recording, Recordings } from '../../modules/recorder';
-import { elapsedMs } from '../record/elapsed';
-import { addInTurns } from '../record/judge';
-import { extendJudged, maxGapOf } from '../record/read';
+import type { Fix, Recording, Recordings } from '../../modules/recorder';
+import { type Kind, linesOf, type Ride, type View, viewOf } from '../history/view';
+import { maxGapOf, read } from '../record/read';
 import { BUSY_MS, nextTask } from '../turns';
 import type { Format, GpxFile } from './limits';
 import { rawWriter } from './raw';
 
-/** What a file would add, for a look before it does. */
+/** What a file would add, for a look before it does: as the recordings will be shown (ADR-1168). */
 export interface Preview {
   readonly recordings: readonly ImportedRecording[];
   readonly withoutTime: number;
+  /** All that is drawn, and the lines of the rides in it. */
   readonly stretches: readonly (readonly LatLon[])[];
-  /** Metres and milliseconds, by the same rules as in the list. */
+  readonly rideLines: readonly (readonly LatLon[])[];
+  /**
+   * Of all recordings together: a file with a walk and a drive is one with a part on foot, also
+   * when each is a recording of its own.
+   */
+  readonly kind: Kind;
+  readonly travel: Travel;
+  /** Metres and milliseconds, by the same rules as in the list. Without the rides. */
   readonly distance: number;
   readonly duration: number;
+  /** What is not on foot beside something that is. */
+  readonly rides: readonly Ride[];
+  /** How many of the recordings have no reliable route (ADR-1178). */
+  readonly unreliable: number;
   readonly points: number;
   /** How often a point is earlier than the one before it. */
   readonly backwards: number;
@@ -106,52 +114,75 @@ async function summed(
   { recordings, withoutTime }: GpxRecordings,
   stopped: () => boolean,
 ): Promise<Preview | undefined> {
-  const stretches: (readonly LatLon[])[] = [];
-  let distance = 0;
-  let duration = 0;
+  const views: View[] = [];
+  const fast: Travel['fast'][number][] = [];
   let points = 0;
   let backwards = 0;
   let startedAt = Infinity;
   let endedAt = -Infinity;
   for (const recording of recordings) {
-    const segments = recording.segments.map(({ endedAt: end, ...segment }, i) => ({
-      id: i,
-      cause: segment.cause,
-      startedAt: segment.startedAt,
-      ...(end !== null && { endedAt: end }),
-    }));
-    const fixes: SegmentedFix[] = [];
+    const fixes: Fix[] = [];
     for (const [segment, { fixes: count }] of recording.segments.entries()) {
       for (const fix of recording.fixes.slice(fixes.length, fixes.length + count)) {
         const last = fixes.at(-1);
         if (last?.segment === segment && fix.time < last.time) backwards++;
-        fixes.push({ ...fix, segment });
+        fixes.push({ ...fix, segment, id: fixes.length + 1 });
       }
     }
-    const route = new JudgedRoute(Infinity);
-    let track: Track = EMPTY_TRACK;
-    for (let from = 0; from < fixes.length; from += PAGE) {
-      if (stopped()) return undefined;
-      track = extendJudged(track, (await addInTurns(route, fixes.slice(from, from + PAGE))).points);
-    }
-    track = extendJudged(track, route.provisional().points);
-    for (const stretch of track.stretches) stretches.push(stretch);
-    distance += track.distance;
-    duration += elapsedMs({ ...recording, id: 0, segments }, recording.endedAt);
+    const source = {
+      fixes: async (_: number, after: number) => fixes.slice(after, after + PAGE),
+    };
+    const shown = await read(source, asStored(recording), undefined, stopped);
+    const view = shown && (await viewOf(source, shown, undefined, stopped));
+    if (!view) return undefined;
+    views.push(view);
+    fast.push(...shown.travel.fast);
     points += recording.fixes.length;
     startedAt = Math.min(startedAt, recording.startedAt);
     endedAt = Math.max(endedAt, recording.endedAt);
   }
   return {
-    recordings,
-    withoutTime,
-    stretches,
-    distance,
-    duration,
-    points,
-    backwards,
-    startedAt,
-    endedAt,
+    ...{ recordings, withoutTime },
+    ...together(views, fast),
+    ...{ points, backwards, startedAt, endedAt },
+  };
+}
+
+/** The recording that it will be, except for its id. */
+const asStored = ({ startedAt, endedAt, segments }: ImportedRecording): Recording => ({
+  id: 0,
+  ...{ startedAt, endedAt },
+  imported: true,
+  segments: segments.map(({ cause, startedAt: from, endedAt: to }, id) => ({
+    ...{ id, cause, startedAt: from },
+    ...(to !== null && { endedAt: to }),
+  })),
+});
+
+function together(views: readonly View[], fast: Travel['fast']) {
+  const notOnFoot = views.every(({ kind }) => kind === 'notOnFoot');
+  // Beside a walk, a drive that is a recording of its own is a ride too.
+  const isRide = ({ kind }: View) => kind === 'notOnFoot' && !notOnFoot;
+  const rides = views.flatMap((view): readonly Ride[] =>
+    isRide(view) ? [{ track: view.received, duration: view.duration }] : view.rides,
+  );
+  const counted = views.filter((view) => !isRide(view));
+  const unreliable = views.filter(({ kind }) => kind === 'unreliable').length;
+  const kind: Kind = notOnFoot
+    ? 'notOnFoot'
+    : rides.length > 0
+      ? 'partOnFoot'
+      : unreliable === views.length
+        ? 'unreliable'
+        : 'onFoot';
+  return {
+    stretches: views.flatMap((view) => linesOf(view).stretches),
+    rideLines: rides.flatMap(({ track }) => track.stretches),
+    kind,
+    travel: { fast, notOnFoot },
+    distance: counted.reduce((sum, { track }) => sum + track.distance, 0),
+    duration: counted.reduce((sum, { duration }) => sum + duration, 0),
+    ...{ rides, unreliable },
   };
 }
 
