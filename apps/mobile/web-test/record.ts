@@ -274,7 +274,7 @@ export async function checkRecorder({
     rel: string;
     target: string;
   }[];
-  assert.equal(links.length, 11, 'the credits, the terms and the links of the app');
+  assert.equal(links.length, 12, 'the credits, the terms and the links of the app');
   for (const { tagName, href, rel, target } of links) {
     assert.deepEqual([tagName, rel, target], ['A', 'noreferrer', '_blank'], href);
     assert.match(href, /^https:\/\/[^?#]+$/, 'nothing is added to the address');

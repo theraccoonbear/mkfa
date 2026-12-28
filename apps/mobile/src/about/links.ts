@@ -30,6 +30,10 @@ export const TERMS: readonly Link[] = [
     url: fileOf('docs/adr/1019-minnesota-parcels.md'),
   },
   {
+    label: 'Terms of the statewide Minnesota parcels',
+    url: fileOf('docs/adr/1133-minnesota-statewide-parcels.md'),
+  },
+  {
     label: 'Terms of the heights',
     url: fileOf('docs/adr/1110-climb-from-the-ground.md'),
   },
