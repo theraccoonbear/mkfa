@@ -544,6 +544,11 @@ test('a gap, battery saver and location switched off are noted with the app clos
   );
   await shell('cmd location set-location-enabled false');
   await noted('location switched off', ({ kind }) => kind === 'locationOff');
+  // The fixes are fed faster than they were made: the app has to miss them for 5 s of its own time.
+  await noted(
+    'the gap without location',
+    ({ kind, value }) => kind === 'noFix' && value['lastFix'] === track[344]?.time,
+  );
   await shell('cmd location set-location-enabled true');
   await noted('location switched on', ({ kind }) => kind === 'locationOn');
   // 21 s after the last one: a gap also on the screen.
