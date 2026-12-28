@@ -99,7 +99,9 @@ export function SharePanel({
             )}
             <Text style={styles.text}>
               Whoever gets it can see where you were and when.
-              {format === 'gpx' && ' Accuracy and measured speed are left out.'}
+              {format === 'gpx' &&
+                ' Accuracy and measured speed are left out. The line is split at pauses and where no ' +
+                  'position arrived; other apps may show both as pauses.'}
             </Text>
           </>
         )}
