@@ -1,6 +1,7 @@
 /**
  * Keeping the map of an area: loaded with a connection that breaks and an app that is closed,
- * then shown without a connection. Runs after recorder.e2e.mts has installed the app.
+ * then shown without a connection. Runs after recorder.e2e.mts or prepare.mts
+ * has installed the app.
  */
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';

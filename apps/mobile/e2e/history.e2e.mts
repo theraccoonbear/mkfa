@@ -1,6 +1,7 @@
 /**
  * The list of recordings after an update from the first released schema, with
- * 1,000 recordings in it. Runs after recorder.e2e.mts has installed the app.
+ * 1,000 recordings in it. Runs after recorder.e2e.mts or prepare.mts has
+ * installed the app.
  */
 import geodesic from 'geographiclib-geodesic';
 import assert from 'node:assert/strict';

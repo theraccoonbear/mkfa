@@ -1,6 +1,6 @@
 /**
  * Climb from the height of the ground, without a connection and with one. Runs after
- * recorder.e2e.mts has installed the app. The terrain tiles are recorded ones.
+ * recorder.e2e.mts or prepare.mts has installed the app. The terrain tiles are recorded ones.
  */
 import geodesic from 'geographiclib-geodesic';
 import assert from 'node:assert/strict';

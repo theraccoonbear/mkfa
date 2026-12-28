@@ -1,11 +1,25 @@
 #!/usr/bin/env bash
-# Boot an emulator without a window and run recorder.e2e.mts, history.e2e.mts,
-# gpx.e2e.mts, land.e2e.mts, follow.e2e.mts, facing.e2e.mts, ground.e2e.mts,
-# kept.e2e.mts and uninstall.e2e.mts against it.
+# Boot an emulator without a window and run the tests of this directory against it.
 # Runs in the emulator container, after the APKs of "build-apk.sh test" are built:
 # make recorder-test.
+#
+# Usage: run.sh [recorder|others]   (default: both, one after the other)
+# CI runs each part in a job of its own (#203).
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd -P)
+e2e=$root/apps/mobile/e2e
+# In this order: gpx adds to the recordings of history, and uninstall looks for them at the end.
+others=(history gpx land follow facing ground kept uninstall)
+listed=$(printf '%s.e2e.mts\n' recorder "${others[@]}" | sort)
+found=$(cd "$e2e" && printf '%s\n' *.e2e.mts | sort)
+[ "$listed" = "$found" ] || { echo "run.sh: not every test file is in one part:" $found >&2; exit 1; }
+case ${1-} in
+    recorder) parts=(recorder.e2e.mts) ;;
+    others) parts=(prepare.mts "${others[@]/%/.e2e.mts}") ;;
+    # recorder.e2e.mts itself leaves the device ready for the others.
+    '') parts=(recorder.e2e.mts "${others[@]/%/.e2e.mts}") ;;
+    *) echo "usage: run.sh [recorder|others]" >&2; exit 2 ;;
+esac
 work=$root/build/emulator
 avd=$work/avd/test.avd
 rm -rf "$work"
@@ -39,12 +53,6 @@ trap 'timeout 60 adb logcat -d -b main,system,crash,events >"$work/device.log" 2
 until timeout 5 adb wait-for-device; do
     kill -0 "$emulator" 2>/dev/null || { tail -n 40 "$work/emulator.log" >&2; exit 1; }
 done
-node "$root/apps/mobile/e2e/recorder.e2e.mts"
-node "$root/apps/mobile/e2e/history.e2e.mts"
-node "$root/apps/mobile/e2e/gpx.e2e.mts"
-node "$root/apps/mobile/e2e/land.e2e.mts"
-node "$root/apps/mobile/e2e/follow.e2e.mts"
-node "$root/apps/mobile/e2e/facing.e2e.mts"
-node "$root/apps/mobile/e2e/ground.e2e.mts"
-node "$root/apps/mobile/e2e/kept.e2e.mts"
-node "$root/apps/mobile/e2e/uninstall.e2e.mts"
+for part in "${parts[@]}"; do
+    node "$e2e/$part"
+done

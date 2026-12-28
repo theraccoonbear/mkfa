@@ -1,7 +1,7 @@
 /**
  * Whose land it is, on the first screen and while recording. Runs last, after
- * recorder.e2e.mts has installed the app and allowed it the location. The land
- * services are replaced by what was recorded from them.
+ * recorder.e2e.mts or prepare.mts has installed the app and allowed it the location.
+ * The land services are replaced by what was recorded from them.
  */
 import geodesic from 'geographiclib-geodesic';
 import assert from 'node:assert/strict';
@@ -63,7 +63,7 @@ await open();
 test('"Where am I" asks for the location, and says at once that there is no connection', async () => {
   await see('Tap the map or press .*');
   await tap('Where am I');
-  // Android offers what was chosen last, which in recorder.e2e.mts is the approximate one.
+  // Android offers what was chosen last, which after recorder.e2e.mts is the approximate one.
   await tap('Precise');
   await tap('(?i)while using the app');
   await see('Waiting for the position.*');

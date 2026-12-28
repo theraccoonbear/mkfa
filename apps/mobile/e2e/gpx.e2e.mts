@@ -1,6 +1,6 @@
 /**
- * GPX files from another app and to another app. Runs after recorder.e2e.mts has
- * installed the app and after history.e2e.mts, among whose recordings it adds some.
+ * GPX files from another app and to another app. Runs after recorder.e2e.mts or
+ * prepare.mts has installed the app and after history.e2e.mts, among whose recordings it adds some.
  */
 import { loadGeoid, readGpx } from '@mkfa/core';
 import geodesic from 'geographiclib-geodesic';
