@@ -11,6 +11,7 @@ import {
 } from '../format';
 import { useUnits, type Units } from '../units';
 import { distanceTicks, heightTicks } from './axis';
+import { colours, withOpacity } from '../colours';
 
 /** Metres; the error of a position is too large a part of anything shorter. */
 export const SHORTEST_PROFILE = 100;
@@ -202,8 +203,8 @@ function describe(
 
 const styles = StyleSheet.create({
   tick: { position: 'absolute', left: 0, right: 0 },
-  label: { color: '#495057', fontSize: FONT_SIZE, textAlign: 'right' },
-  grid: { position: 'absolute', right: 0, height: 1, backgroundColor: '#dee2e6' },
+  label: { color: colours.gray, fontSize: FONT_SIZE, textAlign: 'right' },
+  grid: { position: 'absolute', right: 0, height: 1, backgroundColor: colours.lightContour },
   plot: { position: 'absolute', right: 0, height: HEIGHT },
   column: { position: 'absolute', top: 0, bottom: 0 },
   fill: {
@@ -211,8 +212,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(166, 30, 77, 0.12)',
+    backgroundColor: withOpacity(colours.raspberry, 0.12),
   },
-  line: { position: 'absolute', left: 0, right: 0, backgroundColor: '#a61e4d' },
+  line: { position: 'absolute', left: 0, right: 0, backgroundColor: colours.raspberry },
   distance: { position: 'absolute', textAlign: 'center' },
 });

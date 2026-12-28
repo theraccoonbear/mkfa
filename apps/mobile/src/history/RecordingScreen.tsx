@@ -19,6 +19,7 @@ import { ReceivedSwitch } from './ReceivedSwitch';
 import { StatisticsPanel } from './StatisticsPanel';
 import { UnreliableNotice } from './UnreliableNotice';
 import { useStatistics } from './useStatistics';
+import { colours } from '../colours';
 
 /** One finished recording on the map, with its statistics. */
 export function RecordingScreen({
@@ -153,7 +154,7 @@ export function RecordingScreen({
             <View style={styles.buttons}>
               {asking ? (
                 <>
-                  <Button label="Delete" onPress={remove} />
+                  <Button label="Delete" icon="delete" onPress={remove} />
                   <Button label="Keep" onPress={() => setAsking(false)} plain />
                 </>
               ) : (
@@ -161,9 +162,24 @@ export function RecordingScreen({
                   {follow && !unreliable && shown.fixes > 0 && (
                     <Button label="Follow this route" onPress={() => follow(shown.recording)} />
                   )}
-                  <Button label={SHARE_LABELS.gpx} onPress={() => setSharing('gpx')} plain />
-                  <Button label={SHARE_LABELS.json} onPress={() => setSharing('json')} plain />
-                  <Button label="Delete recording" onPress={() => setAsking(true)} plain />
+                  <Button
+                    label={SHARE_LABELS.gpx}
+                    icon="share"
+                    onPress={() => setSharing('gpx')}
+                    plain
+                  />
+                  <Button
+                    label={SHARE_LABELS.json}
+                    icon="share"
+                    onPress={() => setSharing('json')}
+                    plain
+                  />
+                  <Button
+                    label="Delete recording"
+                    icon="delete"
+                    onPress={() => setAsking(true)}
+                    plain
+                  />
                 </>
               )}
             </View>
@@ -184,6 +200,6 @@ const styles = StyleSheet.create({
   // A fixed share: the route is fitted into the map once, before the statistics are there.
   below: { flexGrow: 0, height: '58%' },
   panel: { gap: 12, paddingTop: 12 },
-  message: { color: 'black', fontSize: 15 },
+  message: { color: colours.nearBlack, fontSize: 15 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
 });

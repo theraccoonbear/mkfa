@@ -17,6 +17,7 @@ import {
   booted,
   bounds,
   drawn,
+  EVENTS,
   instrument,
   notifications,
   open,
@@ -28,11 +29,13 @@ import {
   see,
   standIn,
   shell,
+  storedEvents,
   storedFixes,
   tap,
   until,
   whiteness,
   type Row,
+  type StoredEvent,
 } from './device.mts';
 
 const root = join(import.meta.dirname, '../../..');
@@ -122,6 +125,20 @@ async function checkLargeText() {
 }
 const stateOf = (rows: readonly Row[]) => rows.map((row) => ({ ...row }));
 
+const eventsOf = (events: readonly StoredEvent[], kind: string) =>
+  events.filter((event) => event.kind === kind);
+/** Waits for an event of the newest recording and returns all that there are then. */
+const noted = (what: string, wanted: (event: StoredEvent) => boolean) =>
+  until(
+    what,
+    async () => {
+      const events = await storedEvents();
+      return events.some(wanted) && events;
+    },
+    120,
+  );
+const powerOf = ({ value }: StoredEvent) => value['power'] as Record<string, unknown> | undefined;
+
 await booted();
 await adb('install', '-r', join(apks, 'app.apk'));
 await adb('install', '-r', '-t', join(apks, 'recorder-test.apk'));
@@ -143,6 +160,7 @@ await adb('logcat', '-G', '16M');
 
 test('the store on the SQLite of the device', async () => {
   await instrument('RecordingStoreTest');
+  await instrument('EventStoreTest');
 });
 
 test('only the permissions that the app uses are requested', async () => {
@@ -258,6 +276,29 @@ test('a recording survives lock, swiping away, a kill, lost signal and a pause',
   ]);
   const [recording] = await query<{ ended_at: number | null }>('SELECT ended_at FROM recording');
   assert.equal(typeof recording?.ended_at, 'number');
+
+  const events = await storedEvents();
+  // Every segment begins with the state of the power, and after a kill with the reason for it.
+  assert.deepEqual(
+    [0, 1, 2].map((n) => events.filter(({ segment }) => segment === n).at(0)?.kind),
+    ['power', 'processEnded', 'power'],
+  );
+  assert.deepEqual(
+    eventsOf(events, 'power')
+      .filter(({ segment }) => segment === 0)
+      .slice(0, 3)
+      .map(({ value }) => value['screenOn']),
+    [true, false, true],
+    'the screen was switched off and on',
+  );
+  const [ended, ...others] = eventsOf(events, 'processEnded');
+  assert.deepEqual(others, []);
+  // SIGKILL is 9, and Android calls a death by a signal REASON_SIGNALED.
+  assert.deepEqual([ended?.value['reason'], ended?.value['status']], ['signaled', 9]);
+  assert.deepEqual(
+    eventsOf(events, 'pause').map(({ segment, value }) => ({ segment, value })),
+    [{ segment: 1, value: { source: 'button' } }],
+  );
   assert.equal(
     await shell(`dumpsys activity services ${APP} | grep -c RecorderService || true`),
     '0',
@@ -278,6 +319,11 @@ test('after a stop by the user or a reboot the app says that it was interrupted'
 
   await tap('Resume');
   await see('Pause');
+  const [ended] = eventsOf(
+    await noted('the reason', ({ kind }) => kind === 'processEnded'),
+    'processEnded',
+  );
+  assert.deepEqual([ended?.segment, ended?.value['reason']], [1, 'userRequested']);
   await feed(240, 250);
   await adb('reboot');
   await sleep(5000);
@@ -312,8 +358,8 @@ test('a recording is drawn in airplane mode, and the map appears when there is a
   await tap('Record');
   await tap('Start');
   await see('Pause');
-  await feed(255, 295);
-  await see(`${kilometres(39)} km`);
+  await feed(255, 335);
+  await see(`${kilometres(79)} km`);
   const alone = await drawn('the route in airplane mode');
   await see('The map is not available.');
 
@@ -348,17 +394,22 @@ test('location switched off and access taken away while recording are shown', as
   await feed(0, 0);
   await tap('Start');
   await see('Pause');
-  await feed(300, 305);
+  await feed(340, 345);
   await shell('cmd location set-location-enabled false');
   await see('Location is switched off: nothing is being recorded.');
   assert.match(await notifications(), /Location is off: nothing is being recorded/);
   await shell('cmd location set-location-enabled true');
-  await feed(310, 315);
+  await feed(350, 355);
   assert.doesNotMatch(await notifications(), /Location is off/);
   assert.deepEqual(stateOf(await storedFixes()), [
-    ...expected(300, 305, 0),
-    ...expected(310, 315, 0),
+    ...expected(340, 345, 0),
+    ...expected(350, 355, 0),
   ]);
+  const switched = (await storedEvents()).filter(({ kind }) => kind.startsWith('location'));
+  assert.deepEqual(
+    switched.map(({ kind }) => kind),
+    ['locationOff', 'locationOn'],
+  );
 
   // Android ends the process, and the restarted service may not use the location.
   await shell(`pm revoke ${APP} android.permission.ACCESS_FINE_LOCATION`);
@@ -378,7 +429,7 @@ test('raw data are every stored fix and segment', async () => {
   await tap('Share raw data');
   await see('The file will contain:');
   await screenshot('share-raw');
-  const file = JSON.parse(await shell(`cat /data/data/${APP}/cache/gpx-export/*/mkfa-*.json`));
+  const file = await rawFile();
   const [recording] = await query<{ id: number; startedAt: number; endedAt: number }>(
     'SELECT id, started_at AS startedAt, ended_at AS endedAt FROM recording ORDER BY id DESC LIMIT 1',
   );
@@ -409,6 +460,187 @@ test('raw data are every stored fix and segment', async () => {
   assert.match(file.system, /^android \d+$/);
   assert.match(file.app.commit, /^[0-9a-f]{40}(-dirty)?$/);
   await tap('Cancel');
+  await back();
+  await see('Open GPX file');
+  await back();
+  await see('Where am I');
+});
+
+/** Every kind with its fields, as ADR-1159 lists them. None can hold a position. */
+const POWER = ['powerSave', 'locationMode', 'doze', 'lightDoze', 'screenOn'];
+const GAP = ['lastFix', 'length', 'slept', 'satellites', 'power'];
+const FIELDS: Readonly<Record<string, readonly string[]>> = {
+  locationOff: [],
+  locationOn: [],
+  storageFailed: [],
+  storageWorks: ['lost'],
+  receiverStarted: [],
+  receiverStopped: [],
+  noFix: GAP,
+  fixesBack: GAP,
+  power: POWER,
+  processEnded: ['reason', 'status', 'endedAt'],
+  pause: ['source'],
+  limit: [],
+};
+const SATELLITES = ['visible', 'used', 'meanSignal', 'bestSignal', 'age'];
+function checkFields(value: object, allowed: readonly string[]) {
+  for (const [key, field] of Object.entries(value)) {
+    assert(allowed.includes(key), `${key} is not one of ${allowed.join(', ')}`);
+    if (key === 'power') checkFields(field, POWER);
+    else if (key === 'satellites') checkFields(field, SATELLITES);
+    else assert.notEqual(typeof field, 'object');
+  }
+}
+const rawFile = async () =>
+  JSON.parse(await shell(`cat /data/data/${APP}/cache/gpx-export/*/mkfa-*.json`));
+
+test('a gap, battery saver and location switched off are noted with the app closed', async () => {
+  // Taken away by an earlier test.
+  await shell(`pm grant ${APP} android.permission.ACCESS_FINE_LOCATION`);
+  await feed(0, 0);
+  await tap('Record');
+  await tap('Start');
+  await see('Pause');
+  await feed(320, 325);
+  const task = /taskId=(\d+)/.exec(await shell(`am stack list | grep ${APP}`))?.[1];
+  assert(task, 'the app has a task');
+  await shell(`am stack remove ${task}`);
+  const lastFix = track[324]?.time;
+  const isGap = ({ kind, value }: StoredEvent) => kind === 'noFix' && value['lastFix'] === lastFix;
+  const before = await noted('the beginning of the gap', isGap);
+  assert.equal(before.filter(isGap).length, 1);
+  assert.equal(
+    eventsOf(before, 'fixesBack').filter(({ value }) => value['lastFix'] === lastFix).length,
+    0,
+  );
+  const start = before.find(isGap);
+  assert(start && Number(start.value['length']) >= 5000);
+  assert.deepEqual([powerOf(start)?.['powerSave'], powerOf(start)?.['screenOn']], [false, true]);
+
+  // Android refuses battery saver while the device is charging.
+  await shell('cmd battery unplug');
+  try {
+    await until('battery saver', async () => {
+      // Again each time: the system may not have noticed yet that it is unplugged.
+      await shell('cmd power set-mode 1');
+      return eventsOf(await storedEvents(), 'power').at(-1)?.value['powerSave'] === true;
+    });
+    await feed(340, 345);
+    const isEnd = ({ kind, value }: StoredEvent) =>
+      kind === 'fixesBack' && value['lastFix'] === lastFix;
+    const end = (await noted('the end of the gap', isEnd)).find(isEnd);
+    assert(end);
+    assert(Number(end.value['length']) >= Number(start.value['length']));
+    assert(end.id > start.id && end.time >= start.time);
+    assert.equal(powerOf(end)?.['powerSave'], true);
+  } finally {
+    await shell('cmd power set-mode 0');
+    await shell('cmd battery reset');
+  }
+  await until(
+    'battery saver to end',
+    async () => eventsOf(await storedEvents(), 'power').at(-1)?.value['powerSave'] === false,
+  );
+  await shell('cmd location set-location-enabled false');
+  await noted('location switched off', ({ kind }) => kind === 'locationOff');
+  await shell('cmd location set-location-enabled true');
+  await noted('location switched on', ({ kind }) => kind === 'locationOn');
+  await feed(350, 355);
+  assert.deepEqual(stateOf(await storedFixes()), [
+    ...expected(320, 325, 0),
+    ...expected(340, 345, 0),
+    ...expected(350, 355, 0),
+  ]);
+
+  await open();
+  await see('Pause');
+  await tap('Stop');
+  await see('Start');
+  const stored = await storedEvents();
+  await tap('Recordings');
+  await tap('.*, (.* kilometres, .*|distance not calculated yet)');
+  await tap('Share raw data');
+  await see('The file will contain:');
+  await see('• what can explain gaps, with times: .*');
+  await screenshot('share-raw-events');
+  const file = await rawFile();
+  assert.equal(file.version, 1);
+  const [segment] = file.segments;
+  assert.deepEqual(
+    file.events,
+    stored.map((event) => ({ ...event, segment: segment.id })),
+  );
+  for (const { kind, value } of stored) {
+    const fields = FIELDS[kind];
+    assert(fields, `${kind} is a kind of ADR-1159`);
+    checkFields(value, fields);
+  }
+  console.log(`${stored.length} events, ${JSON.stringify(file.events).length} bytes in the file`);
+  await tap('Cancel');
+
+  // The recordings are in the version that builds without events open.
+  const [version] = await query<{ user_version: number }>('PRAGMA user_version');
+  assert.equal(version?.user_version, 2);
+  const recordings = await query<{ id: number }>('SELECT id FROM recording ORDER BY id');
+  await tap('Delete recording');
+  await tap('Delete');
+  await see('Open GPX file');
+  const left = await query<{ id: number }>('SELECT id FROM recording ORDER BY id');
+  assert.equal(left.length, recordings.length - 1);
+  const noting = await query<{ id: number }>(
+    'SELECT DISTINCT recording_id AS id FROM event',
+    EVENTS,
+  );
+  assert(noting.length > 0);
+  for (const { id } of noting) assert(left.some((recording) => recording.id === id));
+  await back();
+  await see('Where am I');
+});
+
+test('events that cannot be written cost no fix', async () => {
+  await shell(`am force-stop ${APP}`);
+  // A directory in place of the file, so that it cannot be opened.
+  await shell(`rm -f ${EVENTS}*; mkdir ${EVENTS}`);
+  try {
+    await feed(0, 0);
+    await open();
+    await tap('Record');
+    await tap('Start');
+    await see('Pause');
+    await feed(360, 370);
+    await shell('cmd location set-location-enabled false');
+    await see('Location is switched off: nothing is being recorded.');
+    await shell('cmd location set-location-enabled true');
+    await feed(375, 380);
+    await tap('Pause');
+    await see('Resume');
+    await tap('Stop');
+    await see('Start');
+    assert.deepEqual(stateOf(await storedFixes()), [
+      ...expected(360, 370, 0),
+      ...expected(375, 380, 0),
+    ]);
+    await tap('Recordings');
+    await tap('.*, (.* kilometres, .*|distance not calculated yet)');
+    await tap('Share raw data');
+    await see('The file will contain:');
+    const file = await rawFile();
+    assert.equal(file.events, null);
+    assert.equal(file.fixes.length, 15);
+    await tap('Cancel');
+    await shell(`rmdir ${EVENTS}`);
+    // The same process still has them, and writes them now.
+    await tap('Share raw data');
+    await see('• what can explain gaps, with times: .*');
+    const kinds = (await rawFile()).events.map(({ kind }: StoredEvent) => kind);
+    for (const kind of ['power', 'locationOff', 'locationOn', 'pause']) {
+      assert(kinds.includes(kind), `${kind} was kept`);
+    }
+    await tap('Cancel');
+  } finally {
+    await shell(`[ ! -d ${EVENTS} ] || rmdir ${EVENTS}`);
+  }
   await back();
   await see('Open GPX file');
   await back();

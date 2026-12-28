@@ -1,0 +1,36 @@
+const REPOSITORY = 'https://github.com/theraccoonbear/mkfa';
+/** A file of the repository, as it is on the default branch. */
+const fileOf = (path: string) => `${REPOSITORY}/blob/main/${path}`;
+
+export interface Link {
+  readonly label: string;
+  readonly url: string;
+}
+
+/** Fixed addresses: nothing about the user, the phone or the build is in them. */
+export const APP_LINKS: readonly Link[] = [
+  // Help pages come first here, once there are some (#155).
+  { label: 'Report a problem', url: `${REPOSITORY}/issues` },
+  { label: 'Source code', url: REPOSITORY },
+  { label: 'MIT licence', url: fileOf('LICENSE') },
+];
+
+/** Where the project has written down what each source allows and asks for. */
+export const TERMS: readonly Link[] = [
+  {
+    label: 'Terms of the map',
+    url: fileOf('docs/adr/1004-openfreemap-and-a-generated-android-project.md'),
+  },
+  {
+    label: 'Terms of PAD-US and the Wisconsin parcels',
+    url: fileOf('docs/adr/1008-land-sources.md'),
+  },
+  {
+    label: 'Terms of the Minnesota parcels',
+    url: fileOf('docs/adr/1019-minnesota-parcels.md'),
+  },
+  {
+    label: 'Terms of the heights',
+    url: fileOf('docs/adr/1110-climb-from-the-ground.md'),
+  },
+];

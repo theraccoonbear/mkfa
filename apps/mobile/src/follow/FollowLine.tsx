@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatDistance, formatRadius, spokenDistance } from '../format';
 import { useUnits, type Units } from '../units';
 import { stopFollowing, type Followed } from './followed';
+import { colours } from '../colours';
 
 /** One line in the panel of the recorder: how far it still is, and the way to stop following. */
 export function FollowLine({
@@ -43,7 +44,7 @@ function describe(
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  line: { flex: 1, color: 'black', fontSize: 18, fontWeight: '600' },
+  line: { flex: 1, color: colours.nearBlack, fontSize: 18, fontWeight: '600' },
   stop: { minHeight: 48, justifyContent: 'center' },
-  stopText: { color: '#a61e4d', fontSize: 15, fontWeight: '600' },
+  stopText: { color: colours.raspberry, fontSize: 15, fontWeight: '600' },
 });

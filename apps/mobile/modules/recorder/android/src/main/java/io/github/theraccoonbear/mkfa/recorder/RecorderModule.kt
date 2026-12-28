@@ -45,6 +45,7 @@ class RecorderModule : Module() {
   private val permissions: Permissions
     get() = appContext.permissions ?: throw Exceptions.PermissionsModuleNotFound()
   private val store by lazy { RecordingStore.of(context) }
+  private val events by lazy { EventStore.of(context) }
 
   override fun definition() = ModuleDefinition {
     Name("MkfaRecorder")
@@ -113,14 +114,24 @@ class RecorderModule : Module() {
     }
 
     AsyncFunction("pause") {
-      check(statusOf(store.unfinished(), RecorderService.active) == Status.RECORDING) { "not recording" }
-      store.pause(System.currentTimeMillis())
+      val recording = store.unfinished()
+      check(recording != null && statusOf(recording, RecorderService.active) == Status.RECORDING) {
+        "not recording"
+      }
+      val now = System.currentTimeMillis()
+      store.pause(now)
       RecorderService.stop(context)
+      // The only source until the notification has a button.
+      val source = mapOf("source" to "button")
+      events.add(Event(recording.id, recording.segments.last().id, now, EventKind.PAUSE, source))
     }
 
     AsyncFunction("stop") {
       val cutOff = statusOf(store.unfinished(), RecorderService.active) == Status.INTERRUPTED
-      store.finish(System.currentTimeMillis(), cutOff).also { RecorderService.stop(context) }
+      store.finish(System.currentTimeMillis(), cutOff).also {
+        RecorderService.stop(context)
+        if (it == null) events.prune(store::ids)
+      }
     }
 
     AsyncFunction("finished") {
@@ -142,7 +153,16 @@ class RecorderModule : Module() {
       store.saveSummary(recording, Summary(version, distance, duration))
     }
 
-    AsyncFunction("remove") { recording: Long -> store.remove(recording) }
+    AsyncFunction("remove") { recording: Long ->
+      store.remove(recording)
+      events.prune(store::ids)
+    }
+
+    AsyncFunction("events") { recording: Long ->
+      events.of(recording)?.map { (id, segment, time, kind, value) ->
+        mapOf("id" to id, "segment" to segment, "time" to time, "kind" to kind, "value" to value)
+      }
+    }
 
     // On a thread of its own: the module's own one goes on answering in the meantime.
     // The lists hold the fixes of all recordings; an altitude that is not known is NaN.

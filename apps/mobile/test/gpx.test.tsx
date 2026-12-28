@@ -27,6 +27,7 @@ jest.mock('@maplibre/maplibre-react-native', () => {
   return {
     Camera: Stub,
     GeoJSONSource: () => null,
+    Images: () => null,
     Layer: Stub,
     LogManager: { onLog: () => undefined },
     Map: Stub,
@@ -201,6 +202,18 @@ describe('sharing', () => {
       uri,
       expect.objectContaining(Platform.OS === 'ios' ? {} : { mimeType: 'application/json' }),
     );
+  });
+
+  test('events of the recorder are named before they are shared', async () => {
+    const event = { id: 1, segment: 1, time: 0, kind: 'locationOff', value: {} };
+    const events = jest.spyOn(examples, 'events').mockResolvedValue([event]);
+    const named = /what can explain gaps/;
+    await openShare();
+    expect(screen.queryByText(named)).toBeNull();
+    await press('Cancel');
+    await press('Share raw data');
+    expect(screen.getByText(named)).toBeTruthy();
+    events.mockRestore();
   });
 
   test('leaves no file when it is cancelled or the screen is left', async () => {

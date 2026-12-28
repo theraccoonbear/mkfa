@@ -1,6 +1,10 @@
 import type { LandRecord } from '@mkfa/core/land';
 import type { Answer } from './useLandLookup';
 
+/** Said beside every answer, and on the About screen. */
+export const BOUNDARIES_NOTE =
+  'Boundaries are approximate and are not legal boundaries. Signs and rules at the place come first.';
+
 /** PAD-US's types of owner that are government bodies. Tribal land is not public land. */
 const GOVERNMENT = [
   'Federal',

@@ -10,12 +10,15 @@ jest.mock('@maplibre/maplibre-react-native', () => {
   const Stub = ({ children }: { children?: unknown }) => children ?? null;
   return {
     Camera: Stub,
+    Images: () => null,
     Layer: Stub,
     LogManager: { onLog: () => undefined },
     Map: Stub,
     NetworkManager: { setConnected: () => undefined },
-    GeoJSONSource: ({ id, data }: { id: string; data: { coordinates: unknown[] } }) => {
-      mockLines.set(id, data.coordinates);
+    GeoJSONSource: ({ id, data }: { id: string; data: { coordinates?: unknown[] } }) => {
+      // The recorder under the screen has a map too, with sources that are empty.
+      const { coordinates = [] } = data;
+      if (coordinates.length > 0) mockLines.set(id, coordinates);
       return null;
     },
   };
@@ -65,6 +68,7 @@ const mockRecorder = {
   fixes: jest.fn(
     async (id: number, after: number) => get(id)?.fixes.filter((fix) => fix.id > after) ?? [],
   ),
+  events: jest.fn(async () => null),
   saveSummary: jest.fn(async (id: number, summary: Summary) => {
     const found = get(id);
     if (found) found.summary = summary;
@@ -199,7 +203,7 @@ test('a switch shows the points as received', async () => {
   expect(mockLines.get('moved')).toEqual([[fixes[29]?.lon, fixes[29]?.lat]]);
   expect(mockLines.get('leftOut')).toHaveLength(1);
   // There and back: 2 × 2,222 m more.
-  expect(screen.getByText(/^5\.0\d km: ○ 1 left out, ● 1 moved$/)).toBeTruthy();
+  expect(screen.getByText(/^5\.0\d km: × 1 left out, ◆ 1 moved$/)).toBeTruthy();
   // The numbers stay those of the judged route.
   expect(screen.getByLabelText('Distance 0.65 kilometres')).toBeTruthy();
   await toggle(false);
@@ -234,6 +238,14 @@ test('opens a recording on the map; back leads to the list and to the recorder',
   expect(await androidBack()).toBe(true);
   expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy();
   expect(await androidBack()).toBe(false);
+});
+
+test('the screen about the app opens from the list, and back leads there', async () => {
+  await openList();
+  await press('About mkfa');
+  expect(screen.getByText('Mapper with Key Facilitated Ablation')).toBeTruthy();
+  expect(await androidBack()).toBe(true);
+  expect(rows()).toHaveLength(2);
 });
 
 test('deletes a recording only after a question', async () => {
@@ -282,10 +294,13 @@ test('an empty list and a failing one say so', async () => {
   stored = [];
   await openList();
   expect(screen.getByText('There are no recordings yet.')).toBeTruthy();
+  expect(screen.getByTestId('empty-recordings', { includeHiddenElements: true })).toBeTruthy();
   await androidBack();
   mockRecorder.finished.mockImplementationOnce(fail);
   await press('Recordings');
   expect(screen.getByText('The recordings cannot be read.')).toBeTruthy();
+  // What a report of it needs can still be reached.
+  expect(screen.getByRole('button', { name: 'About mkfa' })).toBeTruthy();
 });
 
 test('where nothing can be recorded, made-up recordings are shown as examples', async () => {

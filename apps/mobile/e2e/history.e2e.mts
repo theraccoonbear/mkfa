@@ -152,6 +152,17 @@ test('a recording opens on the map, and the back button leads to the list and th
   await open();
 });
 
+test('the screen about the app opens from the list, and the back button leads there', async () => {
+  await tap('Recordings');
+  await tap('About mkfa');
+  await see('Mapper with Key Facilitated Ablation');
+  await screenshot('about');
+  await back();
+  await see('.*, 21\\.60 kilometres, 4 hours');
+  await back();
+  await see('Where am I');
+});
+
 test('miles are chosen for every screen, and kept when the app ends', async () => {
   await tap('Recordings');
   await tap('Miles');

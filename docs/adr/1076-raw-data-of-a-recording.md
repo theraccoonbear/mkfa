@@ -1,6 +1,6 @@
 # ADR-1076: Raw data leave the app as one JSON file with every stored fix unchanged
 
-- **Status:** Accepted
+- **Status:** Accepted; with the events of the recorder by ADR-1159
 - **Date:** 2026-12-25
 
 ## Context
@@ -18,6 +18,7 @@ Beside GPX there is a second choice, raw data: a JSON file, made and handed over
 | `system` | The user agent of the browser, or the platform and its version: on Android the API level |
 | `startedAt`, `endedAt` | Of the recording |
 | `segments` | `id`, `cause`, `startedAt`, `endedAt`, with the causes of ADR-1043; `endedAt` is null when the segment was cut off |
+| `events` | What the recorder noted that can explain a gap, one per line: `id`, `segment`, `time`, `kind`, `value` (ADR-1159). Missing when nothing was noted, null when it could not be read |
 | `fixes` | One per line, in the order they came: `id`, `segment`, `time`, `lat`, `lon`, `accuracy`, `altitude`, `altitudeAccuracy`, `speed`, `speedAccuracy` |
 
 Times are Unix times in milliseconds, accuracies and altitudes metres, speeds metres per second. Altitudes are above the ellipsoid (ADR-1036). What the receiver did not give is left out. Numbers have as many digits as it takes to read the same double again; only the sign of zero is lost.
