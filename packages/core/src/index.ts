@@ -1,4 +1,5 @@
 export * from './distance.ts';
+export { DividedRoute, type Part } from './divided-route.ts';
 export * from './elevation.ts';
 export { loadGeoid, type Geoid } from './geoid.ts';
 export { FollowedRoute, OFF_ROUTE, RouteFollower, type Progress } from './follow.ts';
