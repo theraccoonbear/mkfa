@@ -19,7 +19,6 @@ import {
   drawn,
   EVENTS,
   instrument,
-  map,
   notifications,
   open,
   positionsInLog,
@@ -380,20 +379,7 @@ test('a recording is drawn in airplane mode, and the map appears when there is a
   try {
     await airplane(false);
     await reachTiles();
-    // Temporary, for #182: the first picture that the test measured before.
-    const early = await until(
-      'a line on tiles',
-      async () => {
-        const seen = await map();
-        const length = Math.max(seen.box.right - seen.box.left, seen.box.bottom - seen.box.top);
-        return length > 60 && seen.tiles > 0.5 && seen;
-      },
-      150,
-    );
-    await screenshot('proof-early');
-    console.log('proof', JSON.stringify({ alone, early }));
     const box = await drawn('the route on the map', true, 150);
-    console.log('proof', JSON.stringify({ box }));
     for (const side of ['left', 'top', 'right', 'bottom'] as const) {
       const moved = `${JSON.stringify(alone)} to ${JSON.stringify(box)}`;
       assert(Math.abs(box[side] - alone[side]) <= 3, `the route stays where it was: ${moved}`);
