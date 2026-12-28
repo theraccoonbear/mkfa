@@ -10,6 +10,7 @@ import { formatDuration } from '../record/elapsed';
 import { useUnits } from '../units';
 import { UnitsSwitch } from '../UnitsSwitch';
 import { ExamplesNotice } from './ExamplesNotice';
+import { noteOf } from './summary';
 import { useHistory } from './useHistory';
 import { colours } from '../colours';
 
@@ -92,6 +93,12 @@ export function RecordingsScreen({
   );
 }
 
+const NOTES = {
+  partOnFoot: 'The part on foot',
+  notOnFoot: 'Not on foot',
+  asRecorded: 'As recorded',
+} as const;
+
 const Row = memo(function Row({
   recording: { id, startedAt, summary },
   open,
@@ -101,8 +108,14 @@ const Row = memo(function Row({
 }) {
   const units = useUnits();
   const date = dateAndTime(startedAt);
+  const kind = summary && noteOf(summary);
+  const note = kind && NOTES[kind];
   const spoken = summary
-    ? `${spokenDistance(summary.distance, units)}, ${spokenDuration(summary.duration)}`
+    ? [
+        spokenDistance(summary.distance, units),
+        spokenDuration(summary.duration),
+        ...(note ? [note.toLowerCase()] : []),
+      ].join(', ')
     : 'distance not calculated yet';
   return (
     <Pressable
@@ -118,6 +131,7 @@ const Row = memo(function Row({
         </Text>
         {summary && <Text style={styles.text}>{formatDuration(summary.duration)}</Text>}
       </View>
+      {note && <Text style={styles.note}>{note}</Text>}
     </Pressable>
   );
 }, sameRow);
@@ -127,6 +141,7 @@ function sameRow(a: { recording: FinishedRecording }, b: { recording: FinishedRe
   return (
     a.recording.id === b.recording.id &&
     a.recording.startedAt === b.recording.startedAt &&
+    a.recording.summary?.version === b.recording.summary?.version &&
     a.recording.summary?.distance === b.recording.summary?.distance &&
     a.recording.summary?.duration === b.recording.summary?.duration
   );
@@ -158,5 +173,6 @@ const styles = StyleSheet.create({
   date: { color: colours.nearBlack, fontSize: 16, fontWeight: '600' },
   numbers: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 },
   text: { color: colours.nearBlack, fontSize: 16, fontVariant: ['tabular-nums'] },
+  note: { color: colours.gray, fontSize: 14 },
   separator: { height: 1, backgroundColor: colours.lightContour },
 });

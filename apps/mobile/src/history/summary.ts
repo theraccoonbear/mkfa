@@ -7,11 +7,13 @@ import {
   type Track,
   TravelFinder,
 } from '@mkfa/core';
-import type { Recording, Recordings, Summary } from '../../modules/recorder';
+import type { FinishedRecording, Recording, Recordings, Summary } from '../../modules/recorder';
 import { elapsedMs } from '../record/elapsed';
 import { addInTurns } from '../record/judge';
 import { maxGapOf } from '../record/read';
+import { type Choice, choiceOf } from './choice';
 import { PROBE, probeFixes } from './probe';
+import { divide, type Kind, kindOf } from './view';
 
 /** The distance goes on from the last point, so no more of a long recording is held in memory. */
 function measure(track: Track, points: readonly SegmentedPoint[], maxGap = Infinity): Track {
@@ -35,12 +37,36 @@ function summaryVersion(): string {
   const route = new JudgedRoute();
   const final = measure(EMPTY_TRACK, route.add(probeFixes()).points);
   const { distance, duration } = numbers(PROBE, measure(final, route.provisional().points));
-  return [3, distance.toFixed(3), duration, ...JUDGEMENT_SETTINGS].join(':');
+  return [4, distance.toFixed(3), duration, ...JUDGEMENT_SETTINGS].join(':');
 }
 
 let version: string | undefined;
 /** Calculated when it is first needed, not while the app starts. */
 export const currentVersion = () => (version ??= summaryVersion());
+
+/** What the list says beside the numbers. */
+type Noted = Exclude<Kind, 'onFoot' | 'unreliable'>;
+
+/**
+ * The store has no fields for what the numbers are of, and a migration would keep older builds from
+ * opening the recordings (ADR-1159). So it stands behind the version, with the choice that led to it.
+ */
+const versionOf = (choice: Choice | undefined, kind: Kind) =>
+  choice || (kind !== 'onFoot' && kind !== 'unreliable')
+    ? [currentVersion(), choice ?? '', kind].join('|')
+    : currentVersion();
+
+/** What the numbers are of, unless it is the whole recording after the clean-up. */
+export function noteOf({ version }: Summary): Noted | undefined {
+  const kind = version.split('|')[2];
+  return kind === 'partOnFoot' || kind === 'notOnFoot' || kind === 'asRecorded' ? kind : undefined;
+}
+
+/** Whether the numbers are by this calculation and by what the user says now. */
+export function isCurrent(recording: FinishedRecording): boolean {
+  const [by, choice = ''] = recording.summary?.version.split('|') ?? [];
+  return by === currentVersion() && choice === (choiceOf(recording) ?? '');
+}
 
 /** Calculates from all fixes. Nothing when the recording is gone or `stopped` says so. */
 export async function summarize(
@@ -59,11 +85,22 @@ export async function summarize(
     const last = fixes.at(-1);
     if (!last) {
       const open = route.provisional();
-      // What was not made on foot, or has no reliable route, is shown as received
-      // (ADR-1168, ADR-1178).
-      const asRecorded = finder.travel().notOnFoot || open.unreliable;
-      const shown = asRecorded ? received : measure(track, open.points);
-      return { version: currentVersion(), ...numbers(recording, shown) };
+      const travel = finder.travel();
+      const choice = choiceOf(recording);
+      const kind = kindOf(choice, travel, open.unreliable);
+      if (kind === 'partOnFoot') {
+        const divided = await divide(source, recording, travel, stopped);
+        if (!divided) return undefined;
+        const { track: walked, duration, unreliable } = divided;
+        if (!unreliable) {
+          const version = versionOf(choice, kind);
+          return { version, distance: walked.distance, duration: Math.round(duration) };
+        }
+        return { version: versionOf(choice, 'unreliable'), ...numbers(recording, received) };
+      }
+      // The others are as received (ADR-1168, ADR-1178).
+      const shown = kind === 'onFoot' ? measure(track, open.points) : received;
+      return { version: versionOf(choice, kind), ...numbers(recording, shown) };
     }
     track = measure(track, (await addInTurns(route, fixes)).points);
     received = measure(received, fixes, maxGapOf(recording));

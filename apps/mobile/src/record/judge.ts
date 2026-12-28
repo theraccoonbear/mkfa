@@ -1,13 +1,13 @@
-import type { JudgedPart, JudgedRoute, SegmentedFix, SegmentedPoint } from '@mkfa/core';
+import type { JudgedPart, SegmentedFix, SegmentedPoint } from '@mkfa/core';
 import { takeTurns } from '../turns';
 
 /** Fixes judged in one go: about 10 ms on a phone, more when nothing in them makes sense. */
 const STEP = 50;
 
 /** As `route.add`, without holding up the interface. All of them are added, whatever happens. */
-export async function addInTurns(
-  route: JudgedRoute,
-  fixes: readonly SegmentedFix[],
+export async function addInTurns<F extends SegmentedFix>(
+  route: { add(fixes: Iterable<F>): JudgedPart },
+  fixes: readonly F[],
 ): Promise<JudgedPart> {
   const points: SegmentedPoint[] = [];
   const leftOut: SegmentedFix[] = [];
