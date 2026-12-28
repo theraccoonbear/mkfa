@@ -6,7 +6,20 @@
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
   <!-- Uninstalling then offers to keep the recordings, from Android 10 on. -->
-  <application android:hasFragileUserData="true">
+  <application
+    android:hasFragileUserData="true"
+    android:networkSecurityConfig="@xml/spike_network">
+    <!-- Spike for #155: never to be merged. -->
+    <activity
+      android:name=".SpikeActivity"
+      android:exported="true"
+      android:label="Alert spike"
+      android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
     <service
       android:name=".RecorderService"
       android:exported="false"
