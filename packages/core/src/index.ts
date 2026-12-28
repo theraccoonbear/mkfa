@@ -1,3 +1,4 @@
+export { breaksOf, type Break } from './breaks.ts';
 export * from './distance.ts';
 export * from './elevation.ts';
 export { loadGeoid, type Geoid } from './geoid.ts';
@@ -14,3 +15,4 @@ export { SafeError } from './safe-error.ts';
 export { REST_SPEED } from './segments.ts';
 export * from './stats.ts';
 export * from './track.ts';
+export { highestSpeed, TravelFinder, type FastStretch, type Travel } from './travel.ts';

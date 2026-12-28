@@ -78,6 +78,20 @@ export function spokenDuration(ms: number): string {
     .join(' ');
 }
 
+/** With seconds as long as they matter. For the screen and a screen reader. */
+export const lengthOfTime = (ms: number) =>
+  ms < 3_600_000 ? spokenMinutes(Math.round(ms / 1000)) : spokenDuration(ms);
+
+/** With the day of the week when that is not the day of `other`. */
+export function timeOfDay(time: number, other = time): string {
+  const date = new Date(time);
+  return date.toLocaleString(undefined, {
+    ...(date.toDateString() !== new Date(other).toDateString() && { weekday: 'short' }),
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 export const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
 /** In the language and time zone of the device. */

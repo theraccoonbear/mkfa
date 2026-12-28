@@ -6,7 +6,7 @@ import geodesic from 'geographiclib-geodesic';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   adb,
@@ -188,6 +188,18 @@ await writeFile(
 await adb('push', trackFile, DEVICE_TRACK);
 await shell(`chmod 644 ${DEVICE_TRACK}`);
 await adb('logcat', '-G', '16M');
+
+/** A recording that a failed test leaves running would make the tests after it fail too. */
+afterEach(async (context) => {
+  if (!('passed' in context) || context.passed) return;
+  await airplane(false);
+  const running = await query('SELECT id FROM recording WHERE ended_at IS NULL');
+  if (running.length === 0) return;
+  await shell(`am force-stop ${APP}`);
+  await open();
+  await tap('Stop');
+  await see('Start');
+});
 
 test('the store on the SQLite of the device', async () => {
   await instrument('RecordingStoreTest');
@@ -401,7 +413,8 @@ test('a recording is drawn in airplane mode, and the map appears when there is a
     await reachTiles();
     const box = await drawn('the route on the map', true, 150);
     for (const side of ['left', 'top', 'right', 'bottom'] as const) {
-      assert(Math.abs(box[side] - alone[side]) <= 3, 'the route stays where it was');
+      const moved = `${JSON.stringify(alone)} to ${JSON.stringify(box)}`;
+      assert(Math.abs(box[side] - alone[side]) <= 3, `the route stays where it was: ${moved}`);
     }
     await see('Data from OpenStreetMap');
     // MapLibre itself loads the style, and keeps it, only at the start.
@@ -576,13 +589,19 @@ test('a gap, battery saver and location switched off are noted with the app clos
   );
   await shell('cmd location set-location-enabled false');
   await noted('location switched off', ({ kind }) => kind === 'locationOff');
+  // The time of the track jumps ahead, but a gap is noted after 5 s of the phone's own time.
+  await noted(
+    'the gap without location',
+    ({ kind, value }) => kind === 'noFix' && value['lastFix'] === track[344]?.time,
+  );
   await shell('cmd location set-location-enabled true');
   await noted('location switched on', ({ kind }) => kind === 'locationOn');
-  await feed(350, 355);
+  // 21 s after the last one: a gap also on the screen.
+  await feed(365, 370);
   assert.deepEqual(stateOf(await storedFixes()), [
     ...expected(320, 325, 0),
     ...expected(340, 345, 0),
-    ...expected(350, 355, 0),
+    ...expected(365, 370, 0),
   ]);
 
   await open();
@@ -590,8 +609,34 @@ test('a gap, battery saver and location switched off are noted with the app clos
   await tap('Stop');
   await see('Start');
   const stored = await storedEvents();
-  await tap('Recordings');
-  await tap('.*, (.* kilometres, .*|distance not calculated yet)');
+  const openNewest = async () => {
+    await tap('Recordings');
+    await tap('.*, (.* kilometres, .*|distance not calculated yet)');
+  };
+  await openNewest();
+  await see('No position received, .*, for 16 seconds\\. .*');
+  const switchedOff =
+    'No position received, .*, for 21 seconds\\. Location was switched off at .* and on again at .*';
+  await see(switchedOff);
+  await see('Without a position for 37 seconds in all: .*');
+  // The list goes on below the edge of the screen.
+  const scroll = () => shell('input swipe 360 1200 360 800 500');
+  await scroll();
+  await screenshot('gaps');
+  try {
+    await shell('settings put system font_scale 2.0');
+    await shell(`am force-stop ${APP}`);
+    await open();
+    await openNewest();
+    await see(switchedOff);
+    await scroll();
+    await screenshot('gaps-large-text');
+  } finally {
+    await shell('settings put system font_scale 1.0');
+    await shell(`am force-stop ${APP}`);
+    await open();
+  }
+  await openNewest();
   await tap('Share raw data');
   await see('The file will contain:');
   await see('• what can explain gaps, with times: .*');

@@ -427,6 +427,26 @@ export const CASES: readonly Case[] = [
   },
 ];
 
+/**
+ * A walk whose positions slide 1.8 km to the east in 150 s and back, again and again from its
+ * start, until the second `last` (#178).
+ */
+export const sliding = (seconds: number, last = Infinity, seed = 1): Trial =>
+  makeTrial(
+    {
+      name: 'slides throughout',
+      legs: [{ seconds, speed: 1.4 }],
+      flaw(samples) {
+        for (const sample of samples) {
+          const into = sample.second % 300;
+          if (sample.second < last) sample.east += 12 * Math.min(into, 300 - into);
+        }
+      },
+    },
+    seed,
+    everySecond,
+  );
+
 export function makeTrial({ legs, flaw }: Case, seed: number, rate: Rate): Trial {
   const next = random(seed);
   const moments = walkLegs(legs);

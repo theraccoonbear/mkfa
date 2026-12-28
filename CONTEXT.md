@@ -35,13 +35,15 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Point**: one GPS fix: position, time, and accuracy or altitude when known.
 - **Altitude**: metres above the WGS84 ellipsoid, as recorded and stored. **Elevation**: metres above sea level, as shown and as in GPX files (ADR-1036).
 - **Ground**: the height of the terrain under the judged route, from tiles; climb, descent and the profile use it, or the altitudes by GPS while it is not there (ADR-1110).
-- **Judgement**: whether a fix is kept, moved to an estimated position or left out, and why. Calculated from the stored fixes, which never change (ADR-1074). The **judged route** is what is drawn and calculated with, smoothed (ADR-1099); files hold the received points.
+- **Judgement**: whether a fix is kept, moved to an estimated position or left out, and why. Calculated from the stored fixes, which never change (ADR-1074). The **judged route** is what is drawn and calculated with, smoothed (ADR-1099); files hold the received points. When most fixes are left out and nowhere 5 minutes are a route, it is **not reliable**, and the points are shown as received (ADR-1178).
 - **KFA** (Key Facilitated Ablation): the name of the **Judgement** as a whole, with the **judged route** it gives. Ablation takes implausible fixes out of use, leaving them out or moving them to an estimated position; the key that facilitates it is the plausible fixes, chosen together, against which the others are judged (ADR-1166).
+- **Fast stretch**: a part of a recording that was not made on foot, by the speed of the positions and the measured speed together. A recording without a part on foot is **not made on foot**: it is shown as received, without KFA (ADR-1168).
 - **Route**: the ordered points of one recording. Private by default.
 - **Followed route**: the judged route of a finished recording, shown under the one being recorded. **Progress** is the distance left along it, or the distance to it for who is off it (ADR-1119).
 - **Recorder**: the native module that writes points to on-device storage (ADR-0001, ADR-1005), or what does it in the browser while the page is open (ADR-1059).
 - **Event**: something the Android recorder notes beside the fixes because it can explain a gap, such as lost reception, battery saver or a killed process. Never has a position; leaves the device only in raw data (ADR-1159).
 - **Segment**: a part of a recording between start, pause, resume and interruptions. A recording is **interrupted** when it is unfinished but nothing is being recorded. An imported recording has the track segments of its file (ADR-1042).
+- **Gap**: more than 15 s without a position within a segment. It is not a pause: its time is in the duration, but nothing is drawn or counted across it (ADR-1160).
 - **Stretch**: fixes of one segment without a gap of more than 15 s, or of any length when imported; only these are drawn and measured.
 - **Summary**: distance and duration of a finished recording, calculated in TypeScript and stored beside it with the version of the calculation (ADR-1040).
 - **Piece**: up to 1000 consecutive fixes of a recording, the unit of upload and download (ADR-1043).

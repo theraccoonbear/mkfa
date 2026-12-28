@@ -28,22 +28,25 @@ import { Icon, type IconName } from '../Icon';
 /** More rows than that would take long to appear, and are shown on request. */
 const FIRST_SPLITS = 50;
 /** Less time without a position is not worth a sentence. */
-const MISSING_MS = 60_000;
+export const MISSING_MS = 60_000;
 
 /** What ADR-1041 defines, below the distance and the duration of a recording. */
 export function StatisticsPanel({
   track,
   duration,
+  listed,
   statistics: { stats, elevation, ground, failed },
 }: {
   track: Track;
   /** Milliseconds, pauses left out. */
   duration: number;
+  /** Milliseconds without a position that BreaksPanel has told of already. */
+  listed: number;
   statistics: Statistics;
 }) {
   const units = useUnits();
   const splits = useMemo(() => trackSplits(track, unitLength(units)), [track, units]);
-  const missing = duration - stats.elapsedTime * 1000;
+  const missing = duration - stats.elapsedTime * 1000 - listed;
   const { distance, movingDistance, movingTime } = stats;
   const moving = wholeSeconds(movingTime);
   return (
@@ -77,8 +80,11 @@ export function StatisticsPanel({
       </Text>
       {missing >= MISSING_MS && (
         <Text style={styles.note}>
-          Without a position for {spokenDuration(missing)}: that is in the duration, but adds no
-          distance.
+          {listed > 0
+            ? `Another ${spokenDuration(missing)} without a usable position: that is in the duration ` +
+              'too, but adds no distance.'
+            : `Without a position for ${spokenDuration(missing)}: that is in the duration, but adds ` +
+              'no distance.'}
         </Text>
       )}
 
@@ -133,13 +139,13 @@ function GroundNote({ ground, known, units }: { ground: Ground; known: boolean; 
 /** In milliseconds. Sums of fractions end just below a whole second, and formatDuration cuts. */
 const wholeSeconds = (seconds: number) => Math.round(seconds) * 1000;
 
-const Title = ({ children }: { children: string }) => (
+export const Title = ({ children }: { children: string }) => (
   <Text accessibilityRole="header" style={styles.title}>
     {children}
   </Text>
 );
 
-function Value({
+export function Value({
   label,
   shown,
   spoken,
