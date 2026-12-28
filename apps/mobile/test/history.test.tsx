@@ -236,6 +236,14 @@ test('opens a recording on the map; back leads to the list and to the recorder',
   expect(await androidBack()).toBe(false);
 });
 
+test('the screen about the app opens from the list, and back leads there', async () => {
+  await openList();
+  await press('About mkfa');
+  expect(screen.getByText('Mapper with Key Facilitated Ablation')).toBeTruthy();
+  expect(await androidBack()).toBe(true);
+  expect(rows()).toHaveLength(2);
+});
+
 test('deletes a recording only after a question', async () => {
   await openList();
   await press(/0\.65 kilometres/);
@@ -287,6 +295,8 @@ test('an empty list and a failing one say so', async () => {
   mockRecorder.finished.mockImplementationOnce(fail);
   await press('Recordings');
   expect(screen.getByText('The recordings cannot be read.')).toBeTruthy();
+  // What a report of it needs can still be reached.
+  expect(screen.getByRole('button', { name: 'About mkfa' })).toBeTruthy();
 });
 
 test('where nothing can be recorded, made-up recordings are shown as examples', async () => {

@@ -1,5 +1,5 @@
-import app from '../../app.json';
 import type { Fix, Recording } from '../../modules/recorder';
+import { build } from '../build';
 import { system } from './files';
 
 /**
@@ -10,11 +10,7 @@ export function rawWriter({ startedAt, endedAt, segments }: Recording) {
   const head = JSON.stringify({
     format: 'mkfa-recording',
     version: 1,
-    app: {
-      version: app.expo.version,
-      // Set by the Makefile. Written with a dot, or the bundler does not fill it in.
-      commit: process.env.EXPO_PUBLIC_MKFA_COMMIT || null,
-    },
+    app: build,
     system: system(),
     startedAt,
     endedAt: endedAt ?? null,
