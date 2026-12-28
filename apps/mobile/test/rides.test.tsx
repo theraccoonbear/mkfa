@@ -144,6 +144,12 @@ test('a gap in the ride is not connected and is in no number on foot', async () 
   expect(everything()).not.toMatch(/ithout a position/);
 });
 
+test('the time of a gap on foot is told once, by the list', async () => {
+  await open([...hike.filter((_, i) => i < 300 || i >= 420), ...ride(360)]);
+  read(/^On foot without a position for 2 minutes 1 second in all:/);
+  expect(everything()).not.toMatch(/Another|Without a position|no position/);
+});
+
 test('two rides have a line each', async () => {
   const start = walk(0, 300, 1, 1, RIDE).map((fix) => ({ ...fix, speed: RIDE }));
   const from = (300 * RIDE) / 1.4;
