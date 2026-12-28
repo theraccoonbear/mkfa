@@ -16,10 +16,11 @@ import { readSetting, writeSetting } from '../setting';
 import { useUnits } from '../units';
 import { blockerOf, type Blocker } from './access';
 import { AppLink } from './AppLink';
+import { damagedText, isNews, markSeen } from './damaged';
 import { elapsedMs } from './elapsed';
 import type { Shown } from './read';
 import { RecordingUnavailable } from './RecordingUnavailable';
-import { beforeStart, cutOffBy, explanations, failure } from './texts';
+import { beforeStart, cutOffBy, explanations, failure, notSaved } from './texts';
 import { useRecording } from './useRecording';
 
 const EXPLAINED = 'recording-explained';
@@ -101,16 +102,17 @@ function Recorder({ openRecordings, openMap }: Ways) {
   if (!state) return failed ? <Text style={styles.failed}>{failure}</Text> : null;
   const { status, problem, elsewhere = false } = state;
   const running = status === 'recording';
+  const damaged = isNews(state.damagedFiles);
   const accuracy = shown?.last?.accuracy ?? 0;
   const messages = [
     failed && failure,
+    damaged && damagedText,
     ...(status === 'idle' && !blocked ? beforeStart : []),
     elsewhere &&
       'Another tab or window of this browser is recording this route. Pause or stop it there.',
     status === 'interrupted' && interruption(shown?.last?.time),
     problem === 'locationOff' && 'Location is switched off: nothing is being recorded.',
-    problem === 'storage' &&
-      'The route cannot be saved: nothing is being recorded. Is the storage full?',
+    problem === 'storage' && notSaved,
     problem === 'denied' &&
       'The browser no longer allows this page your location: nothing is being recorded.',
     problem === 'noPosition' &&
@@ -197,6 +199,13 @@ function Recorder({ openRecordings, openMap }: Ways) {
             <Button label="Stop" onPress={stop} plain={!running} />
           )}
           {blocked && <Button label="Not now" onPress={() => setBlocked(undefined)} plain />}
+          {damaged && (
+            <Button
+              label="Hide the notice"
+              onPress={() => act(async () => markSeen(state.damagedFiles))}
+              plain
+            />
+          )}
           {!blocked && <Button label="Recordings" onPress={openHistory} plain />}
           {!blocked && openMap && <Button label="Map" onPress={openMap} plain />}
         </View>

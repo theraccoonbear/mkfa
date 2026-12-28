@@ -5,6 +5,7 @@ import type { FinishedRecording, Recordings } from '../../modules/recorder';
 import { Button } from '../Button';
 import { dateAndTime, formatDistance, spokenDistance, spokenDuration } from '../format';
 import { Header } from '../Header';
+import { damagedText } from '../record/damaged';
 import { formatDuration } from '../record/elapsed';
 import { useUnits } from '../units';
 import { UnitsSwitch } from '../UnitsSwitch';
@@ -33,7 +34,7 @@ export function RecordingsScreen({
   back: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { list, unfinished, failed } = useHistory(source, !covered);
+  const { list, unfinished, damaged, failed } = useHistory(source, !covered);
   return (
     <View style={styles.screen}>
       <Header title="Recordings" back={back} />
@@ -51,6 +52,7 @@ export function RecordingsScreen({
                 <UnitsSwitch />
                 {openFile && <Button label="Open GPX file" onPress={openFile} plain />}
               </View>
+              {damaged && <Text style={styles.message}>{damagedText}</Text>}
               {unfinished && (
                 <View style={styles.unfinished}>
                   <Text style={styles.text}>
