@@ -148,8 +148,8 @@ test('when the map comes back while recording, the route lies over the outline',
   await outlined('land-outline', 640);
   const seen = { tiles: 0, line: 0, position: 0 };
   try {
-    // The line is 134 pixels long at 0.87 m a pixel, and the symbols cover 43 of them. Under the
-    // parcel its colour is another, and 26 pixels are left outside.
+    // The line is 134 pixels long at 0.87 m a pixel, and the symbols cover its ends. Under the
+    // parcel its colour is another; when that happened, 39 pixels were left outside.
     await until('the route over the outline', async () => {
       seen.tiles = await coloured([0, 500, 720, 640], land);
       seen.line = await longestDown([0, 180, 720, 640], [0xd6, 0x33, 0x6c]);
