@@ -30,6 +30,10 @@ export EXPO_NO_TELEMETRY=1
 if [ "$variant" = test ]; then
     cp expo-test/ImmediateFailureTest.kt ../../node_modules/expo/android/src/test/java/expo/modules/fetch/
 fi
+# Temporary, for #182: the symbols of the map take 4 s to load.
+sed -i 's/^        List<Map.Entry<String, DownloadedImage>> images = new ArrayList<>();$/&\n        android.os.SystemClock.sleep(4000);/' \
+    ../../node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/utils/DownloadMapImageTask.java
+grep -q 'sleep(4000)' ../../node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/utils/DownloadMapImageTask.java
 npx --no-install expo prebuild --platform android --no-install --clean
 cd android
 # sdkDownload=false: a component missing from the image fails the build instead
