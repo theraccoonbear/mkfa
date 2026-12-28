@@ -64,12 +64,14 @@ async function stand(seconds: number) {
   await instrument('Feed', { track: TRACK, from: '0', to: String(rows.length) });
 }
 const cone = async () => Math.max(...(await painted(PANEL, FILLS)));
-/** The part of Android's report on the sensors that names who listens now. */
+/** By the app's user: the report has the name of its class, which the release build shortens. */
+const user = await shell(`stat -c %u /data/data/${APP}`);
+/** Whether the app is among those who listen to sensors now, by Android's report. */
 async function listening(): Promise<boolean> {
   const report = await shell('dumpsys sensorservice');
   const now = /open event connections([\s\S]*?)(?:Previous Registrations|$)/.exec(report)?.[1];
   assert(now !== undefined, `no connections in ${report.slice(-2000)}`);
-  return now.includes(APP);
+  return new RegExp(`\\buid ${user}\\b`).test(now);
 }
 const quiet = (what: string) => until(what, async () => !(await listening()), 5);
 
