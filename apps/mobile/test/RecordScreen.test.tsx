@@ -8,8 +8,8 @@ import { ON_FOOT, travel } from '../../../packages/core/test/rides';
 import { both, ride } from './ride';
 import { T0, walk } from './walk';
 
-/** West, south, east and north of the last map that was fitted to a whole route. */
-let mockBounds: number[] | undefined;
+/** West, south, east and north of each map that was fitted to a whole route. */
+const mockFitted: number[][] = [];
 const mockLines = new Map<string, unknown[]>();
 jest.mock('@maplibre/maplibre-react-native', () => {
   const Stub = ({ children }: { children?: unknown }) => children ?? null;
@@ -17,7 +17,7 @@ jest.mock('@maplibre/maplibre-react-native', () => {
     Camera: ({ initialViewState }: { initialViewState: { bounds?: number[] } }) => {
       // Only the first one counts, as in the library.
       jest.requireActual('react').useState(() => {
-        mockBounds = initialViewState.bounds;
+        if (initialViewState.bounds) mockFitted.push(initialViewState.bounds);
       });
       return null;
     },
@@ -118,6 +118,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network'));
   mockLines.clear();
+  mockFitted.length = 0;
   access = granted;
   state = { status: 'idle' };
   stored = [];
@@ -302,9 +303,9 @@ describe('just after Stop', () => {
     /too fast for walking|^Shown as recorded|^No reliable route|^On foot$|^As recorded$/;
   const number = (label: RegExp) =>
     Number(label.exec(screen.getByLabelText(label).props.accessibilityLabel)?.[1]);
-  /** The map has been fitted to all of it, up to here. */
+  /** The map was fitted to all of it, up to here, as soon as it was fitted. */
   const reaches = ({ lat, lon }: { lat: number; lon: number }) => {
-    const [west = NaN, south = NaN, east = NaN, north = NaN] = mockBounds ?? [];
+    const [west = NaN, south = NaN, east = NaN, north = NaN] = mockFitted[0] ?? [];
     expect([west <= lon, lon <= east, south <= lat, lat <= north]).toEqual(Array(4).fill(true));
   };
 
