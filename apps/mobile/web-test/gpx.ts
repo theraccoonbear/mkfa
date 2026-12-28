@@ -123,6 +123,14 @@ export async function checkGpx({ page, press, becomes, look }: Tools): Promise<v
   await becomes(kilometres, real, 'the length of the walk without the errors');
   await press('Add to recordings');
   await becomes(text('32 of 900 points corrected'), true, 'it says how many are corrected');
+  // The worst leg is the way back of the slide: 400 m to the side and one step on, in 1 s. By
+  // 4 * (v - v0) / T that needs 162.5 g. The ways out and back add up to 1.37 km.
+  for (const part of [
+    '400 m in 1 second: 1,440 km/h',
+    'at least 162 g',
+    '32 impossible points, and 1.4 km',
+  ])
+    await becomes(text(part), true, `the card of the clean-up says: ${part}`);
   await both('judged');
   await marked('web-test-judged-ends');
   const toggle = () => page.evaluate(`document.querySelector('[role=switch]').click()`);

@@ -1,3 +1,4 @@
+import { type Run, RunFinder } from './clean-up.ts';
 import { distance } from './distance.ts';
 import { Judge, type Judgement, type SegmentedFix } from './judge.ts';
 import { isValidLatLon, type LatLon } from './latlon.ts';
@@ -17,6 +18,8 @@ export interface JudgedPart {
   /** The fixes that are not in use as they are, as received. */
   readonly leftOut: readonly SegmentedFix[];
   readonly moved: readonly SegmentedFix[];
+  /** Those of both that nobody on foot could have reached, in runs that are over (ADR-1153). */
+  readonly runs: readonly Run[];
 }
 
 /** Milliseconds of fixes in use without a gap that are a route, however many others are left out. */
@@ -78,7 +81,7 @@ export interface OpenPart extends JudgedPart {
   readonly unreliable: boolean;
 }
 
-interface EditedPart extends Pick<JudgedPart, 'leftOut' | 'moved'> {
+interface EditedPart extends Omit<JudgedPart, 'points'> {
   readonly points: readonly RoutePoint[];
 }
 
@@ -94,6 +97,7 @@ class Editor {
   #last: { readonly time: number; readonly segment: number } | undefined;
   /** Times of the fixes that were left out since. */
   #skipped: number[] = [];
+  #runs = new RunFinder();
 
   constructor(maxGap: number) {
     this.#maxGap = maxGap;
@@ -104,15 +108,26 @@ class Editor {
     copy.#segment = this.#segment;
     copy.#last = this.#last;
     copy.#skipped = this.#skipped.slice();
+    copy.#runs = this.#runs.clone();
     return copy;
+  }
+
+  /** The run that is still open. */
+  end(): Run[] {
+    const run = this.#runs.end();
+    return run ? [run] : [];
   }
 
   edit(fixes: readonly SegmentedFix[], judgements: readonly Judgement[]): EditedPart {
     const points: RoutePoint[] = [];
     const leftOut: SegmentedFix[] = [];
     const moved: SegmentedFix[] = [];
+    const runs: Run[] = [];
     for (const [i, fix] of fixes.entries()) {
-      const { verdict, reason, position, jump, altitude: judged } = judgements[i] as Judgement;
+      const judgement = judgements[i] as Judgement;
+      const { verdict, reason, position, jump, altitude: judged } = judgement;
+      const run = this.#runs.add(fix, judgement);
+      if (run) runs.push(run);
       const { time } = fix;
       if (verdict === 'leftOut') {
         leftOut.push(fix);
@@ -137,7 +152,7 @@ class Editor {
       };
       points.push({ point, resting: reason === 'rest' });
     }
-    return { points, leftOut, moved };
+    return { points, leftOut, moved, runs };
   }
 
   /** Whether the receiver gave nothing for too long. A fix left out shows that it was running. */
@@ -205,13 +220,15 @@ export class JudgedRoute {
 
   /** What is still open, as it stands now. */
   provisional(): OpenPart {
-    const { points, ...rest } = this.#editor.clone().edit(this.#open, this.#judge.provisional());
+    const editor = this.#editor.clone();
+    const { points, runs, ...rest } = editor.edit(this.#open, this.#judge.provisional());
     const use = this.#use.clone();
     use.add(points);
     const smoother = this.#smoother.clone();
     return {
       points: smoother.add(points).concat(smoother.end()),
       ...rest,
+      runs: [...runs, ...editor.end()],
       unreliable: use.unreliable,
     };
   }
