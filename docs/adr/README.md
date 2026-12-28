@@ -49,7 +49,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1160](1160-gaps-and-pauses.md) | Accepted | Gaps are listed with what was noted about them, and marked with rings |
 | [1165](1165-facing-direction.md) | Accepted; Android only so far | A cone at the position shows where the phone faces, by its compass, or nothing when that cannot be trusted |
 | [1166](1166-the-clean-up-is-named-kfa.md) | Accepted | The clean-up of the track is named KFA |
-| [1168](1168-recordings-not-made-on-foot.md) | Accepted; steps 1 and 2 of #168, whole recordings and those with a part on foot | A recording that was not made on foot is shown as recorded, without KFA |
+| [1168](1168-recordings-not-made-on-foot.md) | Accepted; steps 1 to 3 of #168 | A recording that was not made on foot is shown as recorded, without KFA |
 | [1173](1173-damaged-database.md) | Accepted | A damaged database is put aside, never deleted |
 | [1174](1174-about-screen.md) | Accepted | The About screen is opened from the list of recordings and repeats no list of its own |
 | [1178](1178-no-reliable-route.md) | Accepted | Without a reliable route a recording is shown as received, and says why |

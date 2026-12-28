@@ -1,6 +1,6 @@
 # ADR-1168: A recording that was not made on foot is shown as recorded, without KFA
 
-- **Status:** Accepted; steps 1 to 3 of #168: whole recordings, those with a part on foot, and files, following and the screen after Stop
+- **Status:** Accepted; steps 1 to 3 of #168
 - **Date:** 2026-12-27, parts on foot and step 3 on 2026-12-28
 
 ## Context
