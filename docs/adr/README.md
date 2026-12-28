@@ -43,4 +43,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1133](1133-minnesota-statewide-parcels.md) | Accepted on 2026-12-27 (Option 2) | A statewide Minnesota parcel compilation exists and could cover counties outside the metro |
 | [1135](1135-withheld-owner-names.md) | Accepted | A withheld owner name is a fact of its own, not an unknown one |
 | [1159](1159-events-of-the-recorder.md) | Accepted | Events that can explain a gap are kept beside the recordings, in a file of their own |
+| [1166](1166-the-clean-up-is-named-kfa.md) | Accepted | The clean-up of the track is named KFA |
 <!-- adr-index:end -->

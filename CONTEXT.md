@@ -33,6 +33,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Altitude**: metres above the WGS84 ellipsoid, as recorded and stored. **Elevation**: metres above sea level, as shown and as in GPX files (ADR-1036).
 - **Ground**: the height of the terrain under the judged route, from tiles; climb, descent and the profile use it, or the altitudes by GPS while it is not there (ADR-1110).
 - **Judgement**: whether a fix is kept, moved to an estimated position or left out, and why. Calculated from the stored fixes, which never change (ADR-1074). The **judged route** is what is drawn and calculated with, smoothed (ADR-1099); files hold the received points.
+- **KFA** (Key Facilitated Ablation): the name of the **Judgement** as a whole, with the **judged route** it gives. Ablation takes implausible fixes out of use, leaving them out or moving them to an estimated position; the key that facilitates it is the plausible fixes, chosen together, against which the others are judged (ADR-1166).
 - **Route**: the ordered points of one recording. Private by default.
 - **Followed route**: the judged route of a finished recording, shown under the one being recorded. **Progress** is the distance left along it, or the distance to it for who is off it (ADR-1119).
 - **Recorder**: the native module that writes points to on-device storage (ADR-0001, ADR-1005), or what does it in the browser while the page is open (ADR-1059).
