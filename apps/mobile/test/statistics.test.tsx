@@ -261,12 +261,34 @@ describe('a recording that was not made on foot', () => {
     said('Highest 15.0 miles per hour');
   });
 
-  test('time without a position is mentioned only where there was none', async () => {
-    await open(
-      ride(50, 1200).filter((_, i) => i < 300 || i >= 600),
-      1200,
-    );
-    read(/^For 5 minutes there was no position, or the next one came after more than 15 seconds\./);
+  const gap = (seconds: number) => ride(50, 1200).filter((_, i) => i < 300 || i >= 300 + seconds);
+  const incomplete = /so the distance is incomplete and the average too low\.$/;
+
+  test('the time of a gap is told once, by the list', async () => {
+    await open(gap(300), 1200);
+    read(/^Without a position for 5 minutes 1 second in all:/);
+    read(incomplete);
+    expect(screen.queryByText(/here was no position/)).toBeNull();
+  });
+
+  test('a gap of less than a minute is only in the list', async () => {
+    await open(gap(30), 1200);
+    read(/^Without a position for 31 seconds in all:/);
+    expect(screen.queryByText(incomplete)).toBeNull();
+  });
+
+  test('time without a position beside the gaps is told too', async () => {
+    await open(gap(300), 1380);
+    read(/^Without a position for 5 minutes 1 second in all:/);
+    read(/^There was no position for another 3 minutes\./);
+    read(incomplete);
+  });
+
+  test('time without a position is told where there is no list', async () => {
+    await open(ride(50, 1200), 1380);
+    expect(screen.queryByText('Gaps and pauses')).toBeNull();
+    read(/^For 3 minutes there was no position, or the next one came after more than 15 seconds\./);
+    read(incomplete);
   });
 
   test('a file without speeds has no highest one', async () => {

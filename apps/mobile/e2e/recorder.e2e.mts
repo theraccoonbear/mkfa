@@ -185,10 +185,35 @@ await writeFile(
 await adb('push', trackFile, DEVICE_TRACK);
 await shell(`chmod 644 ${DEVICE_TRACK}`);
 
-/** A recording that a failed test leaves running would make the tests after it fail too. */
+const wake = async () => {
+  await shell('input keyevent WAKEUP');
+  await shell('wm dismiss-keyguard');
+};
+/**
+ * Every test that records begins here, so that it does not matter where the one before ended. The
+ * app would open on the recorder instead if a recording were unfinished: that is a failure.
+ */
+async function begin() {
+  await wake();
+  await airplane(false);
+  await shell('cmd location set-location-enabled true');
+  for (const name of ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'POST_NOTIFICATIONS']) {
+    await shell(`pm grant ${APP} android.permission.${name}`);
+  }
+  await shell(`am force-stop ${APP}`);
+  // A question of the system about permissions stays on top of the app otherwise.
+  await shell(`am start -W --activity-clear-task -n ${APP}/.MainActivity`);
+  await see('Where am I');
+  // Feeding nothing replaces the emulator's own GPS, whose position is not on the track.
+  await feed(0, 0);
+}
+
+/** Only a failed test may leave a recording running: `begin` finds one of a test that passed. */
 afterEach(async (context) => {
   if (!('passed' in context) || context.passed) return;
-  await airplane(false);
+  // The app has not been opened yet.
+  if (!(await shell(`ls ${DATABASE} 2>/dev/null || true`))) return;
+  await wake();
   const running = await query('SELECT id FROM recording WHERE ended_at IS NULL');
   if (running.length === 0) return;
   await shell(`am force-stop ${APP}`);
@@ -248,11 +273,16 @@ test('refusal, approximate location and location switched off are shown', async 
   await tap('Not now');
   await shell('cmd location set-location-enabled true');
   assert.deepEqual(await query('SELECT * FROM recording'), []);
+  assert.match(
+    await shell(`dumpsys package ${APP}`),
+    /POST_NOTIFICATIONS: granted=true/,
+    'the answer about notifications counts',
+  );
 });
 
 test('a recording survives lock, swiping away, a kill, lost signal and a pause', async () => {
-  // Feeding nothing replaces the emulator's own GPS, whose position is not on the track.
-  await feed(0, 0);
+  await begin();
+  await tap('Record');
   await tap('Start');
   await see('Waiting for the first position.*');
   await feed(0, 20);
@@ -264,8 +294,7 @@ test('a recording survives lock, swiping away, a kill, lost signal and a pause',
 
   await shell('input keyevent SLEEP');
   await feed(20, 40);
-  await shell('input keyevent WAKEUP');
-  await shell('wm dismiss-keyguard');
+  await wake();
 
   const pid = await appPid();
   const task = /taskId=(\d+)/.exec(await shell(`am stack list | grep ${APP}`))?.[1];
@@ -314,7 +343,9 @@ test('a recording survives lock, swiping away, a kill, lost signal and a pause',
     ...expected(160, 180, 1),
     ...expected(200, 210, 2),
   ]);
-  const [recording] = await query<{ ended_at: number | null }>('SELECT ended_at FROM recording');
+  const [recording] = await query<{ ended_at: number | null }>(
+    'SELECT ended_at FROM recording ORDER BY id DESC LIMIT 1',
+  );
   assert.equal(typeof recording?.ended_at, 'number');
 
   const events = await storedEvents();
@@ -346,6 +377,9 @@ test('a recording survives lock, swiping away, a kill, lost signal and a pause',
 });
 
 test('after a stop by the user or a reboot the app says that it was interrupted', async () => {
+  await begin();
+  const before = await query('SELECT id FROM recording');
+  await tap('Record');
   await tap('Start');
   await see('Pause');
   await feed(220, 230);
@@ -379,8 +413,8 @@ test('after a stop by the user or a reboot the app says that it was interrupted'
   const recordings = await query<{ ended_at: number }>(
     'SELECT ended_at FROM recording ORDER BY id',
   );
-  assert.equal(recordings.length, 2);
-  assert.equal(recordings[1]?.ended_at, track[249]?.time, 'it ends with its last fix');
+  assert.equal(recordings.length, before.length + 1);
+  assert.equal(recordings.at(-1)?.ended_at, track[249]?.time, 'it ends with its last fix');
 
   await shell(`am force-stop ${APP}`);
   await open();
@@ -390,11 +424,11 @@ test('after a stop by the user or a reboot the app says that it was interrupted'
 });
 
 test('a recording is drawn in airplane mode, and the map appears when there is a network', async () => {
+  await begin();
   await airplane(true);
   await shell(`am force-stop ${APP}`);
   const serveTiles = await standIn(join(root, 'build/emulator/tiles'));
   await open();
-  await feed(0, 0);
   await tap('Record');
   await tap('Start');
   await see('Pause');
@@ -432,7 +466,8 @@ test('a recording is drawn in airplane mode, and the map appears when there is a
 });
 
 test('location switched off and access taken away while recording are shown', async () => {
-  await feed(0, 0);
+  await begin();
+  await tap('Record');
   await tap('Start');
   await see('Pause');
   await feed(340, 345);
@@ -464,6 +499,23 @@ test('location switched off and access taken away while recording are shown', as
 });
 
 test('raw data are every stored fix and segment', async () => {
+  await begin();
+  await tap('Record');
+  await tap('Start');
+  await see('Pause');
+  // Without a position nothing is kept, and the next recording starts in the same process.
+  await tap('Stop');
+  await see('Start');
+  await tap('Start');
+  await see('Pause');
+  await feed(340, 345);
+  await tap('Pause');
+  await see('Resume');
+  await tap('Resume');
+  await see('Pause');
+  await feed(350, 355);
+  await tap('Stop');
+  await see('Start');
   await tap('Recordings');
   // The newest is the first in the list.
   await tap('.*, (.* kilometres, .*|distance not calculated yet)');
@@ -537,9 +589,7 @@ const rawFile = async () =>
   JSON.parse(await shell(`cat /data/data/${APP}/cache/gpx-export/*/mkfa-*.json`));
 
 test('a gap, battery saver and location switched off are noted with the app closed', async () => {
-  // Taken away by an earlier test.
-  await shell(`pm grant ${APP} android.permission.ACCESS_FINE_LOCATION`);
-  await feed(0, 0);
+  await begin();
   await tap('Record');
   await tap('Start');
   await see('Pause');
@@ -672,11 +722,11 @@ test('a gap, battery saver and location switched off are noted with the app clos
 });
 
 test('events that cannot be written cost no fix', async () => {
+  await begin();
   await shell(`am force-stop ${APP}`);
   // A directory in place of the file, so that it cannot be opened.
   await shell(`rm -f ${EVENTS}*; mkdir ${EVENTS}`);
   try {
-    await feed(0, 0);
     await open();
     await tap('Record');
     await tap('Start');
@@ -723,9 +773,7 @@ test('events that cannot be written cost no fix', async () => {
 test('a damaged database is kept, and the recording goes on in a new one', async () => {
   const kept = DATABASE.replace('.db', '-damaged-1.db');
   const sum = async (path: string) => (await shell(`sha256sum ${path}`)).split(' ')[0];
-  // Taken away by an earlier test.
-  await shell(`pm grant ${APP} android.permission.ACCESS_FINE_LOCATION`);
-  await feed(0, 0);
+  await begin();
   await tap('Record');
   await tap('Start');
   await see('Pause');

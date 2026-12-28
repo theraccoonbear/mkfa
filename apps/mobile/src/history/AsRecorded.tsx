@@ -53,11 +53,14 @@ export function AsRecordedCard({
 export function AsRecordedPanel({
   track,
   duration,
+  listed,
 }: {
   /** As received. */
   track: Track<Fix>;
   /** Milliseconds, pauses left out. */
   duration: number;
+  /** Milliseconds without a position that BreaksPanel has told of already. */
+  listed: number;
 }) {
   const units = useUnits();
   const highest = useMemo(() => highestSpeed(track), [track]);
@@ -90,13 +93,25 @@ export function AsRecordedPanel({
       </Text>
       {missing >= MISSING_MS && (
         <Text style={styles.note}>
-          For {spokenDuration(missing)} there was no position, or the next one came after more than{' '}
-          {MAX_GAP_MS / 1000} seconds. That time adds no distance, so the distance is incomplete and
-          the average too low.
+          {missingTime(missing, listed)} so the distance is incomplete and the average too low.
         </Text>
       )}
     </View>
   );
+}
+
+/** Names only the time that is not listed, so that none is told twice (ADR-1160). */
+function missingTime(missing: number, listed: number): string {
+  if (listed === 0) {
+    return (
+      `For ${spokenDuration(missing)} there was no position, or the next one came after more than ` +
+      `${MAX_GAP_MS / 1000} seconds. That time adds no distance,`
+    );
+  }
+  const others = missing - listed;
+  return others < MISSING_MS
+    ? 'The time without a position adds no distance,'
+    : `There was no position for another ${spokenDuration(others)}. None of that time adds distance,`;
 }
 
 const styles = StyleSheet.create({
