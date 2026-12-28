@@ -210,6 +210,20 @@ test('a switch shows the points as received', async () => {
   expect(mockLines.get('track-1-0-0')).not.toEqual(received);
 });
 
+test('a drive is listed and drawn as it was received', async () => {
+  // 300 s at 20 m/s, a fix every 5 s.
+  const drive = walk(0, 61, 1, STEP, 20 * STEP).map((fix) => ({ ...fix, speed: 20 }));
+  stored = [{ ...recorded(1, 60), fixes: drive }];
+  const before = JSON.stringify(drive);
+  await openList();
+  await press(/6\.00 kilometres, 5 minutes$/);
+  expect(mockLines.get('track-1-0-0')).toEqual(drive.map(({ lat, lon }) => [lon, lat]));
+  expect(mockLines.has('leftOut')).toBe(false);
+  expect(screen.queryByRole('switch', { name: 'Show the points as received' })).toBeNull();
+  expect(screen.getByLabelText('Distance 6.00 kilometres')).toBeTruthy();
+  expect(JSON.stringify(stored[0]?.fixes)).toBe(before);
+});
+
 test('nothing about corrections where there are none, but the switch', async () => {
   await openList();
   await press(/0\.65 kilometres/);
