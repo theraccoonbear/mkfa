@@ -55,6 +55,8 @@ This replaces what ADR-1074 says about rides. Its limit to foot travel stays, an
 
 **Just after Stop** the record screen shows the recording in the same way: the card, the numbers on foot under the words "On foot", and the ride in its own line. A drive has the words "As recorded" above its numbers. The map is fitted once that is known. For a long recording with a ride this takes a moment, and the screen says so. While recording nothing changes: a stretch is known to be fast only after 2 minutes, and nothing is claimed before the recording is finished.
 
+**The card of what KFA cleaned up** (ADR-1153) is about the parts on foot only, and leaves out what is near a ride or may have been one.
+
 **The stored fixes and the files stay as they are.** The limits are among `JUDGEMENT_SETTINGS`, so the summaries are calculated again once. They are so again for the parts on foot.
 
 ## Result

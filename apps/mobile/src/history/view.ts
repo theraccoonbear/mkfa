@@ -3,6 +3,7 @@ import {
   EMPTY_TRACK,
   type LatLon,
   type Part,
+  type Run,
   type SegmentedPoint,
   type Track,
   type Travel,
@@ -55,6 +56,8 @@ export interface View {
   readonly fixes: number;
   readonly leftOut: readonly LatLon[];
   readonly moved: readonly LatLon[];
+  /** Those of both that nobody on foot could have reached (ADR-1153). */
+  readonly runs: readonly Run[];
   /** Milliseconds, pauses left out. */
   readonly duration: number;
   /** When it was made, as pairs of Unix times in milliseconds. */
@@ -87,14 +90,17 @@ export async function divide(
   let track: Track = EMPTY_TRACK;
   const leftOut: LatLon[] = [];
   const moved: LatLon[] = [];
+  const runs: Run[] = [];
   const take = (part: {
     readonly points: readonly SegmentedPoint[];
     readonly leftOut: readonly LatLon[];
     readonly moved: readonly LatLon[];
+    readonly runs: readonly Run[];
   }) => {
     track = extendJudged(track, part.points);
     leftOut.push(...part.leftOut);
     moved.push(...part.moved);
+    runs.push(...part.runs);
   };
   for (let after = 0; !stopped();) {
     const fixes = await source.fixes(recording.id, after);
@@ -116,6 +122,7 @@ export async function divide(
       fixes: walks.reduce((sum, walk) => sum + walk.fixes, 0),
       leftOut,
       moved,
+      runs,
       duration: walks.reduce((ms, { from, to }) => ms + elapsedBetween(recording, from, to), 0),
       times: walks.map(({ from, to }) => [from, to]),
       rides: parts
@@ -137,7 +144,7 @@ export async function viewOf(
   choice: Choice | undefined,
   stopped = () => false,
 ): Promise<View | undefined> {
-  const { recording, travel, track, received, fixes, leftOut, moved, unreliable } = shown;
+  const { recording, travel, track, received, fixes, leftOut, moved, runs, unreliable } = shown;
   const found = kindOf(choice, travel, unreliable);
   const divided =
     found === 'partOnFoot' ? await divide(source, recording, travel, stopped) : undefined;
@@ -148,7 +155,7 @@ export async function viewOf(
     recording,
     kind,
     track: kind === 'onFoot' ? track : received,
-    ...{ received, fixes, leftOut, moved },
+    ...{ received, fixes, leftOut, moved, runs },
     duration: elapsedMs(recording, recording.endedAt ?? 0),
     times: [[-Infinity, Infinity]],
     rides: [],

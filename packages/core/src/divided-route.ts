@@ -1,3 +1,4 @@
+import type { Run } from './clean-up.ts';
 import type { SegmentedFix } from './judge.ts';
 import { type JudgedPart, JudgedRoute, type OpenPart } from './judged-route.ts';
 import { isValidLatLon } from './latlon.ts';
@@ -99,12 +100,14 @@ export class DividedRoute<F extends SegmentedFix = SegmentedFix> {
     const points: SegmentedPoint[] = [];
     const leftOut: SegmentedFix[] = [];
     const moved: SegmentedFix[] = [];
+    const runs: Run[] = [];
     const take = (part: JudgedPart) => {
       const numbered = this.#number(part.points);
       this.#segments = numbered.at(-1)?.segment ?? this.#segments;
       points.push(...numbered);
       leftOut.push(...part.leftOut);
       moved.push(...part.moved);
+      runs.push(...part.runs);
     };
     for (let from = 0; from < added.length;) {
       while ((this.#fast[this.#over]?.to ?? Infinity) < this.#index) this.#over++;
@@ -132,7 +135,7 @@ export class DividedRoute<F extends SegmentedFix = SegmentedFix> {
       section.add(some);
       if (onFoot) take(this.#route.add(some));
     }
-    return { points, leftOut, moved };
+    return { points, leftOut, moved, runs };
   }
 
   /** What is still open, as it stands now. */

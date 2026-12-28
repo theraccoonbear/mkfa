@@ -1,4 +1,4 @@
-import type { JudgedPart, SegmentedFix, SegmentedPoint } from '@mkfa/core';
+import type { JudgedPart, Run, SegmentedFix, SegmentedPoint } from '@mkfa/core';
 import { takeTurns } from '../turns';
 
 /** Fixes judged in one go: about 10 ms on a phone, more when nothing in them makes sense. */
@@ -12,13 +12,15 @@ export async function addInTurns<F extends SegmentedFix>(
   const points: SegmentedPoint[] = [];
   const leftOut: SegmentedFix[] = [];
   const moved: SegmentedFix[] = [];
+  const runs: Run[] = [];
   const turn = takeTurns();
   for (let from = 0; from < fixes.length; from += STEP) {
     const part = route.add(fixes.slice(from, from + STEP));
     points.push(...part.points);
     leftOut.push(...part.leftOut);
     moved.push(...part.moved);
+    runs.push(...part.runs);
     await turn();
   }
-  return { points, leftOut, moved };
+  return { points, leftOut, moved, runs };
 }

@@ -32,6 +32,7 @@ function routeOf(fixes: readonly SegmentedFix[], maxGap?: number): JudgedPart {
     points: [...final.points, ...open.points],
     leftOut: [...final.leftOut, ...open.leftOut],
     moved: [...final.moved, ...open.moved],
+    runs: [...final.runs, ...open.runs],
   };
 }
 const trackOf = (points: readonly SegmentedPoint[]) => extendTrack(EMPTY_TRACK, points, Infinity);
