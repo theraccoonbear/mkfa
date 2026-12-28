@@ -56,7 +56,7 @@ describe('not made on foot', () => {
   );
 
   test('in two halves with a pause of an hour between', () => {
-    const { fixes } = travel({ name: '', legs: [speedOf(50, 1200)] });
+    const { fixes } = travel({ legs: [speedOf(50, 1200)] });
     const paused = fixes.map((one, i) =>
       i < 600 ? one : { ...one, segment: 2, time: one.time + 3_600_000 },
     );
@@ -221,7 +221,7 @@ describe('fed in pieces it says the same as all at once', () => {
 });
 
 test('fixes are only read, and what is not valid is passed over', () => {
-  const { fixes } = travel({ name: '', legs: [speedOf(50, 600)] });
+  const { fixes } = travel({ legs: [speedOf(50, 600)] });
   const flawed = fixes.map((one, i) =>
     Object.freeze(
       i % 50 === 0
