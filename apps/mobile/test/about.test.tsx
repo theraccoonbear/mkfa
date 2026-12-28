@@ -45,7 +45,8 @@ test('has the notice, every source and every credit', () => {
   for (const name of [
     /Protected Areas Database of the United States/,
     /Wisconsin Statewide Parcels/,
-    /Parcels of .*Minnesota/,
+    /Parcels of the seven Twin Cities metro counties, Minnesota/,
+    /Parcels of Minnesota counties outside the metro, compiled by MnGeo/,
     /Terrain Tiles.*courtesy of the U\.S\. Geological Survey/,
   ]) {
     expect(screen.getByText(name)).toBeTruthy();
