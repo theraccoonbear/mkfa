@@ -484,6 +484,14 @@ describe('the symbols of the kit', () => {
     expect(image('moved-symbols')).toBe('fix-corrected');
   });
 
+  test('a ring marks where the line ends and goes on without a position between', async () => {
+    await show({});
+    expect(mockSources.get('gapEnds')).toEqual({ type: 'MultiPoint', coordinates: [] });
+    await show({ gapEnds: [a, b] });
+    expect(mockSources.get('gapEnds')).toEqual({ type: 'MultiPoint', coordinates: [at(a), at(b)] });
+    expect(mockLayers.get('gap-ends')?.type).toBe('circle');
+  });
+
   test.each([true, false])(
     'layers added in any order lie in the same one (live: %s)',
     async (live) => {
@@ -508,6 +516,7 @@ describe('the symbols of the kit', () => {
       await show({ live });
       const wanted = [
         'track-1-0-0-line',
+        'gap-ends',
         'leftOut-symbols',
         'moved-symbols',
         'route-start',

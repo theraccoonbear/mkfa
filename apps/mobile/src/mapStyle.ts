@@ -99,6 +99,19 @@ export const coneLayers = [
   },
 ] as const;
 
+/**
+ * A ring at both ends of a part without a position (ADR-1160). The kit has no symbol for it; the
+ * colours are those of its symbols, and nothing is inside, unlike the current position.
+ */
+export const gapRing = {
+  paint: {
+    'circle-radius': 4,
+    'circle-color': colours.white,
+    'circle-stroke-color': colours.nearBlack,
+    'circle-stroke-width': 2,
+  },
+} as const;
+
 /** Always drawn, and in the way of no label of the map, as a circle would be. */
 const symbol = (image: SymbolImage, size: number) =>
   ({

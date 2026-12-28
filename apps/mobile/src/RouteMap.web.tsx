@@ -12,6 +12,7 @@ import {
   EXAMPLE_NOTICE_BOTTOM,
   examplePadding,
   followedLines,
+  gapRing,
   positionCircles,
   routeLine,
   routePadding,
@@ -41,6 +42,7 @@ export function TrackMap({
   noticeTop,
   above,
   corrected,
+  gapEnds,
   parcels,
   followed,
 }: {
@@ -51,6 +53,7 @@ export function TrackMap({
   noticeTop?: number;
   above?: ReactNode;
   corrected?: Corrected | undefined;
+  gapEnds?: readonly LatLon[] | undefined;
   /** The parcels around the last point. */
   parcels?: readonly Outline[] | undefined;
   followed?: readonly (readonly LatLon[])[];
@@ -67,6 +70,7 @@ export function TrackMap({
       id={id}
       markEnds
       corrected={corrected}
+      gapEnds={gapEnds}
       parcels={parcels}
       followed={followed}
     />
@@ -97,10 +101,15 @@ const shapes = (
   markEnds: boolean,
   live: boolean,
   corrected?: Corrected,
+  gapEnds: readonly LatLon[] = NONE,
 ) => {
   const { first, last } = ends(markEnds ? lines : []);
   return {
-    route: collection({ line: toLines(lines), position: toMultiPoint(live && last ? [last] : []) }),
+    route: collection({
+      line: toLines(lines),
+      gapEnds: toMultiPoint(gapEnds),
+      position: toMultiPoint(live && last ? [last] : []),
+    }),
     symbols: collection({
       leftOut: toMultiPoint(corrected?.leftOut ?? []),
       moved: toMultiPoint(corrected?.moved ?? []),
@@ -131,6 +140,7 @@ function LineMap({
   id,
   markEnds = false,
   corrected,
+  gapEnds,
   parcels = NONE,
   followed = NONE,
 }: {
@@ -143,12 +153,13 @@ function LineMap({
   id?: number | undefined;
   markEnds?: boolean;
   corrected?: Corrected | undefined;
+  gapEnds?: readonly LatLon[] | undefined;
   parcels?: readonly Outline[] | undefined;
   followed?: readonly (readonly LatLon[])[] | undefined;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<Map>(null);
-  const data = useRef(shapes(lines, markEnds, live, corrected));
+  const data = useRef(shapes(lines, markEnds, live, corrected, gapEnds));
   const land = useRef(parcelShapes(parcels));
   const ahead = useRef(toLines(followed));
   const { style, state, reports } = useMapStyle(uncached);
@@ -179,10 +190,10 @@ function LineMap({
   }, [style]);
 
   useEffect(() => {
-    data.current = shapes(lines, markEnds, live, corrected);
+    data.current = shapes(lines, markEnds, live, corrected, gapEnds);
     map.current?.getSource<GeoJSONSource>('route')?.setData(data.current.route);
     map.current?.getSource<GeoJSONSource>('symbols')?.setData(data.current.symbols);
-  }, [lines, markEnds, live, corrected]);
+  }, [lines, markEnds, live, corrected, gapEnds]);
 
   useEffect(() => {
     land.current = parcelShapes(parcels);
@@ -256,6 +267,13 @@ const drawing = (
     ...parcelLayers('parcels'),
     ...followedLines,
     { id: 'route-line', type: 'line', source: 'route', ...routeLine },
+    {
+      id: 'gap-ends',
+      type: 'circle',
+      source: 'route',
+      filter: ['==', ['get', 'kind'], 'gapEnds'],
+      ...gapRing,
+    },
     ...(['leftOut', 'moved', 'start', 'end'] as const).map((kind): Overlay['layers'][number] => ({
       id: `${kind}-symbols`,
       type: 'symbol',
