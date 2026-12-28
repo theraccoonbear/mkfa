@@ -29,7 +29,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1043](1043-upload-and-download-of-recordings.md) | Accepted | Recordings are uploaded in numbered pieces and downloaded by a cursor per account |
 | [1058](1058-the-browser-asks-pad-us-itself.md) | Accepted; extended to the county parcels on 2026-12-25 (#69) and to the Android app by ADR-1094 | The browser build opens on a map and asks the land sources itself |
 | [1059](1059-recording-in-the-browser.md) | Accepted | The browser records while the page is open, one tab at a time, into IndexedDB |
-| [1074](1074-plausible-fixes.md) | Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25; its route is smoothed by ADR-1099 | Fixes are judged by the cheapest explanation at the pace of the moment |
+| [1074](1074-plausible-fixes.md) | Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25; its route is smoothed by ADR-1099; when no route is reliable, ADR-1178 applies | Fixes are judged by the cheapest explanation at the pace of the moment |
 | [1076](1076-raw-data-of-a-recording.md) | Accepted; with the events of the recorder by ADR-1159 | Raw data leave the app as one JSON file with every stored fix unchanged |
 | [1078](1078-parcel-outlines.md) | Accepted | The browser build draws the parcel that was asked about |
 | [1083](1083-the-parcel-while-recording.md) | Accepted; extended to the Android app by ADR-1094 | While recording, the browser follows the parcel around the position, once that is switched on |
@@ -49,4 +49,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1160](1160-gaps-and-pauses.md) | Accepted | Gaps are listed with what was noted about them, and marked with rings |
 | [1166](1166-the-clean-up-is-named-kfa.md) | Accepted | The clean-up of the track is named KFA |
 | [1174](1174-about-screen.md) | Accepted | The About screen is opened from the list of recordings and repeats no list of its own |
+| [1178](1178-no-reliable-route.md) | Accepted | Without a reliable route a recording is shown as received, and says why |
 <!-- adr-index:end -->

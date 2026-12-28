@@ -18,6 +18,7 @@ import { BreaksPanel } from './BreaksPanel';
 import { ExamplesNotice } from './ExamplesNotice';
 import { ReceivedSwitch } from './ReceivedSwitch';
 import { StatisticsPanel } from './StatisticsPanel';
+import { UnreliableNotice } from './UnreliableNotice';
 import { endsOnLine, useBreaks } from './useBreaks';
 import { useStatistics } from './useStatistics';
 import { colours } from '../colours';
@@ -44,9 +45,10 @@ export function RecordingScreen({
   const [asking, setAsking] = useState(false);
   const [sharing, setSharing] = useState<Format>();
   const [asReceived, setAsReceived] = useState(false);
-  const statistics = useStatistics(shown);
+  const unreliable = shown?.unreliable ?? false;
+  const statistics = useStatistics(unreliable ? undefined : shown);
   const breaks = useBreaks(source, shown);
-  const stretches = (asReceived ? shown?.received : shown?.track)?.stretches;
+  const stretches = (asReceived || unreliable ? shown?.received : shown?.track)?.stretches;
   const gapEnds = useMemo(
     () => stretches && endsOnLine(breaks.listed, stretches),
     [breaks.listed, stretches],
@@ -94,7 +96,7 @@ export function RecordingScreen({
               <TrackMap
                 // Fits the route again when the screen is turned.
                 key={String(beside)}
-                stretches={(asReceived ? shown.received : shown.track).stretches}
+                stretches={(asReceived || unreliable ? shown.received : shown.track).stretches}
                 gapEnds={gapEnds}
                 corrected={asReceived ? shown : undefined}
                 live={false}
@@ -125,11 +127,15 @@ export function RecordingScreen({
             },
           ]}
         >
+          {unreliable && !asking && !sharing && <UnreliableNotice />}
           {/* They make room for the question, so that its buttons are seen with large text too. */}
           {shown && !((asking || sharing) && beside) && (
-            <Numbers distance={shown.track.distance} duration={duration} />
+            <Numbers
+              distance={(unreliable ? shown.received : shown.track).distance}
+              duration={duration}
+            />
           )}
-          {shown && shown.fixes > 0 && !asking && !sharing && (
+          {shown && !unreliable && shown.fixes > 0 && !asking && !sharing && (
             <ReceivedSwitch shown={shown} on={asReceived} change={setAsReceived} />
           )}
           {shown && !asking && !sharing && (
@@ -146,6 +152,7 @@ export function RecordingScreen({
               <UnitsSwitch />
             </>
           )}
+          {unreliable && !asking && !sharing && <UnitsSwitch />}
           {message !== undefined && <Text style={styles.message}>{message}</Text>}
           {asking && (
             <Text accessibilityLiveRegion="polite" style={styles.message}>
@@ -169,7 +176,7 @@ export function RecordingScreen({
                 </>
               ) : (
                 <>
-                  {follow && shown.fixes > 0 && (
+                  {follow && !unreliable && shown.fixes > 0 && (
                     <Button label="Follow this route" onPress={() => follow(shown.recording)} />
                   )}
                   <Button

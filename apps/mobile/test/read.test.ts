@@ -54,6 +54,20 @@ test.each(['groups of 2 to 10', 'several leaps', 'drift at rest'])(
   },
 );
 
+test('without a reliable route the list has the received distance too', async () => {
+  const [path] = PATHS as [Path];
+  // Slides 1.8 km away in 150 s and back, again and again.
+  const fixes = makeWalk(path, WOBBLES[0] as Wobble, 1).fixes.map((fix, i): Fix => ({
+    ...fix,
+    id: i + 1,
+    lat: fix.lat + (12 * Math.min(i % 300, 300 - (i % 300))) / 111_200,
+  }));
+  const shown = await read(sourceOf(fixes, 400), recordingOf(fixes), undefined);
+  expect(shown?.unreliable).toBe(true);
+  const summary = await summarize(sourceOf(fixes, 700), 1);
+  expect(summary?.distance).toBeCloseTo(extendTrack(EMPTY_TRACK, fixes).distance, 6);
+});
+
 test('wobble does not make the route longer', async () => {
   const [path] = PATHS as [Path];
   const wobble = WOBBLES.find(({ name }) => name === 'wobbly') as Wobble;

@@ -1,6 +1,6 @@
 # ADR-1074: Fixes are judged by the cheapest explanation at the pace of the moment
 
-- **Status:** Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25; its route is smoothed by ADR-1099
+- **Status:** Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25; its route is smoothed by ADR-1099; when no route is reliable, ADR-1178 applies
 - **Date:** 2026-12-25
 
 ## Context
