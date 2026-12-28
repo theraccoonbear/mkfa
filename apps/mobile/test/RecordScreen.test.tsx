@@ -4,13 +4,23 @@ import { AppState, type AppStateStatus } from 'react-native';
 import type { Access, Fix, Recorder, Recording, RecorderState, Summary } from '../modules/recorder';
 import { RecordScreen } from '../src/record/RecordScreen';
 import parcelsAt from '../../../server/test/land/recordings/wi-parcels.json';
+import { ON_FOOT, travel } from '../../../packages/core/test/rides';
+import { both, ride } from './ride';
 import { T0, walk } from './walk';
 
+/** West, south, east and north of each map that was fitted to a whole route. */
+const mockFitted: number[][] = [];
 const mockLines = new Map<string, unknown[]>();
 jest.mock('@maplibre/maplibre-react-native', () => {
   const Stub = ({ children }: { children?: unknown }) => children ?? null;
   return {
-    Camera: Stub,
+    Camera: ({ initialViewState }: { initialViewState: { bounds?: number[] } }) => {
+      // Only the first one counts, as in the library.
+      jest.requireActual('react').useState(() => {
+        if (initialViewState.bounds) mockFitted.push(initialViewState.bounds);
+      });
+      return null;
+    },
     Images: () => null,
     Layer: Stub,
     LogManager: { onLog: () => undefined },
@@ -108,6 +118,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network'));
   mockLines.clear();
+  mockFitted.length = 0;
   access = granted;
   state = { status: 'idle' };
   stored = [];
@@ -267,6 +278,83 @@ test('Stop keeps the numbers of the recording for the list', async () => {
   expect(id).toBe(1);
   expect(summary?.distance).toBeCloseTo(250, 1);
   expect(summary?.duration).toBe(60_000);
+});
+
+describe('just after Stop', () => {
+  const stopAfter = async (fixes: readonly Fix[]) => {
+    const [startedAt = T0, endedAt = T0] = [fixes[0]?.time, fixes.at(-1)?.time];
+    const segments = [{ id: 1, cause: 'START' as const, startedAt }];
+    mockRecorder.fixes.mockImplementation(async (_, after) =>
+      stored.filter(({ id }) => id > after),
+    );
+    mockRecorder.find.mockResolvedValue({ id: 1, startedAt, endedAt, segments });
+    state = { status: 'recording', recording: { id: 1, startedAt, segments } };
+    stored = [...fixes];
+    await show();
+    await tick(3000);
+    // It is decided on the finished recording.
+    expect(screen.queryByText(CARDS)).toBeNull();
+    await press('Stop');
+    await tick(3000);
+    const { lat = NaN, lon = NaN } = fixes.at(-1) ?? {};
+    return { lat, lon };
+  };
+  const CARDS =
+    /too fast for walking|^Shown as recorded|^No reliable route|^On foot$|^As recorded$/;
+  const number = (label: RegExp) =>
+    Number(label.exec(screen.getByLabelText(label).props.accessibilityLabel)?.[1]);
+  /** The map was fitted to all of it, up to here, as soon as it was fitted. */
+  const reaches = ({ lat, lon }: { lat: number; lon: number }) => {
+    const [west = NaN, south = NaN, east = NaN, north = NaN] = mockFitted[0] ?? [];
+    expect([west <= lon, lon <= east, south <= lat, lat <= north]).toEqual(Array(4).fill(true));
+  };
+
+  test('a hike and the drive home are told apart', async () => {
+    const before = JSON.stringify(both);
+    const end = await stopAfter(both);
+    expect(screen.getByText('On foot')).toBeTruthy();
+    expect(screen.getByText(/^A part of this recording was too fast for walking\./)).toBeTruthy();
+    // By how it was made: 15 minutes at 1.4 m/s, with a boundary within a minute, then 6 at 20 m/s.
+    expect(Math.abs(number(/^Distance ([\d.]+) kilometres$/) - 1.26)).toBeLessThan(0.104);
+    expect(Math.abs(number(/^Duration (\d+) minutes$/) - 15)).toBeLessThanOrEqual(1);
+    const ridden = number(/^Not on foot: ([\d.]+) kilometres in \d+ minutes, as recorded$/);
+    expect(Math.abs(ridden - 7.2)).toBeLessThan(1.2);
+    expect(mockLines.get('rides')).toHaveLength(1);
+    reaches(end);
+    expect(JSON.stringify(stored)).toBe(before);
+  });
+
+  test('a drive has its whole way', async () => {
+    const end = await stopAfter(ride(600));
+    expect(screen.getByText('Shown as recorded.')).toBeTruthy();
+    expect(screen.getByText('As recorded')).toBeTruthy();
+    // 599 steps of 20 m.
+    expect(screen.getByText('11.98 km')).toBeTruthy();
+    expect(screen.getByText('0:09:59')).toBeTruthy();
+    expect(mockLines.has('rides')).toBe(false);
+    reaches(end);
+  });
+
+  test('without a reliable route it says so, and claims no ride', async () => {
+    const bad = ON_FOOT.find(({ name }) => name === 'walk with bad positions all the way');
+    const { fixes } = travel(bad ?? { legs: [] }, { seed: 9 });
+    await stopAfter(fixes.map((fix, i) => ({ ...fix, id: i + 1 })));
+    expect(screen.getByText('No reliable route could be worked out.')).toBeTruthy();
+    expect(screen.queryByText(/too fast for walking/)).toBeNull();
+  });
+
+  test('of a walk nothing more is said, and the next recording begins anew', async () => {
+    await stopAfter(walk(0, 121));
+    expect(screen.getByText('1.20 km')).toBeTruthy();
+    expect(screen.queryByText(CARDS)).toBeNull();
+    stored = [];
+    mockRecorder.start.mockImplementationOnce(async () => {
+      const segments = [{ id: 2, cause: 'START' as const, startedAt: T0 }];
+      state = { status: 'recording', recording: { id: 2, startedAt: T0, segments } };
+    });
+    await press('Start');
+    expect(screen.queryByText('1.20 km')).toBeNull();
+  });
 });
 
 test('a summary that cannot be saved does not disturb the recorder', async () => {

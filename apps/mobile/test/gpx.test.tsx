@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { readGpx } from '@mkfa/core';
+import { EMPTY_TRACK, extendTrack, JudgedRoute, readGpx, type SegmentedFix } from '@mkfa/core';
 import { Linking, Platform } from 'react-native';
 import type { ImportedRecording } from '@mkfa/core';
 import { App } from '../src/App';
@@ -7,6 +7,14 @@ import { preview, writeRecording } from '../src/gpx/convert';
 import { exportName, MAX_FILE_BYTES } from '../src/gpx/limits';
 import { createExamples, examples } from '../src/history/examples';
 import { summarize } from '../src/history/summary';
+import {
+  LONG_WALK,
+  ON_FOOT,
+  travel,
+  type Travelled,
+  unmeasured,
+} from '../../../packages/core/test/rides';
+import { hike, ride } from './ride';
 import { T0, walk } from './walk';
 
 /**
@@ -107,8 +115,9 @@ const gpx = (content: string) =>
   `<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="test">${content}</gpx>`;
 /** So many steps of 10 m along one line, with a point every so many steps. */
 const track = (steps: number, every = 1) =>
-  `<trk><name>Secret place</name><trkseg>${walk(0, steps + 1)
-    .filter((_, i) => i % every === 0)
+  trackOf(walk(0, steps + 1).filter((_, i) => i % every === 0));
+const trackOf = (fixes: readonly SegmentedFix[]) =>
+  `<trk><name>Secret place</name><trkseg>${fixes
     .map(
       ({ lat, lon, time }) =>
         `<trkpt lat="${lat}" lon="${lon}"><ele>250</ele><time>${new Date(time).toISOString()}</time></trkpt>`,
@@ -312,6 +321,54 @@ describe('opening', () => {
     expect(rows()).toHaveLength(5);
   });
 
+  test('a file of a drive shows its way, and says that it is as recorded', async () => {
+    await openList();
+    await pick(gpx(trackOf(ride(900))));
+    // 899 steps of 20 m, placed with GeographicLib.
+    expect(screen.getByText('17.98 km')).toBeTruthy();
+    expect(screen.getByText('0:14:59')).toBeTruthy();
+    expect(screen.getByText('Shown as recorded.')).toBeTruthy();
+    expect(screen.queryByText('On foot')).toBeNull();
+    await press('Add to recordings');
+    expect(screen.getByText('17.98 km')).toBeTruthy();
+    expect(screen.getByText('Shown as recorded.')).toBeTruthy();
+    await press('Delete recording');
+    await press('Delete');
+  });
+
+  test('a hike and the drive home are told apart before the file is added', async () => {
+    await openList();
+    await pick(gpx(trackOf([...hike, ...ride(900)])));
+    expect(
+      screen.getByText(
+        'A part of this recording was too fast for walking. It is shown as recorded and is not in the numbers on foot.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'On foot' })).toBeTruthy();
+    const shown = () =>
+      [/^Distance /, /^Duration /, /^Not on foot: /].map(
+        (label): string => screen.getByLabelText(label).props.accessibilityLabel,
+      );
+    const before = shown();
+    await press('Add to recordings');
+    expect(screen.getByRole('button', { name: 'Delete recording' })).toBeTruthy();
+    expect(shown()).toEqual(before);
+    await press('Delete recording');
+    await press('Delete');
+  });
+
+  test('a walk and a drive that are two tracks have numbers of their own', async () => {
+    await openList();
+    await pick(gpx(trackOf(hike) + trackOf(ride(900))));
+    expect(screen.getByText(/^A part of this file was too fast for walking\./)).toBeTruthy();
+    // By how they were made: 900 s at 1.4 m/s, and 899 s at 20 m/s.
+    expect(screen.getByText('1.26 km')).toBeTruthy();
+    expect(screen.getByText('0:15:00')).toBeTruthy();
+    expect(screen.getByText('Not on foot: 17.98 km in 0:14:59, as recorded')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add 2 recordings' })).toBeTruthy();
+    await press('Cancel');
+  });
+
   const point = '<trkpt lat="43.418" lon="-89.745"/>';
   test.each([
     ['text', 'hello 43.418', 'This is not a GPX file that the app can read.'],
@@ -428,6 +485,41 @@ describe('conversion', () => {
     );
     expect(contents).toEqual({ points: 21, elevations: true, times: [T0, T0 + 3_000_000] });
     expect((await read(text))?.distance).toBe(found?.distance);
+  });
+
+  const made = ({ legs, flaw }: Pick<Travelled, 'legs' | 'flaw'>) => {
+    const { fixes } = travel({ legs, ...(flaw && { flaw }) }, { seed: 9, meter: unmeasured });
+    const { tracks } = readGpx(gpx(trackOf(fixes)));
+    // As they are in the file, with its precision.
+    const stored = tracks.flatMap(({ segments }) =>
+      segments.flat().map(({ lat, lon, time = NaN }) => ({ segment: 0, lat, lon, time })),
+    );
+    return { text: gpx(trackOf(fixes)), stored };
+  };
+
+  test('a walk without a ride is what the judgement makes of it, as always', async () => {
+    const { text, stored } = made({ legs: LONG_WALK });
+    const found = await read(text);
+    const route = new JudgedRoute(Infinity);
+    const points = [...route.add(stored).points, ...route.provisional().points];
+    const whole = extendTrack(EMPTY_TRACK, points, Infinity);
+    const places = (stretches: readonly (readonly { lat: number; lon: number }[])[]) =>
+      stretches.map((stretch) => stretch.map(({ lat, lon }) => [lat, lon]));
+    expect(places(found?.stretches ?? [])).toEqual(places(whole.stretches));
+    expect(found?.distance).toBe(whole.distance);
+    expect(found).toMatchObject({ kind: 'onFoot', rides: [], rideLines: [], unreliable: 0 });
+  });
+
+  test('a file without a reliable route has the numbers of the list, and no ride', async () => {
+    const bad = ON_FOOT.find(({ name }) => name === 'walk with bad positions all the way');
+    const { text, stored } = made(bad ?? { legs: [] });
+    const found = await read(text);
+    expect(found).toMatchObject({ kind: 'unreliable', rides: [], unreliable: 1 });
+    const received = extendTrack(EMPTY_TRACK, stored, Infinity);
+    expect(found?.distance).toBeCloseTo(received.distance, 6);
+    const source = createExamples();
+    const [id = 0] = await source.add(found?.recordings ?? []);
+    expect((await summarize(source, id))?.distance).toBeCloseTo(found?.distance ?? NaN, 6);
   });
 
   test('stops when nobody waits any more', async () => {

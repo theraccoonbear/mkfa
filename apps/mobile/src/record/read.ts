@@ -5,6 +5,7 @@ import {
   MAX_GAP_MS,
   TravelFinder,
   type LatLon,
+  type Run,
   type SegmentedPoint,
   type Track,
   type Travel,
@@ -28,6 +29,8 @@ export interface Shown {
   /** Received positions that the judged route does not use, or has elsewhere. */
   readonly leftOut: readonly LatLon[];
   readonly moved: readonly LatLon[];
+  /** Those of both that nobody on foot could have reached (ADR-1153). */
+  readonly runs: readonly Run[];
   /** How many fixes have been read. */
   readonly fixes: number;
   /** The last one as received, which the judged route may leave out. */
@@ -44,6 +47,7 @@ interface Reading {
   received: Track<Fix>;
   leftOut: readonly LatLon[];
   moved: readonly LatLon[];
+  runs: readonly Run[];
   fixes: number;
   last: Fix | undefined;
 }
@@ -55,9 +59,12 @@ export const maxGapOf = ({ imported }: Recording) => (imported ? Infinity : MAX_
 export const extendJudged = (track: Track, points: readonly SegmentedPoint[]) =>
   extendTrack(track, points, Infinity);
 
-/** Reads the fixes that `before` does not have yet. Undefined once `stopped` says so. */
+/**
+ * Reads the fixes that `before` does not have yet, and is `before` itself when nothing is new.
+ * Undefined once `stopped` says so.
+ */
 export async function read(
-  source: Recordings,
+  source: Pick<Recordings, 'fixes'>,
   recording: Recording,
   before: Shown | undefined,
   stopped = () => false,
@@ -70,14 +77,17 @@ export async function read(
     received: EMPTY_TRACK,
     leftOut: [],
     moved: [],
+    runs: [],
     fixes: 0,
     last: undefined,
   };
   while (!stopped()) {
     const fixes = await source.fixes(recording.id, reading.last?.id ?? 0);
     if (fixes.length === 0) {
-      if (known?.fixes === reading.fixes) return { ...known, recording };
-      const { route, track, received, leftOut, moved, last } = reading;
+      if (known?.fixes === reading.fixes) {
+        return known.recording === recording ? known : { ...known, recording };
+      }
+      const { route, track, received, leftOut, moved, runs, last } = reading;
       const open = route.provisional();
       return {
         recording,
@@ -88,6 +98,7 @@ export async function read(
         unreliable: open.unreliable,
         leftOut: [...leftOut, ...open.leftOut],
         moved: [...moved, ...open.moved],
+        runs: [...runs, ...open.runs],
         fixes: reading.fixes,
         last,
         reading,
@@ -99,6 +110,7 @@ export async function read(
     reading.received = extendTrack<Fix>(reading.received, fixes, maxGapOf(recording));
     reading.leftOut = [...reading.leftOut, ...final.leftOut];
     reading.moved = [...reading.moved, ...final.moved];
+    reading.runs = [...reading.runs, ...final.runs];
     reading.fixes += fixes.length;
     reading.last = fixes.at(-1);
   }

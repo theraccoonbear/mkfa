@@ -123,6 +123,14 @@ export async function checkGpx({ page, press, becomes, look }: Tools): Promise<v
   await becomes(kilometres, real, 'the length of the walk without the errors');
   await press('Add to recordings');
   await becomes(text('32 of 900 points corrected'), true, 'it says how many are corrected');
+  // The worst leg is the way back of the slide: 400 m to the side and one step on, in 1 s. By
+  // 4 * (v - v0) / T that needs 162.5 g. The ways out and back add up to 1.37 km.
+  for (const part of [
+    '400 m in 1 second: 1,440 km/h',
+    'at least 162 g',
+    '32 impossible points, and 1.4 km',
+  ])
+    await becomes(text(part), true, `the card of the clean-up says: ${part}`);
   await both('judged');
   await marked('web-test-judged-ends');
   const toggle = () => page.evaluate(`document.querySelector('[role=switch]').click()`);
@@ -151,7 +159,11 @@ export async function checkGpx({ page, press, becomes, look }: Tools): Promise<v
     (i) => i * STEP + Math.max(0, i - 1199) * (20 - STEP),
   );
   await choose(home);
+  await becomes(text('Not on foot: 1'), true, 'the ride is named before the file is added');
+  const onFoot = await page.evaluate(kilometres);
   await press('Add to recordings');
+  await becomes(text('Delete recording'), true, 'the recording is open');
+  await becomes(kilometres, onFoot, 'its numbers are those of the preview');
   await becomes(text('Not on foot: 1'), true, 'the ride has a line of its own');
   await becomes(text('is not in the numbers on foot'), true, 'and a card says so');
   await becomes(`document.querySelector('canvas') !== null`, true, 'there is a map');

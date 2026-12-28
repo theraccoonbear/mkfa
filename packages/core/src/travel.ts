@@ -8,13 +8,13 @@ import type { SegmentedPoint, Track } from './track.ts';
 // measures, so both have to be high. In doubt a stretch was made on foot.
 
 /** Metres per second, above which nobody travels on foot for long: 13.4 mph. */
-const FAST = 6;
+export const FAST = 6;
 /** The same for what is much too fast: 45 mph. */
 const MUCH_TOO_FAST = 20.1168;
 /** Seconds around a fix over which its speed is judged. */
 const AROUND = 60;
 /** Seconds at such speeds that make a fast stretch, or one much too fast without a break. */
-const LASTING = 120;
+export const LASTING = 120;
 /** The same where no speed was measured, but without a break: a slide of a receiver ends sooner. */
 const LASTING_UNMEASURED = 600;
 /** Share of the fixes around that need a measured speed, or it does not count. */
