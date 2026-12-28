@@ -55,7 +55,7 @@ test('has the notice, every source and every credit', () => {
 });
 
 test('a link opens a fixed address, and nothing is asked for before', async () => {
-  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
   for (const { label, url } of [...MAP_CREDITS, ...TERMS, ...APP_LINKS]) {
     await fireEvent.press(screen.getByRole('link', { name: label }));
     expect(open).toHaveBeenLastCalledWith(url);
@@ -73,7 +73,7 @@ test('the files that it links to are in the repository', () => {
 test('the lockup has every shape of the kit, unchanged and in its order', () => {
   const svg = String(readFileSync(`${ROOT}/assets/brand/brand-mark/lockup-horizontal.svg`));
   const group = /<g transform="([^"]*)">([\s\S]*)<\/g>/.exec(svg);
-  const inGroup = group?.[2]?.match(/<[^>]*>/g) ?? [];
+  const inGroup: string[] = group?.[2]?.match(/<[^>]*>/g) ?? [];
   expect(inGroup).toHaveLength(14);
   const expected = (svg.match(/<(?!svg|\/|g )[^>]*>/g) ?? []).map((shape) =>
     inGroup.includes(shape) ? shape.replace('/>', ` transform="${group?.[1]}"/>`) : shape,
