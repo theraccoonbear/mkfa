@@ -192,8 +192,7 @@ export async function map() {
   });
   // A button on the map has this colour too.
   const start = raspberry.filter(
-    ([x, y]) =>
-      x > box.left - 40 && x < box.right + 40 && y > box.top - 40 && y < box.bottom + 40,
+    ([x, y]) => x > box.left - 40 && x < box.right + 40 && y > box.top - 40 && y < box.bottom + 40,
   ).length;
   return { box, start, tiles: tiles / ((MAP[2] - MAP[0]) * (MAP[3] - MAP[1])) };
 }
