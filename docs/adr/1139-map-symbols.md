@@ -25,6 +25,8 @@ The brand kit has five map symbols (#138): a circle for the current position, a 
 
 **On phones each layer names the neighbour that it lies above or below.** MapLibre React Native adds layers where they come, at the top. A line is added when a route gets its second point, after the symbols; and when a style replaces another, Android adds all sources again in the order of a hash table. The line then lay on the position. The sources that others refer to are there even if empty. In the browser the order is fixed already.
 
+The names form one chain from the bottom: the parcels, the followed route, the rings at gaps, the symbols, the cone and the position. Only the lowest layer of the parcels names none. The lines of the route, as many as there are at the moment, name the rings above them. The parcels cannot name the layer above them in the same way: what is added last directly below the rings lies above every line that is there already. Without a name they came to lie on the route, the symbols and the position (#156).
+
 Rejected: characters of a font, which need glyphs from the tile server and so a network; polygons, which would have to be calculated for each zoom; circles in other colours, which are not told apart without colours.
 
 ## Contrast

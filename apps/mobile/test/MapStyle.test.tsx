@@ -513,8 +513,14 @@ describe('the symbols of the kit', () => {
         order.forEach(add);
         return stack;
       };
-      await show({ live });
+      await show({ live, followed: [] });
       const wanted = [
+        'parcel-fill',
+        'parcel-edge',
+        'parcel-line',
+        'followed-edge',
+        'followed-line',
+        'followed-middle',
         'track-1-0-0-line',
         'gap-ends',
         'leftOut-symbols',
@@ -524,8 +530,7 @@ describe('the symbols of the kit', () => {
           ? ['facing-fill', 'facing-edge', 'facing-line', 'position-ring', 'position']
           : ['route-end']),
       ];
-      // The parcels, which lie under these, name no neighbour.
-      const layers = [...mockLayers.keys()].filter((id) => wanted.includes(id));
+      const layers = [...mockLayers.keys()];
       expect(stackOf(layers)).toEqual(wanted);
       for (let i = 0; i < layers.length; i++) {
         const turned = [...layers.slice(i), ...layers.slice(0, i)];

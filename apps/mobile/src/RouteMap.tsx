@@ -116,7 +116,6 @@ export function TrackMap({
   rides?: readonly (readonly LatLon[])[] | undefined;
   /** The parcels around the last point. */
   parcels?: readonly Outline[] | undefined;
-  /** Given from the start, even if empty: layers lie in the order in which they were added. */
   followed?: readonly (readonly LatLon[])[];
   /** Not in the browser yet. */
   facing?: FacingStore;
@@ -166,8 +165,13 @@ export function TrackMap({
             />
           ))}
         <Images images={SYMBOL_PNGS} />
-        {(live || followed) && <Parcels parcels={parcels} />}
-        {followed && <FollowedLine stretches={followed} />}
+        {/*
+         * Lines are added as the route grows, and on Android a new style adds all sources in any
+         * order. So each layer except the lowest names a neighbour, and those named are there
+         * even if empty: a chain from the parcels up, with the lines directly below the rings.
+         */}
+        <Parcels parcels={parcels} />
+        <FollowedLine stretches={followed} />
         {rides && rides.length > 0 && (
           <GeoJSONSource id="rides" data={toLines(rides)}>
             {rideLines.map((layer, i) => (
@@ -195,18 +199,14 @@ export function TrackMap({
             />
           ))
         )}
-        {/*
-         * Lines are added as the route grows, and on Android a new style adds all sources in any
-         * order. So each layer names a neighbour, and those named are there even if empty.
-         */}
         <GeoJSONSource id="gapEnds" data={toMultiPoint(gapEnds ?? [])}>
-          <Layer id="gap-ends" type="circle" beforeId="leftOut-symbols" {...gapRing} />
+          <Layer id="gap-ends" type="circle" afterId="followed-middle" {...gapRing} />
         </GeoJSONSource>
         <GeoJSONSource id="leftOut" data={toMultiPoint(corrected?.leftOut ?? [])}>
           <Layer
             id="leftOut-symbols"
             type="symbol"
-            beforeId="moved-symbols"
+            afterId="gap-ends"
             layout={symbolLayouts.leftOut}
           />
         </GeoJSONSource>
@@ -214,12 +214,17 @@ export function TrackMap({
           <Layer
             id="moved-symbols"
             type="symbol"
-            beforeId="route-start"
+            afterId="leftOut-symbols"
             layout={symbolLayouts.moved}
           />
         </GeoJSONSource>
         <GeoJSONSource id="first" data={toMultiPoint(first ? [first] : [])}>
-          <Layer id="route-start" type="symbol" layout={symbolLayouts.start} />
+          <Layer
+            id="route-start"
+            type="symbol"
+            afterId="moved-symbols"
+            layout={symbolLayouts.start}
+          />
         </GeoJSONSource>
         {live && <Cone facing={facing ?? NOWHERE} place={last} zoom={zoom} />}
         {center && (
@@ -378,30 +383,31 @@ function Cone({
   );
 }
 
-/** On the map even when it is empty: layers lie in the order in which they were added. */
+/** On the map even when it is empty: everything else lies above it. */
 function Parcels({ parcels = NONE }: { parcels: readonly Outline[] | undefined }) {
   const shapes = useMemo(() => parcelShapes(parcels), [parcels]);
   return (
     <GeoJSONSource id="parcels" data={shapes}>
-      {parcelLayers('parcels').map((layer) => (
-        <Layer key={layer.id} {...layer} />
-      ))}
+      {parcelLayers('parcels').map((layer, i, all) => {
+        const below = all[i - 1];
+        return <Layer key={layer.id} {...(below && { afterId: below.id })} {...layer} />;
+      })}
     </GeoJSONSource>
   );
 }
 
-const NONE: readonly Outline[] = [];
+const NONE: readonly [] = [];
 
 /** On the map even when it is empty, as the parcels. */
 const FollowedLine = memo(function FollowedLine({
-  stretches,
+  stretches = NONE,
 }: {
-  stretches: readonly (readonly LatLon[])[];
+  stretches: readonly (readonly LatLon[])[] | undefined;
 }) {
   return (
     <GeoJSONSource id="followed" data={toLines(stretches)}>
-      {followedLines.map((layer) => (
-        <Layer key={layer.id} {...layer} />
+      {followedLines.map((layer, i) => (
+        <Layer key={layer.id} afterId={followedLines[i - 1]?.id ?? 'parcel-line'} {...layer} />
       ))}
     </GeoJSONSource>
   );
