@@ -16,6 +16,7 @@ import {
   back,
   booted,
   bounds,
+  DATABASE,
   drawn,
   instrument,
   notifications,
@@ -143,6 +144,7 @@ await adb('logcat', '-G', '16M');
 
 test('the store on the SQLite of the device', async () => {
   await instrument('RecordingStoreTest');
+  await instrument('DamageTest');
 });
 
 test('only the permissions that the app uses are requested', async () => {
@@ -413,6 +415,50 @@ test('raw data are every stored fix and segment', async () => {
   await see('Open GPX file');
   await back();
   await see('Where am I');
+});
+
+test('a damaged database is kept, and the recording goes on in a new one', async () => {
+  const kept = DATABASE.replace('.db', '-damaged-1.db');
+  const sum = async (path: string) => (await shell(`sha256sum ${path}`)).split(' ')[0];
+  // Taken away by an earlier test.
+  await shell(`pm grant ${APP} android.permission.ACCESS_FINE_LOCATION`);
+  await feed(0, 0);
+  await tap('Record');
+  await tap('Start');
+  await see('Pause');
+  await feed(320, 325);
+  const pid = await appPid();
+  await shell(`kill -STOP ${pid}`);
+  // Without the log, which could still have a whole copy of the first page.
+  await shell(`rm -f ${DATABASE}-wal ${DATABASE}-shm`);
+  await shell(`dd if=/dev/zero of=${DATABASE} bs=100 count=1 conv=notrunc`);
+  const damaged = await sum(DATABASE);
+  const feeding = feed(330, 390);
+  await shell(`kill -9 ${pid}`);
+  await feeding;
+
+  assert.equal(await sum(kept), damaged, 'the damaged file is kept as it is');
+  const rows = await storedFixes();
+  assert(rows.length > 0, 'the recording goes on');
+  assert.deepEqual(stateOf(rows), expected(390 - rows.length, 390, 0));
+  console.log(`the damage cost ${60 - rows.length} fixes`);
+  await open();
+  await see('Earlier recordings could not be opened.*');
+  await see('Pause');
+  await screenshot('damaged');
+  await tap('Hide the notice');
+  await tap('Stop');
+  await see('Start');
+  await tap('Recordings');
+  await see('Earlier recordings could not be opened.*');
+  await see('.*, (.* kilometres, .*|distance not calculated yet)');
+  await screenshot('damaged-list');
+  assert.equal((await query('SELECT id FROM recording')).length, 1);
+  assert.equal((await query<{ user_version: number }>('PRAGMA user_version'))[0]?.user_version, 2);
+  assert.equal(await sum(kept), damaged);
+  await back();
+  // For the tests of other files, which begin with a database of their own.
+  await shell(`rm -f ${kept}*`);
 });
 
 test('no position of the track is in the log', async () =>

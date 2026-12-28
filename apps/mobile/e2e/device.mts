@@ -12,7 +12,7 @@ import { HOST, land, TERRAIN_HOST } from './stand-in.mts';
 const run = promisify(execFile);
 export const APP = 'io.github.theraccoonbear.mkfa';
 const TESTS = `${APP}.recorder.test`;
-const DATABASE = `/data/data/${APP}/no_backup/recordings.db`;
+export const DATABASE = `/data/data/${APP}/no_backup/recordings.db`;
 const COPY = '/data/local/tmp/recordings-copy';
 
 export async function adb(...args: string[]): Promise<string> {

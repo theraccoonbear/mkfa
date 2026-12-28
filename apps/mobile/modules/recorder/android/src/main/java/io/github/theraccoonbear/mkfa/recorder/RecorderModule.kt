@@ -102,6 +102,7 @@ class RecorderModule : Module() {
           Problem.STORAGE -> "storage"
           null -> null
         },
+        "damagedFiles" to store.damaged.takeIf { it > 0 },
       )
     }
 
