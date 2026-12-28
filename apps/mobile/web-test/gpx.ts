@@ -20,11 +20,16 @@ const STEP = 1.5;
 
 /**
  * A straight walk of 1.5 m/s in Devil's Lake State Park, one point a second: computed, not
- * recorded. `aside` moves a point by so many metres to the south-east.
+ * recorded. `aside` moves a point by so many metres to the south-east, and `along` says how many
+ * metres from the start it is.
  */
-function walk(points: number, aside: (i: number) => number = () => 0): string {
+function walk(
+  points: number,
+  aside: (i: number) => number = () => 0,
+  along = (i: number) => i * STEP,
+): string {
   const lines = Array.from({ length: points }, (_, i) => {
-    const way = geodesic.Geodesic.WGS84.Direct(43.418, -89.745, 60, i * STEP);
+    const way = geodesic.Geodesic.WGS84.Direct(43.418, -89.745, 60, along(i));
     if (way.lat2 === undefined || way.lon2 === undefined) throw new Error('no point');
     const { lat2, lon2 } = geodesic.Geodesic.WGS84.Direct(way.lat2, way.lon2, 150, aside(i));
     const time = new Date(START + i * 1000).toISOString();
@@ -136,6 +141,27 @@ export async function checkGpx({ page, press, becomes, look }: Tools): Promise<v
       segments.flat().map(({ lat, lon, time }) => [lat, lon, time]),
     );
   assert.deepEqual(places(String(await page.evaluate('window.downloaded'))), places(bad));
+  await press('Delete recording');
+  await press('Delete');
+
+  // 20 minutes on foot, then 15 minutes at 20 m/s.
+  const home = walk(
+    2100,
+    () => 0,
+    (i) => i * STEP + Math.max(0, i - 1199) * (20 - STEP),
+  );
+  await choose(home);
+  await press('Add to recordings');
+  await becomes(text('Not on foot: 1'), true, 'the ride has a line of its own');
+  await becomes(text('is not in the numbers on foot'), true, 'and a card says so');
+  await becomes(`document.querySelector('canvas') !== null`, true, 'there is a map');
+  // Its dark edges: the symbols at the ends have 189 px² of that colour.
+  for (let tries = 0; ; tries++) {
+    const { parcel } = await look('web-test-ride', true);
+    if (parcel > 500) break;
+    assert.ok(tries < 40, `the ride is on the map: ${parcel}`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
   await press('Delete recording');
   await press('Delete');
 

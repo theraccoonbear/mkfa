@@ -35,7 +35,10 @@ export const TRAVEL_SETTINGS: readonly number[] = [
 /** Milliseconds on each side of a fix. */
 const HALF = AROUND * 500;
 
-/** A part of a recording that was not made on foot. */
+/**
+ * A part of a recording that was not made on foot. Less than 5 minutes between it and the beginning
+ * or the end of the recording belong to it.
+ */
 export interface FastStretch {
   /** Its first and its last fix, counted from 0 among all that were added. */
   readonly from: number;
@@ -123,18 +126,19 @@ class Stretches {
     return open && open.lasting >= this.#least * 1000 ? [...this.#found, open] : this.#found;
   }
 
-  travel(): Travel {
+  /** `count`: how many fixes there are, with those that say nothing. */
+  travel(count: number): Travel {
     const all = this.#all();
-    const [first] = all;
-    const rest = this.#clock - (first?.end ?? 0);
+    const isStart = (one: Found) => one === all[0] && one.start < SLOWER * 1000;
+    const isEnd = (one: Found) => one === all.at(-1) && this.#clock - one.end < SLOWER * 1000;
     return {
-      fast: all.map(({ from, to, muchTooFast }) => ({ from, to, muchTooFast })),
-      notOnFoot:
-        first !== undefined &&
-        // Between two of them there is always more.
-        all.length === 1 &&
-        first.start < SLOWER * 1000 &&
-        rest < SLOWER * 1000,
+      fast: all.map((one) => ({
+        from: isStart(one) ? 0 : one.from,
+        to: isEnd(one) ? count - 1 : one.to,
+        muchTooFast: one.muchTooFast,
+      })),
+      // Between two of them there is always more on foot.
+      notOnFoot: all.length === 1 && all.every((one) => isStart(one) && isEnd(one)),
     };
   }
 
@@ -203,7 +207,7 @@ export class TravelFinder {
     copy.#end = this.#end;
     copy.#counts = { ...this.#counts };
     copy.#endPiece();
-    return (this.#anyMeasured ? copy.#measured : copy.#unmeasured).travel();
+    return (this.#anyMeasured ? copy.#measured : copy.#unmeasured).travel(this.#count);
   }
 
   #at(position: number): Place {

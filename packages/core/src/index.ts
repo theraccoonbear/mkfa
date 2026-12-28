@@ -1,5 +1,6 @@
 export { breaksOf, type Break } from './breaks.ts';
 export * from './distance.ts';
+export { DividedRoute, type Part } from './divided-route.ts';
 export * from './elevation.ts';
 export { loadGeoid, type Geoid } from './geoid.ts';
 export * from './facing.ts';

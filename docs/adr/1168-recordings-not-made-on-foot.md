@@ -1,7 +1,7 @@
 # ADR-1168: A recording that was not made on foot is shown as recorded, without KFA
 
-- **Status:** Accepted; step 1 of #168, whole recordings
-- **Date:** 2026-12-27
+- **Status:** Accepted; steps 1 and 2 of #168, whole recordings and those with a part on foot
+- **Date:** 2026-12-27, parts on foot on 2026-12-28
 
 ## Context
 
@@ -11,7 +11,7 @@ A recording of a drive has to be told from a walk with bad reception. The positi
 
 ## Decision
 
-This replaces what ADR-1074 says about rides, for whole recordings. Its limit to foot travel stays, and so does the judgement itself: the measured speed only decides whether KFA applies.
+This replaces what ADR-1074 says about rides. Its limit to foot travel stays, and so does the judgement itself: the measured speed only decides whether KFA applies.
 
 **Detection** (`packages/core/src/travel.ts`). `TravelFinder` reads the received fixes as they come and gives the fast stretches, and whether anything on foot remains.
 
@@ -19,13 +19,37 @@ This replaces what ADR-1074 says about rides, for whole recordings. Its limit to
 - A **fast stretch** has at least 2 minutes of fast fixes. Up to 5 slower minutes between fast ones belong to it, such as a traffic light. A gap counts as fast when the fixes on both sides are.
 - A recording is **not made on foot** when it has one fast stretch and less than 5 minutes before it and after it. A pause adds no time.
 - **Without any measured speed**, as in a GPX file, 10 minutes have to be fast without a break, and the way must not turn back by more than 120 degrees at any fix. #168 asks for 10 minutes and for neighbours that agree; that they are unbroken is added here, since slides that follow each other would pass otherwise.
-- **In doubt KFA applies as before.** That includes a recording with a part on foot, which waits for step 2 of #168. The stretches are already found for it.
+- **In doubt KFA applies as before.**
 
-**What is shown.** The line as received, its distance, the duration, the average, and the highest measured speed, as the median over 10 s so that a single wrong one does not count. The numbers are labelled as recorded and not cleaned up. There is no pace, moving time, climb, profile or splits, and the heights of the ground are not asked for. Only time in which fixes are more than 15 s apart (ADR-1005) is called time without a position. The list has the received distance.
+**A walk and a ride in one recording** (`packages/core/src/divided-route.ts`), such as a hike and the drive home. When a fast stretch is found and at least 5 minutes on foot remain, the recording is divided:
+
+- Less than 5 minutes between a fast stretch and the beginning or the end of the recording belong to that stretch. Between two fast ones there is always more, or they would be one.
+- Each part on foot is judged alone, as if it were a recording of its own. KFA sees no fix of a ride.
+- A ride is shown as received, with the steps from the last fix on foot and to the next one, so that no way is lost. As everywhere, fixes more than 15 s apart are not connected (ADR-1005), nor are those on both sides of a pause.
+- The fixes are read a second time for it, since a ride is known only when all of them have been read. A recording without a fast stretch goes the same way as before, with the same route and numbers.
+- When none of the parts on foot has a reliable route, nothing is claimed about a ride either, and ADR-1178 applies to the whole recording.
+
+**What is shown of a recording not made on foot.** The line as received, its distance, the duration, the average, and the highest measured speed, as the median over 10 s so that a single wrong one does not count. The numbers are labelled as recorded and not cleaned up. There is no pace, moving time, climb, profile or splits, and the heights of the ground are not asked for. Only time in which fixes are more than 15 s apart (ADR-1005) is called time without a position. The list has the received distance.
 
 **The card** comes before the numbers. Above 45 mph for 2 minutes without a break it has a playful sentence, then a plain one that says the same for everybody and explains KFA. Below that, for example for a bicycle, there is only a neutral sentence: the app does not guess the vehicle.
 
-**Nothing is stored.** The stored fixes and the files stay as they are. The limits are among `JUDGEMENT_SETTINGS`, so the summaries are calculated again once.
+**What is shown of a walk and a ride.** Distance, duration, moving time, climb, profile and splits are those on foot, under the word "On foot". A card says that a part was too fast for walking, is shown as recorded and is not in those numbers. Each ride has a line of text with its own distance and duration, "as recorded". On the map it is a white line with dark edges, unlike the single line of the route, so that the two can be told apart without colours. Not a dashed line: the Android emulator did not draw one (ADR-1119). The list has the numbers on foot.
+
+- The duration on foot ends with the last fix before a ride, and begins with the first one after it. Time without a position between the two belongs to neither. After a ride at the end nothing more is counted, so a recording that goes on at home adds nothing.
+- The list of gaps (ADR-1160) stays that of the whole recording. The time without a position that is named beside the numbers is only that on foot.
+- "Points as received" and the corrections are about the parts on foot.
+
+**The user has the last word.** On the screen of a recording, "This was on foot" applies KFA to all of it, and "Show as recorded" to none. The choice comes before what was found, can be undone, and is for the whole recording, not for a part.
+
+**Where the choice and the note are kept.** #168 expected a migration of `recordings.db`. ADR-1159 avoids one, since every older build would then refuse to open the recordings, and that cannot be taken back. So:
+
+- The choice is a setting of the app: a line with the id of the recording, the time of its beginning and the choice. The line goes when the recording is deleted. It survives a restart, an update and a new calculation. Clearing the data of the app removes it with the recordings.
+- What the numbers in the list are of stands in `summary_version`, behind the version and together with the choice. An older build takes that for another version and calculates its own numbers.
+- A later migration for another reason can take both over.
+
+**The list** says "The part on foot", "Not on foot" or "As recorded" below the numbers that are not those of a whole recording after KFA.
+
+**The stored fixes and the files stay as they are.** The limits are among `JUDGEMENT_SETTINGS`, so the summaries are calculated again once. They are so again for the parts on foot.
 
 ## Result
 
@@ -49,16 +73,34 @@ Synthetic travel with an error of about 3 m, a fix a second, seed 101. `scripts/
 
 None of the error cases of ADR-1074 and none of the paths of ADR-1099 is taken for a ride, with or without measured speeds.
 
+Recordings with a walk and a ride, made in the same way. The hikes are at 3.1 mph, the drives at 40 mph if nothing else is said.
+
+| Travel | On foot, true, mi | On foot, shown, mi | Rides, true, mi | Rides, shown, mi | Largest error of a boundary, s |
+|---|---|---|---|---|---|
+| Hike of 60 min, drive of 45 min | 3.13 | 3.13 | 30.00 | 29.99 | 1 |
+| Drive of 20 min, hike of 60 min | 3.13 | 3.14 | 13.33 | 13.33 | 0 |
+| Drive, hike of 60 min, drive | 3.13 | 3.14 | 26.67 | 26.66 | 1 |
+| Hike of 40 min, drive, hike of 30 min | 3.65 | 3.66 | 13.33 | 13.33 | 1 |
+| Hike of 60 min, bicycle at 15 mph | 3.13 | 3.13 | 7.50 | 7.41 | 22 |
+| Hike of 60 min, 10 min at 10 mph, drive | 3.13 | 4.80 | 21.67 | 20.00 | 1 |
+| Hike of 60 min, drive with a jam of 10 min at 2 mph | 3.13 | 3.47 | 20.33 | 19.99 | 1 |
+
+Without measured speeds the boundaries are up to 26 s off, and the numbers on foot are the same to 0.01 mi.
+
 ## What it cannot do
+
+- **A ride begins where it is fast.** Slow travel before that, on a car park or a rough road, is counted as on foot, up to 13.4 mph for as long as it lasts: see the 10 minutes at 10 mph above. Where exactly somebody got into a car is not known, and nothing says so.
+- **A ride of less than 2 minutes**, or of less than 10 without measured speeds, is not known. KFA mostly leaves its fixes out, as before.
 
 - **The measured speed is simulated here.** Whether it stays low on real phones while the positions slide has to be checked by hand. If it follows the positions, a bad walk could be taken for a drive.
 - **A receiver that always reports 0**, or a speed for less than 40% of the fixes, leaves a drive to KFA.
-- **A stop or a jam of more than 5 minutes** counts as a part on foot, so KFA applies to the whole recording as before.
+- **A stop or a jam of more than 5 minutes** counts as a part on foot, with numbers of its own. "Show as recorded" is there for such a drive.
 - **A GPX file of a drive with stops** stays with KFA. A walk with one slide of more than 10 minutes at more than 6 m/s in a file without speeds would be taken for a ride.
 - **At most 5 minutes on foot** beside a ride are shown with it.
 
 ## Consequences
 
-- The record screen, also just after Stop, the preview of a GPX file and following a route still use the judged route (steps 2 and 3 of #168).
-- The list does not say yet that a recording was not made on foot: that needs a migration (step 2).
+- The record screen, also just after Stop, still uses the judged route of the whole recording: a ride is decided on the finished recording. The preview of a GPX file and following a route do too (step 3 of #168).
+- The numbers in the list change once for recordings with a walk and a ride: the duration is now that on foot.
+- Taking a choice into another installation is not possible: it is in none of the files.
 - The distance of a flight with gaps is incomplete, and the screen says so.

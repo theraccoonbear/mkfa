@@ -1,7 +1,7 @@
 import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
 import { count, formatDistance } from '../format';
-import type { Shown } from '../record/read';
 import { useUnits } from '../units';
+import type { View as RecordingView } from './view';
 import { colours } from '../colours';
 
 /**
@@ -13,7 +13,7 @@ export function ReceivedSwitch({
   on,
   change,
 }: {
-  shown: Shown;
+  shown: RecordingView;
   on: boolean;
   change: (on: boolean) => void;
 }) {

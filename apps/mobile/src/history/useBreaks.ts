@@ -2,24 +2,34 @@ import { breaksOf, type Break, type LatLon, type SegmentedPoint } from '@mkfa/co
 import { useEffect, useMemo, useState } from 'react';
 import type { RecorderEvent, Recordings } from '../../modules/recorder';
 import type { Shown } from '../record/read';
+import type { View } from './view';
 
 /** So many gaps are listed and marked on the map before all of them are asked for (ADR-1160). */
 export const FIRST_GAPS = 5;
+
+const ALWAYS: View['times'] = [[-Infinity, Infinity]];
 
 export interface Breaks {
   /** Those that are listed, in the order of the recording. */
   readonly listed: readonly Break[];
   /** How many gaps there are, also those that are not listed. */
   readonly gaps: number;
-  /** Milliseconds of all gaps and interruptions, which are in the duration. */
+  /** Milliseconds of all gaps and interruptions, as far as they are in the duration. */
   readonly missing: number;
   /** Undefined until they are read; null when there are none. */
   readonly events: readonly RecorderEvent[] | null | undefined;
   readonly showAll: () => void;
 }
 
-/** The breaks of a finished recording. A file does not say what its breaks were, so it has none. */
-export function useBreaks(source: Recordings, shown: Shown | undefined): Breaks {
+/**
+ * The breaks of a finished recording. A file does not say what its breaks were, so it has none.
+ * `times` are those that are in the duration.
+ */
+export function useBreaks(
+  source: Recordings,
+  shown: Shown | undefined,
+  times: View['times'] = ALWAYS,
+): Breaks {
   const [all, setAll] = useState(false);
   const [events, setEvents] = useState<Breaks['events']>();
   const breaks = useMemo(
@@ -56,13 +66,19 @@ export function useBreaks(source: Recordings, shown: Shown | undefined): Breaks 
       listed: breaks.filter((one) => one.kind !== 'gap' || longest.has(one)),
       gaps: gaps.length,
       missing: breaks.reduce(
-        (sum, { kind, from, to }) => (kind === 'pause' ? sum : sum + to - from),
+        (sum, { kind, from, to }) =>
+          kind === 'pause'
+            ? sum
+            : times.reduce(
+                (ms, [start, end]) => ms + Math.max(0, Math.min(to, end) - Math.max(from, start)),
+                sum,
+              ),
         0,
       ),
       events,
       showAll: () => setAll(true),
     };
-  }, [breaks, all, events]);
+  }, [breaks, all, events, times]);
 }
 
 /**
