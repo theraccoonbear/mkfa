@@ -8,7 +8,7 @@ enum class EventKind(val key: String, vararg val fields: String) {
   LOCATION_OFF("locationOff"),
   LOCATION_ON("locationOn"),
   STORAGE_FAILED("storageFailed"),
-  STORAGE_WORKS("storageWorks", "lost"),
+  STORAGE_WORKS("storageWorks", "late", "lost"),
   RECEIVER_STARTED("receiverStarted"),
   RECEIVER_STOPPED("receiverStopped"),
   NO_FIX("noFix", "lastFix", "length", "slept", "satellites", "power"),
@@ -50,7 +50,7 @@ class FixWatch(private var since: Moment) {
   /** By the satellites' clock, as it is stored. */
   private var lastFix: Long? = null
   private var silent = false
-  private var lost = 0
+  private var failed = 0
 
   /** How long to wait until [check] can find a gap, or null when it already has. */
   fun remaining(now: Moment): Long? =
@@ -63,8 +63,11 @@ class FixWatch(private var since: Moment) {
     return EventKind.NO_FIX to gap(now)
   }
 
-  /** What there is to note about a fix that came at [now]. */
-  fun fix(now: Moment, time: Long, stored: Boolean): List<Pair<EventKind, Map<String, Any?>>> =
+  /**
+   * What there is to note about a fix that came at [now]. With it those before are stored too that
+   * could not be, but for the [lost] ones.
+   */
+  fun fix(now: Moment, time: Long, stored: Boolean, lost: Int = 0): List<Pair<EventKind, Map<String, Any?>>> =
     buildList {
       // After a sleep the fix can come before the check.
       check(now)?.let(::add)
@@ -73,10 +76,10 @@ class FixWatch(private var since: Moment) {
       lastFix = time
       silent = false
       if (!stored) {
-        if (lost++ == 0) add(EventKind.STORAGE_FAILED to emptyMap())
-      } else if (lost > 0) {
-        add(EventKind.STORAGE_WORKS to mapOf("lost" to lost))
-        lost = 0
+        if (failed++ == 0) add(EventKind.STORAGE_FAILED to emptyMap())
+      } else if (failed > 0) {
+        add(EventKind.STORAGE_WORKS to mapOf("late" to failed - lost, "lost" to lost))
+        failed = 0
       }
     }
 

@@ -78,6 +78,11 @@ export interface RecorderState {
   readonly problem?: 'locationOff' | 'storage' | 'denied' | 'noPosition';
   /** Another page of the browser is recording, and only that one can pause or stop. */
   readonly elsewhere?: boolean;
+  /**
+   * How many damaged files with earlier recordings are kept on the device, if any. A recording
+   * that ran when the damage was found goes on as a new one (ADR-1173).
+   */
+  readonly damagedFiles?: number;
   /** Recording ends when the screen turns off, and nothing keeps it on. */
   readonly screenMayTurnOff?: boolean;
 }

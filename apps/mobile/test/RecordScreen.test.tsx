@@ -279,6 +279,23 @@ test('the recordings are one tap away, also while recording', async () => {
   expect(screen.queryByText('0.10 km')).toBeNull();
 });
 
+test('a damaged file with earlier recordings is told of until the notice is hidden', async () => {
+  await show();
+  const notice = () => screen.queryByText(/could not be opened.*not deleted: it is kept/);
+  expect(notice()).toBeNull();
+  await press('Start');
+  state = { ...state, damagedFiles: 1 };
+  await tick();
+  expect(notice()).toBeTruthy();
+  expect(screen.getByText('Pause')).toBeTruthy();
+  await press('Hide the notice');
+  expect(notice()).toBeNull();
+  // Another one is news again.
+  state = { ...state, damagedFiles: 2 };
+  await tick();
+  expect(notice()).toBeTruthy();
+});
+
 test('a failing recorder is reported without its error', async () => {
   const log = jest.spyOn(console, 'error');
   await show();

@@ -57,9 +57,13 @@ class RecorderService : Service() {
         ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
       )
       if (intent == null) {
-        if (statusOf(store.unfinished(), serviceActive = true) != Status.RECORDING) return giveUp()
+        val unfinished = store.unfinished()
+        // The recording that ran is in a damaged file, so it goes on as a new one.
+        val isLost = unfinished == null && store.isRenewed
+        if (!isLost && statusOf(unfinished, serviceActive = true) != Status.RECORDING) return giveUp()
         if (!hasPreciseLocation(this)) return interrupted()
-        store.continueRecording(Cause.RESTART, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        if (isLost) store.start(now) else store.continueRecording(Cause.RESTART, now)
       }
       listen(checkNotNull(store.unfinished()))
     } catch (e: RuntimeException) {
@@ -75,7 +79,8 @@ class RecorderService : Service() {
     events?.end()
     thread.quitSafely()
     // When the segment is still running, nobody asked for this.
-    if (segment != null && segment == store.unfinished()?.segments?.last()?.takeIf { it.endedAt == null }?.id) {
+    val running = store.unfinished()?.segments?.last()?.takeIf { it.endedAt == null }?.id
+    if (running != null && running == segment?.let(store::current)) {
       active = false
     }
     super.onDestroy()
@@ -122,9 +127,9 @@ class RecorderService : Service() {
     override fun onLocationChanged(location: Location) {
       if (location.isBefore(since)) return
       try {
-        store.add(segment, location.toFix())
+        val lost = store.add(segment, location.toFix())
         report(null)
-        events.fix(location.time, stored = true)
+        events.fix(location.time, stored = true, lost)
       } catch (e: SQLiteException) {
         report(Problem.STORAGE)
         events.fix(location.time, stored = false)

@@ -49,6 +49,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Piece**: up to 1000 consecutive fixes of a recording, the unit of upload and download (ADR-1043).
 - **Account**: what recordings belong to. Has one or more identities, and nothing else about the person (ADR-1014).
 - **Identity**: a sign-in provider and its id for the user. Belongs to one account.
+- **Damaged file**: a database of recordings that SQLite can no longer read, put aside under another name and never deleted; a new one takes its place (ADR-1173).
 - **Kept map**: the map of an area that the user has loaded for use without a signal, with the style and the tiles of that day (ADR-1114). "Offline map" on the screen.
 - **Outline**: where a parcel ends, as parts with holes, generalised by the source to about a metre (ADR-1078).
 - **Withheld**: an owner name that the source says it holds back, such as Wisconsin's "NOT AVAILABLE"; shown as not published by the county. A blank name, or a placeholder such as "UNKNOWN OWNER", is not known, not withheld (ADR-1135).

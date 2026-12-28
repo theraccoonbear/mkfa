@@ -13,7 +13,7 @@ const run = promisify(execFile);
 export const APP = 'io.github.theraccoonbear.mkfa';
 const TESTS = `${APP}.recorder.test`;
 const DIRECTORY = `/data/data/${APP}/no_backup`;
-const DATABASE = `${DIRECTORY}/recordings.db`;
+export const DATABASE = `${DIRECTORY}/recordings.db`;
 export const EVENTS = `${DIRECTORY}/events.db`;
 const COPY = '/data/local/tmp/recordings-copy';
 

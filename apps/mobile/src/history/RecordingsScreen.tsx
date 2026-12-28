@@ -6,6 +6,7 @@ import { Button } from '../Button';
 import { dateAndTime, formatDistance, spokenDistance, spokenDuration } from '../format';
 import { Header } from '../Header';
 import { Illustration } from '../Illustration';
+import { damagedText } from '../record/damaged';
 import { formatDuration } from '../record/elapsed';
 import { useUnits } from '../units';
 import { UnitsSwitch } from '../UnitsSwitch';
@@ -38,7 +39,7 @@ export function RecordingsScreen({
   back: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { list, unfinished, failed } = useHistory(source, !covered);
+  const { list, unfinished, damaged, failed } = useHistory(source, !covered);
   const about = openAbout && <Button label="About mkfa" onPress={openAbout} plain />;
   return (
     <View style={styles.screen}>
@@ -60,6 +61,7 @@ export function RecordingsScreen({
                 {openFile && <Button label="Open GPX file" onPress={openFile} plain />}
                 {about}
               </View>
+              {damaged && <Text style={[styles.message, styles.notice]}>{damagedText}</Text>}
               {unfinished && (
                 <View style={styles.unfinished}>
                   <Text style={styles.text}>
@@ -137,6 +139,7 @@ const Separator = () => <View style={styles.separator} />;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   message: { padding: 16, color: colours.nearBlack, fontSize: 16 },
+  notice: { backgroundColor: colours.paleYellow },
   illustration: { alignSelf: 'center', width: 240, height: 240, marginTop: 16 },
   examples: { flexDirection: 'row', paddingHorizontal: 16 },
   actions: {

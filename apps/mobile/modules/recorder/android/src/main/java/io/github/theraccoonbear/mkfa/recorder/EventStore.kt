@@ -12,7 +12,8 @@ const val MAX_EVENTS = 2000
 /**
  * The events of the recordings, in a file of its own (ADR-1159): the one with the recordings
  * stays as it is, an older version of the app still opens it, and writing here never holds up
- * a fix. Only [of], which reads, can fail.
+ * a fix. Only [of], which reads, can fail. When this file is damaged, Android deletes it and a new
+ * one begins (ADR-1173).
  */
 class EventStore(context: Context, path: String) : SQLiteOpenHelper(context, path, null, 1) {
   /** What could not be written yet. */
@@ -86,6 +87,15 @@ class EventStore(context: Context, path: String) : SQLiteOpenHelper(context, pat
     ).map {
       StoredEvent(it.getLong(0), it.getLong(1), it.getLong(2), it.getString(3), it.getString(4))
     }.ifEmpty { null }
+  }
+
+  /** Removes the events of a recording that is removed. */
+  @Synchronized
+  fun remove(recording: Long) {
+    pending.removeAll { it[0] == recording }
+    attempt {
+      write { db -> db.execSQL("DELETE FROM event WHERE recording_id = ?", arrayOf(recording)) }
+    }
   }
 
   /**
