@@ -161,5 +161,8 @@ function owner(parcel: Attributes): Party | undefined {
 
 /** The name without the mailing details behind it; "%" stands for "care of" in some counties. */
 function ownerText(value: unknown): string | undefined {
-  return text(text(value)?.replace(/(^|\s)(%|(c\/o|attn|p\.? ?o\.? box)\b).*$/i, ''), UNKNOWN_OWNER);
+  return text(
+    text(value)?.replace(/(^|\s)(%|(c\/o|attn|p\.? ?o\.? box)\b).*$/i, ''),
+    UNKNOWN_OWNER,
+  );
 }
