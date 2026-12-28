@@ -19,6 +19,8 @@ export interface Shown {
   readonly settled: Track;
   /** The same as received. */
   readonly received: Track<Fix>;
+  /** No route could be worked out, so it is shown as received (ADR-1178). */
+  readonly unreliable: boolean;
   /** Received positions that the judged route does not use, or has elsewhere. */
   readonly leftOut: readonly LatLon[];
   readonly moved: readonly LatLon[];
@@ -76,6 +78,7 @@ export async function read(
         track: extendJudged(track, open.points),
         settled: track,
         received,
+        unreliable: open.unreliable,
         leftOut: [...leftOut, ...open.leftOut],
         moved: [...moved, ...open.moved],
         fixes: reading.fixes,

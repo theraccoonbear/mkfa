@@ -58,7 +58,12 @@ const geoid: Geoid = {
 };
 
 /** Opens a recording of so many seconds with these fixes, and waits for everything. */
-async function open(fixes: readonly Fix[], seconds: number, from: Partial<Recording> = {}) {
+async function open(
+  fixes: readonly Fix[],
+  seconds: number,
+  from: Partial<Recording> = {},
+  follow?: () => void,
+) {
   const recording: Recording = {
     id: 1,
     startedAt: T0,
@@ -71,7 +76,7 @@ async function open(fixes: readonly Fix[], seconds: number, from: Partial<Record
     find: async () => recording,
     fixes: async (_: number, after: number) => fixes.filter(({ id }) => id > after),
   };
-  await render(<RecordingScreen source={source} id={1} back={() => undefined} />);
+  await render(<RecordingScreen source={source} id={1} follow={follow} back={() => undefined} />);
   await act(() => jest.advanceTimersByTimeAsync(1000));
   expect(everything()).not.toMatch(/NaN|Infinity|undefined/);
 }
@@ -205,6 +210,54 @@ test('the statistics and the units make room for sharing', async () => {
   await fireEvent.press(screen.getByRole('button', { name: /^(Cancel|Close)$/ }));
   read('Splits per kilometre');
   read('Miles');
+});
+
+describe('a walk with bad positions throughout', () => {
+  // 30 minutes at 1.4 m/s, sliding 1.8 km to the north in 150 s and back, again and again.
+  const bad = walk(0, 1801, 1, 1, 1.4).map((fix, i) => ({
+    ...fix,
+    lat: fix.lat + (12 * Math.min(i % 300, 300 - (i % 300))) / 111_200,
+    altitude: 300,
+  }));
+
+  test('opens as received, and says why there is no route', async () => {
+    await open(bad, 1800);
+    expect(
+      screen.getByRole('header', { name: 'No reliable route could be worked out.' }),
+    ).toBeTruthy();
+    read(/^Most of the received positions do not fit any route on foot, as happens with bad/);
+    said('Duration 30 minutes');
+    // 12 slides of 1.8 km and the walk across them: at least 21.6 km, at most 2.52 km more.
+    const [, metres] =
+      /Distance ([\d.]+) kilometres/.exec(
+        screen.getByLabelText(/^Distance/).props.accessibilityLabel,
+      ) ?? [];
+    expect(Number(metres)).toBeGreaterThan(21.5);
+    expect(Number(metres)).toBeLessThan(24.2);
+    expect(everything()).not.toMatch(
+      /cannot be read|jetpack|Moving|Climb|Splits|corrected|Points as received|ithout a position/,
+    );
+    await fireEvent.press(screen.getByRole('radio', { name: 'Miles' }));
+    said(/^Distance 1[345]\.\d\d miles$/);
+  });
+
+  test('is not offered to be followed, but can be shared and deleted', async () => {
+    await open(bad, 1800, {}, () => undefined);
+    expect(screen.queryByRole('button', { name: 'Follow this route' })).toBeNull();
+    expect(screen.getByRole('button', { name: SHARE_LABELS.gpx })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Delete recording' })).toBeTruthy();
+  });
+});
+
+test.each<[string, Fix[]]>([
+  ['no fixes', []],
+  ['equal times', walk(0, 20).map((fix) => ({ ...fix, time: T0 }))],
+  ['no valid position', walk(0, 20).map((fix) => ({ ...fix, lat: 91 }))],
+])('a recording with %s opens', async (_, fixes) => {
+  await open(fixes, 100);
+  said('Distance 0.00 kilometres');
+  said('Duration 1 minute');
+  expect(everything()).not.toMatch(/cannot be read|No reliable route/);
 });
 
 test('the statistics make room for the question before deleting', async () => {
