@@ -16,9 +16,9 @@ const SETTING = 'land-while-recording';
 
 const SENT =
   'While you record, your position is sent now and then, such as when you come onto another parcel, ' +
-  'to the parcel service of Wisconsin, hosted by Esri, or of the Metropolitan Council in Minnesota. ' +
-  'The recording itself is sent nowhere. Boundaries are approximate. Parcels: Wisconsin Land ' +
-  'Information Program; MetroGIS and the Metropolitan Council.';
+  'to the parcel service of Wisconsin, hosted by Esri, or of the Metropolitan Council or MnGeo in ' +
+  'Minnesota. The recording itself is sent nowhere. Boundaries are approximate. Parcels: Wisconsin ' +
+  'Land Information Program; MetroGIS and the Metropolitan Council; MnGeo and the counties.';
 
 interface ParcelHere {
   readonly on: boolean;

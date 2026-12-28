@@ -4,6 +4,8 @@
 
 A route tracker for iOS and Android with land-ownership lookup. Early development.
 
+The name stands for Mapper with Key Facilitated Ablation. KFA, the clean-up of the GPS track, keeps implausible fixes out of the drawn route and the statistics, or puts estimates in their place; the stored fixes never change ([ADR-1166](docs/adr/1166-the-clean-up-is-named-kfa.md)).
+
 - **Android:** [the latest build](https://github.com/theraccoonbear/mkfa/releases/latest), replaced after every green CI run of `main` ([ADR-1106](docs/adr/1106-latest-android-build-as-a-release.md)). Update by installing over the app; uninstalling deletes the recordings unless Android is told to keep the app's data
 - **Browser:** <https://theraccoonbear.github.io/mkfa/>
 
@@ -77,7 +79,7 @@ The image has the commands `serve` (default), `migrate` and `healthcheck [PATH]`
 | `SERVE_USER`, `SERVE_PASSWORD` | Required by `migrate`: the role `serve` connects as, which `migrate` creates and updates ([ADR-1017](docs/adr/1017-serve-has-its-own-database-role.md)) |
 | `HOST`, `PORT` | Listening address, default `0.0.0.0` and `3000` |
 | `LOG_LEVEL` | Default `info` |
-| `LAND_SOURCES` | Default `pad-us,wi-parcels,mn-metro-parcels`, which are all there are ([ADR-1008](docs/adr/1008-land-sources.md), [ADR-1019](docs/adr/1019-minnesota-parcels.md)) |
+| `LAND_SOURCES` | Default `pad-us,wi-parcels,mn-metro-parcels,mn-statewide-parcels`, which are all there are ([ADR-1008](docs/adr/1008-land-sources.md), [ADR-1019](docs/adr/1019-minnesota-parcels.md), [ADR-1133](docs/adr/1133-minnesota-statewide-parcels.md)) |
 | `TRUSTED_PROXIES` | Addresses or CIDR ranges of the proxy in front, as the server sees them. Without it all clients behind a proxy share one rate limit |
 | `AUTH_BASE_URL`, `AUTH_REDIRECTS` | Required once a provider has keys: the public origin of the server, and the exact URLs of the app and the web build that a sign-in may return to |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and the same for `FACEBOOK` and `GITHUB` | Optional; a provider with both is offered for signing in ([ADR-1014](docs/adr/1014-sign-in-with-providers.md)) |

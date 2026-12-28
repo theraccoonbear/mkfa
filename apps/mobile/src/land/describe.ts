@@ -23,6 +23,8 @@ const list = (parts: readonly string[]) =>
   parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 
 const nameOf = ({ id }: Answer) => (id === 'pad-us' ? 'PAD-US' : PARCELS);
+/** Each once: two parcel sources can cover one place. */
+const namesOf = (answers: readonly Answer[]) => [...new Set(answers.map(nameOf))];
 
 /** The answers of all sources in a sentence. A source that has not answered is never "unknown". */
 export function headline(answers: readonly Answer[]): string {
@@ -58,12 +60,13 @@ export function headline(answers: readonly Answer[]): string {
     }
     return failed.length === answers.length
       ? 'The lookup failed, so there is no answer for this place.'
-      : `No answer for this place: the lookup in ${list(failed.map(nameOf))} failed.`;
+      : `No answer for this place: the lookup in ${list(namesOf(failed))} failed.`;
   }
   if (answers.length === 0) {
     return 'Unknown: PAD-US covers only the United States and its territories.';
   }
-  return `Unknown: ${list(answers.map(nameOf))} ${answers.length > 1 ? 'have' : 'has'} no entry for this place. The land can be public or private.`;
+  const unknown = namesOf(answers);
+  return `Unknown: ${list(unknown)} ${unknown.length > 1 ? 'have' : 'has'} no entry for this place. The land can be public or private.`;
 }
 
 const CATEGORIES: Record<string, string> = {

@@ -164,6 +164,43 @@ test('beside a withheld name the others are kept, and the parcel is not called p
   ]);
 });
 
+// the placeholders that the service held on 2026-12-27 (#154); the names are made up
+test.each([
+  'UNKNOWN',
+  'UNKNOWN OWNER',
+  'OWNER UNKNOWN',
+  'UNKNOWN OWNERSHIP',
+  'UNKNOWN UNKNOWN',
+  'UNKNOWN OWNER UNTILRESEARCHED',
+  'NO OWNER NAME',
+  ' Unknown   Owner ',
+])('"%s" in an owner field is no name, and neither withheld nor public', async (placeholder) => {
+  const answer = parcels(
+    { OWNERNME1: placeholder },
+    { OWNERNME1: null, OWNERNME2: placeholder },
+    { OWNERNME1: placeholder, OWNERNME2: 'EXAMPLE, PAT' },
+    { OWNERNME1: 'EXAMPLE, PAT', OWNERNME2: placeholder },
+    { OWNERNME1: 'NOT AVAILABLE', OWNERNME2: placeholder },
+  );
+  const { records } = await at(wisconsinParcels(await answering(answer)), 'capitol');
+  expect(records.map(({ owner }) => owner)).toStrictEqual([
+    undefined,
+    undefined,
+    { names: ['EXAMPLE, PAT'] },
+    { names: ['EXAMPLE, PAT'] },
+    { withheld: true },
+  ]);
+});
+
+test.each(['UNKNOWN RIVER OUTFITTERS LLC', 'PAT UNKNOWNSON', 'EXAMPLE, PAT & UNKNOWN HEIRS'])(
+  '"%s" only contains the word and stays a name',
+  async (name) => {
+    const answer = parcels({ OWNERNME1: name });
+    const { records } = await at(wisconsinParcels(await answering(answer)), 'capitol');
+    expect(records.map(({ owner }) => owner)).toStrictEqual([{ names: [name] }]);
+  },
+);
+
 /** Which of the parcels the adapter calls public. */
 async function publicOnes(...changes: object[]) {
   const answer = parcels(...changes);
