@@ -55,9 +55,12 @@ export const maxGapOf = ({ imported }: Recording) => (imported ? Infinity : MAX_
 export const extendJudged = (track: Track, points: readonly SegmentedPoint[]) =>
   extendTrack(track, points, Infinity);
 
-/** Reads the fixes that `before` does not have yet. Undefined once `stopped` says so. */
+/**
+ * Reads the fixes that `before` does not have yet, and is `before` itself when nothing is new.
+ * Undefined once `stopped` says so.
+ */
 export async function read(
-  source: Recordings,
+  source: Pick<Recordings, 'fixes'>,
   recording: Recording,
   before: Shown | undefined,
   stopped = () => false,
@@ -76,7 +79,9 @@ export async function read(
   while (!stopped()) {
     const fixes = await source.fixes(recording.id, reading.last?.id ?? 0);
     if (fixes.length === 0) {
-      if (known?.fixes === reading.fixes) return { ...known, recording };
+      if (known?.fixes === reading.fixes) {
+        return known.recording === recording ? known : { ...known, recording };
+      }
       const { route, track, received, leftOut, moved, last } = reading;
       const open = route.provisional();
       return {

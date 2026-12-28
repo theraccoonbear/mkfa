@@ -5,6 +5,7 @@ import { RecordingScreen } from '../src/history/RecordingScreen';
 import { RecordingsScreen } from '../src/history/RecordingsScreen';
 import { choose } from '../src/history/choice';
 import { setUnits } from '../src/units';
+import { both, hike, RIDE, ride } from './ride';
 import { T0, walk } from './walk';
 
 const mockLines = new Map<string, unknown[]>();
@@ -32,20 +33,6 @@ jest.mock('../src/setting', () => ({
   readSetting: (name: string) => mockSettings.get(name),
   writeSetting: (name: string, value: string) => void mockSettings.set(name, value),
 }));
-
-const RIDE = 20;
-/** Metres: 15 minutes on foot at 1.4 m/s. */
-const HIKE = 900 * 1.4;
-/** A fix a second: on foot from the start, then straight on at 20 m/s, as the receiver measures. */
-const hike = walk(0, 901, 1, 1, 1.4).map((fix) => ({ ...fix, speed: 1.4 }));
-const ride = (seconds: number, from = HIKE / RIDE) =>
-  walk(from + 1, from + 1 + seconds, 1, 1, RIDE).map((fix, i) => ({
-    ...fix,
-    id: 902 + i,
-    time: T0 + (901 + i) * 1000,
-    speed: RIDE,
-  }));
-const both: readonly Fix[] = [...hike, ...ride(360)];
 
 let removed: number[];
 const recordingOf = (fixes: readonly Fix[]): Recording => {

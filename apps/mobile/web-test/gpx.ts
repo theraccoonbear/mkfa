@@ -151,7 +151,11 @@ export async function checkGpx({ page, press, becomes, look }: Tools): Promise<v
     (i) => i * STEP + Math.max(0, i - 1199) * (20 - STEP),
   );
   await choose(home);
+  await becomes(text('Not on foot: 1'), true, 'the ride is named before the file is added');
+  const onFoot = await page.evaluate(kilometres);
   await press('Add to recordings');
+  await becomes(text('Delete recording'), true, 'the recording is open');
+  await becomes(kilometres, onFoot, 'its numbers are those of the preview');
   await becomes(text('Not on foot: 1'), true, 'the ride has a line of its own');
   await becomes(text('is not in the numbers on foot'), true, 'and a card says so');
   await becomes(`document.querySelector('canvas') !== null`, true, 'there is a map');
