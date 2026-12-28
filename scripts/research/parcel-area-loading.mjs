@@ -1,4 +1,4 @@
-/* global console, process, setTimeout, URLSearchParams, Buffer */
+/* global console, process, setTimeout, URLSearchParams, Buffer, performance, AbortSignal */
 // One-off research (#155): what it takes to load all parcels of an area from the three parcel
 // services. Records are parsed in memory and thrown away: only counts, sizes and times are written,
 // never an owner name or a parcel. Not a test: tests replay recordings and never call live services.
