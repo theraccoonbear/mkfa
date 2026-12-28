@@ -16,6 +16,10 @@ export const explanations: Record<Blocker, string> = {
 /** What has to be known before Start. */
 export const beforeStart: readonly string[] = [];
 
+export const notSaved =
+  'The route cannot be saved at the moment. Is the storage full? Until it can, new positions wait ' +
+  'in memory and are lost if the app ends.';
+
 export const failure = 'The recorder does not answer.';
 
 export const cutOffBy = 'the app was closed or the device restarted';

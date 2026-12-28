@@ -16,6 +16,7 @@ import {
   back,
   booted,
   bounds,
+  DATABASE,
   drawn,
   EVENTS,
   instrument,
@@ -123,6 +124,36 @@ async function checkLargeText() {
   }
   await see('The recording was interrupted at .*');
 }
+/** The notice about a kept file with text of twice the size, on both screens. */
+async function checkLargeNotice() {
+  const notice = 'Earlier recordings could not be opened.*';
+  const isWithin = ({ left, right }: { left: number; right: number }) =>
+    left >= 0 && right <= 720 && right - left > 300;
+  try {
+    await shell('settings put system font_scale 2.0');
+    await shell('wm density 360');
+    await shell(`am force-stop ${APP}`);
+    await open();
+    await tap('Record');
+    const start = await bounds('Start');
+    const hide = await bounds('Hide the notice');
+    assert(start.right <= hide.left || start.bottom <= hide.top, 'the buttons are apart');
+    await screenshot('damaged-large-text');
+    // The buttons come first when there is not enough room.
+    await shell('input swipe 360 1150 360 350 500');
+    await shell('input swipe 360 1150 360 350 500');
+    assert(isWithin(await bounds(notice)));
+    await screenshot('damaged-large-text-notice');
+    await tap('Recordings');
+    assert(isWithin(await bounds(notice)));
+    await screenshot('damaged-large-text-list');
+  } finally {
+    await shell('wm density reset');
+    await shell('settings put system font_scale 1.0');
+    await shell(`am force-stop ${APP}`);
+    await open();
+  }
+}
 const stateOf = (rows: readonly Row[]) => rows.map((row) => ({ ...row }));
 
 const eventsOf = (events: readonly StoredEvent[], kind: string) =>
@@ -172,6 +203,7 @@ afterEach(async (context) => {
 
 test('the store on the SQLite of the device', async () => {
   await instrument('RecordingStoreTest');
+  await instrument('DamageTest');
   await instrument('EventStoreTest');
 });
 
@@ -486,7 +518,7 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   locationOff: [],
   locationOn: [],
   storageFailed: [],
-  storageWorks: ['lost'],
+  storageWorks: ['late', 'lost'],
   receiverStarted: [],
   receiverStopped: [],
   noFix: GAP,
@@ -690,6 +722,77 @@ test('events that cannot be written cost no fix', async () => {
   await see('Open GPX file');
   await back();
   await see('Where am I');
+});
+
+test('a damaged database is kept, and the recording goes on in a new one', async () => {
+  const kept = DATABASE.replace('.db', '-damaged-1.db');
+  const sum = async (path: string) => (await shell(`sha256sum ${path}`)).split(' ')[0];
+  // Taken away by an earlier test.
+  await shell(`pm grant ${APP} android.permission.ACCESS_FINE_LOCATION`);
+  await feed(0, 0);
+  await tap('Record');
+  await tap('Start');
+  await see('Pause');
+  await feed(320, 325);
+  const newest = async () =>
+    (await query<{ id: number }>('SELECT max(id) AS id FROM recording'))[0]?.id;
+  const eventsOfRecording = async (id: number | undefined) =>
+    (
+      await query<{ count: number }>(
+        `SELECT count(*) AS count FROM event WHERE recording_id = ${id}`,
+        EVENTS,
+      )
+    )[0]?.count;
+  const isPower = ({ kind }: StoredEvent) => kind === 'power';
+  await noted('the power at the start', isPower);
+  const first = await newest();
+  const pid = await appPid();
+  await shell(`kill -STOP ${pid}`);
+  const notedBefore = await eventsOfRecording(first);
+  assert(notedBefore, 'the recording has events');
+  // Without the log, which could still have a whole copy of the first page.
+  await shell(`rm -f ${DATABASE}-wal ${DATABASE}-shm`);
+  await shell(`dd if=/dev/zero of=${DATABASE} bs=100 count=1 conv=notrunc`);
+  const damaged = await sum(DATABASE);
+  const feeding = feed(330, 390);
+  await shell(`kill -9 ${pid}`);
+  await feeding;
+
+  assert.equal(await sum(kept), damaged, 'the damaged file is kept as it is');
+  const rows = await storedFixes();
+  assert(rows.length > 0, 'the recording goes on');
+  assert.deepEqual(stateOf(rows), expected(390 - rows.length, 390, 0));
+  console.log(`the damage cost ${60 - rows.length} fixes`);
+  const second = await newest();
+  assert(first && second && second > first, 'no id comes again');
+  await noted('the power in the new recording', isPower);
+  assert.equal(await eventsOfRecording(first), notedBefore, 'the events before are kept');
+  await open();
+  await see('Earlier recordings could not be opened.*');
+  await see('Pause');
+  await screenshot('damaged');
+  await tap('Stop');
+  await see('Start');
+  await checkLargeNotice();
+  await tap('Record');
+  await tap('Hide the notice');
+  await see('Start');
+  await tap('Recordings');
+  await see('Earlier recordings could not be opened.*');
+  await see('.*, (.* kilometres, .*|distance not calculated yet)');
+  await screenshot('damaged-list');
+  assert.equal((await query('SELECT id FROM recording')).length, 1);
+  assert.equal((await query<{ user_version: number }>('PRAGMA user_version'))[0]?.user_version, 2);
+  await tap('.*, (.* kilometres, .*|distance not calculated yet)');
+  await tap('Delete recording');
+  await tap('Delete');
+  await see('Open GPX file');
+  assert.equal(await eventsOfRecording(second), 0, 'events go with their recording');
+  assert.equal(await eventsOfRecording(first), notedBefore, 'those of the kept file stay');
+  assert.equal(await sum(kept), damaged);
+  await back();
+  // For the tests of other files, which begin with a database of their own.
+  await shell(`rm -f ${kept}*`);
 });
 
 test('no position of the track is in the log', async () =>

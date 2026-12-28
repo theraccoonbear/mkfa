@@ -21,9 +21,13 @@ import kotlin.math.roundToInt
  * on a thread of its own, so that no fix waits for it, and no error leaves it. It never wakes
  * the device: its only timer stands still while the processor sleeps.
  */
-internal class EventLog(private val context: Context, private val recording: Recording) {
+internal class EventLog(
+  private val context: Context,
+  private val recording: Recording,
+  private val recordings: RecordingStore = RecordingStore.of(context),
+  private val store: EventStore = EventStore.of(context),
+) {
   private val segment = recording.segments.last().id
-  private val store = EventStore.of(context)
   private val thread = HandlerThread("recorder-events", Process.THREAD_PRIORITY_BACKGROUND)
     .apply { start() }
   private val handler = Handler(thread.looper)
@@ -76,7 +80,6 @@ internal class EventLog(private val context: Context, private val recording: Rec
       )
     }
     post {
-      val recordings = RecordingStore.of(context)
       store.prune(recordings::ids)
       // Without an end, the segment before was cut off.
       recording.segments.dropLast(1).lastOrNull()?.takeIf { it.endedAt == null }
@@ -86,10 +89,10 @@ internal class EventLog(private val context: Context, private val recording: Rec
     }
   }
 
-  fun fix(time: Long, stored: Boolean) {
+  fun fix(time: Long, stored: Boolean, lost: Int = 0) {
     val at = now()
     post {
-      watch.fix(at, time, stored).forEach { (kind, value) ->
+      watch.fix(at, time, stored, lost).forEach { (kind, value) ->
         if (kind == EventKind.FIXES_BACK || kind == EventKind.NO_FIX) noteGap(kind, value)
         else note(kind, value)
       }
@@ -118,8 +121,11 @@ internal class EventLog(private val context: Context, private val recording: Rec
     watch.remaining(now())?.let { handler.postDelayed(check, it) }
   }
 
-  private fun note(kind: EventKind, value: Map<String, Any?> = emptyMap()) =
-    store.add(Event(recording.id, segment, System.currentTimeMillis(), kind, value))
+  private fun note(kind: EventKind, value: Map<String, Any?> = emptyMap()) {
+    // After damage to the recordings, this one goes on under other ids.
+    val (recording, segment) = recordings.current(recording.id, segment)
+    store.add(Event(recording, segment, System.currentTimeMillis(), kind, value))
+  }
 
   private fun noteGap(kind: EventKind, value: Map<String, Any?>) = note(
     kind,

@@ -1,6 +1,6 @@
 # ADR-1005: Android recorder on the platform's GPS provider, restarted by the system, honest about gaps
 
-- **Status:** Accepted; events that explain gaps are kept in a second file by ADR-1159
+- **Status:** Accepted; events that explain gaps are kept in a second file by ADR-1159; a damaged database is put aside instead of deleted by ADR-1173
 - **Date:** 2026-12-24
 
 ## Context
@@ -22,7 +22,7 @@ ADR-0001 asks for a native recorder that stores each fix before JavaScript sees 
 
 **No background location and no start at boot.** A recording starts only from the visible app. After a reboot, a stop in the Task Manager or a failed restart, the app shows the recording as interrupted and offers to resume or stop it. It never claims to record on the word of the database alone: the service has to be alive in the same process.
 
-**Storage.** SQLite in Kotlin: `recording`, `segment` and `fix`, one commit per fix, write-ahead log with `synchronous = FULL`, so that a dead battery costs at most the fix being written. The version is SQLite's `user_version`, and each entry of `MIGRATIONS` raises it by one. At most one recording is unfinished, which an index enforces. A recording without a single fix is dropped when it is stopped. What can explain a gap is noted in a second file, so that this one keeps its version (ADR-1159).
+**Storage.** SQLite in Kotlin: `recording`, `segment` and `fix`, one commit per fix, write-ahead log with `synchronous = FULL`, so that a dead battery costs at most the fix being written. The version is SQLite's `user_version`, and each entry of `MIGRATIONS` raises it by one. At most one recording is unfinished, which an index enforces. A recording without a single fix is dropped when it is stopped. What can explain a gap is noted in a second file, so that this one keeps its version (ADR-1159). A fix that cannot be stored waits in memory, and a damaged file is kept beside a new one (ADR-1173).
 
 **Fields.** Time, position, accuracy and altitude as in `Point`, and:
 

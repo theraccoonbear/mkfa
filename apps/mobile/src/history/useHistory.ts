@@ -6,6 +6,8 @@ interface History {
   readonly list?: readonly FinishedRecording[];
   /** Whether a recording is running, paused or interrupted. */
   readonly unfinished?: boolean;
+  /** Whether earlier recordings are in a damaged file that is kept. */
+  readonly damaged?: boolean;
   readonly failed?: boolean;
 }
 
@@ -37,9 +39,10 @@ export function useHistory(source: Recordings, active: boolean): History {
       let list: readonly FinishedRecording[];
       try {
         list = await source.finished();
-        const unfinished =
-          source === recorder && recorder.available && (await recorder.state()).status !== 'idle';
-        if (!stopped) setHistory({ list, unfinished });
+        const state =
+          source === recorder && recorder.available ? await recorder.state() : undefined;
+        const unfinished = state !== undefined && state.status !== 'idle';
+        if (!stopped) setHistory({ list, unfinished, damaged: !!state?.damagedFiles });
       } catch {
         if (!stopped) setHistory({ failed: true });
         return;
