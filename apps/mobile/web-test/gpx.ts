@@ -154,7 +154,7 @@ export async function checkGpx({ page, press, becomes, look }: Tools): Promise<v
   await press('Add to recordings');
   await becomes(text('Not on foot: 1'), true, 'the ride has a line of its own');
   await becomes(text('is not in the numbers on foot'), true, 'and a card says so');
-  await size(390, 844);
+  await becomes(`document.querySelector('canvas') !== null`, true, 'there is a map');
   // Its dark edges: the symbols at the ends have 189 px² of that colour.
   for (let tries = 0; ; tries++) {
     const { parcel } = await look('web-test-ride', true);
@@ -162,7 +162,6 @@ export async function checkGpx({ page, press, becomes, look }: Tools): Promise<v
     assert.ok(tries < 40, `the ride is on the map: ${parcel}`);
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  await size(800, 600);
   await press('Delete recording');
   await press('Delete');
 
