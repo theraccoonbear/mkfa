@@ -6,7 +6,7 @@ import geodesic from 'geographiclib-geodesic';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   adb,
@@ -157,6 +157,18 @@ await writeFile(
 await adb('push', trackFile, DEVICE_TRACK);
 await shell(`chmod 644 ${DEVICE_TRACK}`);
 await adb('logcat', '-G', '16M');
+
+/** A recording that a failed test leaves running would make the tests after it fail too. */
+afterEach(async (context) => {
+  if (!('passed' in context) || context.passed) return;
+  await airplane(false);
+  const running = await query('SELECT id FROM recording WHERE ended_at IS NULL');
+  if (running.length === 0) return;
+  await shell(`am force-stop ${APP}`);
+  await open();
+  await tap('Stop');
+  await see('Start');
+});
 
 test('the store on the SQLite of the device', async () => {
   await instrument('RecordingStoreTest');
@@ -369,7 +381,8 @@ test('a recording is drawn in airplane mode, and the map appears when there is a
     await reachTiles();
     const box = await drawn('the route on the map', true, 150);
     for (const side of ['left', 'top', 'right', 'bottom'] as const) {
-      assert(Math.abs(box[side] - alone[side]) <= 3, 'the route stays where it was');
+      const moved = `${JSON.stringify(alone)} to ${JSON.stringify(box)}`;
+      assert(Math.abs(box[side] - alone[side]) <= 3, `the route stays where it was: ${moved}`);
     }
     await see('Data from OpenStreetMap');
     // MapLibre itself loads the style, and keeps it, only at the start.
