@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { Fix, Recorder, Recording, RecorderState } from '../modules/recorder';
+import { choose } from '../src/history/choice';
 import { follow, stopFollowing } from '../src/follow/followed';
 import { RecordingScreen } from '../src/history/RecordingScreen';
 import { RecordScreen } from '../src/record/RecordScreen';
 import { setUnits } from '../src/units';
+import { both, ride } from './ride';
 import { T0, walk } from './walk';
 
 const mockData = new Map<string, { coordinates?: unknown[] }>();
@@ -59,7 +61,9 @@ const CURRENT: Recording = {
 let recordings: Recording[];
 let state: RecorderState;
 let walked: Fix[];
-const routeFixes = walk(0, 101).map((fix) => ({ ...fix, time: fix.time - DAY }));
+const dayBefore = (fixes: readonly Fix[]) => fixes.map((fix) => ({ ...fix, time: fix.time - DAY }));
+const straight = dayBefore(walk(0, 101));
+let routeFixes = straight;
 const mockRecorder = {
   available: true,
   access: async () => ({
@@ -101,6 +105,8 @@ beforeEach(() => {
   recordings = [ROUTE];
   state = { status: 'recording', recording: CURRENT };
   walked = [];
+  routeFixes = straight;
+  choose(ROUTE, undefined);
 });
 afterEach(() => jest.useRealTimers());
 
@@ -186,6 +192,72 @@ test.each([
   await show();
   expect(screen.queryByText('Stop following')).toBeNull();
   expect(screen.queryByText('Reading the route…')).toBeNull();
+});
+
+describe('of a recording that was not all on foot', () => {
+  const open = async () => {
+    await render(
+      <RecordingScreen source={mockRecorder} id={7} follow={follow} back={() => undefined} />,
+    );
+    await tick(3000);
+    expect(screen.getByText('Delete recording')).toBeTruthy();
+  };
+  const offered = () => screen.queryAllByText(/^Follow /).length;
+  const REFUSED = /^That route is not followed: its recording is shown as recorded/;
+
+  test('only what was on foot is followed', async () => {
+    stopFollowing();
+    state = { status: 'idle' };
+    routeFixes = dayBefore(both);
+    await open();
+    expect(screen.queryByText('Follow this route')).toBeNull();
+    await press('Follow the part on foot');
+    await screen.unmount();
+    await show();
+    await tick(3000);
+    const [line] = screen.getAllByText(/^Route of [\d.]+ km$/);
+    const length = Number(/[\d.]+/.exec(String(line?.props['children']))?.[0]);
+    // 15 minutes at 1.4 m/s, and a boundary within a minute of that.
+    expect(Math.abs(length - 1.26)).toBeLessThanOrEqual(0.084 + 0.02);
+    expect(mockData.get('followed')?.coordinates).toHaveLength(1);
+  });
+
+  test('a drive is not offered', async () => {
+    routeFixes = dayBefore(ride(600));
+    await open();
+    expect(offered()).toBe(0);
+  });
+
+  test('a drive that was chosen before is not followed, and it says so', async () => {
+    routeFixes = dayBefore(ride(600));
+    follow(ROUTE);
+    await show();
+    expect(screen.getByText(REFUSED)).toBeTruthy();
+    expect(screen.queryByText('Stop following')).toBeNull();
+    expect(mockSettings.get('followed-route')).toBe('');
+  });
+
+  test('what the user says of it counts at once', async () => {
+    follow(ROUTE);
+    await show();
+    expect(screen.getByText('Stop following')).toBeTruthy();
+    await screen.unmount();
+    await open();
+    expect(offered()).toBe(1);
+    await press('Show as recorded');
+    expect(offered()).toBe(0);
+    await screen.unmount();
+    await show();
+    expect(screen.getByText(REFUSED)).toBeTruthy();
+    await screen.unmount();
+    await open();
+    await press('Undo this choice');
+    await press('Follow this route');
+    await screen.unmount();
+    await show();
+    expect(screen.queryByText(REFUSED)).toBeNull();
+    expect(screen.getByText('Stop following')).toBeTruthy();
+  });
 });
 
 test('nothing can be followed where nothing can be recorded', async () => {

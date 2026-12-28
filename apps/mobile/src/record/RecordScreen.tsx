@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { recorder, type Access, type Fix } from '../../modules/recorder';
@@ -8,7 +8,11 @@ import { stopFollowing, useFollowed } from '../follow/followed';
 import { FollowLine } from '../follow/FollowLine';
 import { useProgress } from '../follow/useProgress';
 import { formatRadius } from '../format';
+import { AsRecordedCard } from '../history/AsRecorded';
+import { RidesCard, RidesPanel } from '../history/Rides';
 import { summarize } from '../history/summary';
+import { UnreliableNotice } from '../history/UnreliableNotice';
+import { linesOf } from '../history/view';
 import { ParcelLine, useParcelHere } from '../land/ParcelHere';
 import { Numbers } from '../Numbers';
 import { TrackMap } from '../RouteMap';
@@ -21,6 +25,7 @@ import { elapsedMs } from './elapsed';
 import type { Shown } from './read';
 import { RecordingUnavailable } from './RecordingUnavailable';
 import { beforeStart, cutOffBy, explanations, failure, notSaved } from './texts';
+import { useFinished } from './useFinished';
 import { useRecording } from './useRecording';
 import { colours } from '../colours';
 
@@ -44,7 +49,9 @@ function Recorder({ openRecordings, openMap }: Ways) {
   const insets = useSafeAreaInsets();
   const units = useUnits();
   const { state, shown, now, failed, act, show } = useRecording();
-  const { choice, followed } = useFollowed(recorder);
+  const { view, pending } = useFinished(recorder, shown);
+  const lines = useMemo(() => view && linesOf(view), [view]);
+  const { choice, followed, refused } = useFollowed(recorder);
   const progress = useProgress(followed?.route, shown);
   const [blocked, setBlocked] = useState<{ by: Blocker; canAskAgain: boolean }>();
   const [notice, setNotice] = useState<string>();
@@ -130,6 +137,12 @@ function Recorder({ openRecordings, openMap }: Ways) {
     running &&
       access?.notifications === false &&
       'Notifications are off, so none shows that a recording is running.',
+    pending &&
+      shown &&
+      shown.travel.fast.length > 0 &&
+      'Working out which part of this recording was on foot…',
+    refused &&
+      'That route is not followed: its recording is shown as recorded, and only a route on foot can be followed.',
     blocked && explanations[blocked.by],
     notice,
   ].filter((message) => typeof message === 'string');
@@ -138,19 +151,30 @@ function Recorder({ openRecordings, openMap }: Ways) {
     <View style={styles.screen}>
       <View style={styles.map}>
         <TrackMap
-          stretches={shown?.track.stretches ?? []}
-          live={status !== 'idle'}
+          stretches={lines?.stretches ?? shown?.track.stretches ?? []}
+          rides={lines?.rides}
+          // The map is fitted once, so it waits until all that it will show is known.
+          live={status !== 'idle' || pending}
           id={shown?.recording.id}
           parcels={parcel.outlines}
           followed={followed?.stretches ?? NOTHING}
           above={
             <View style={{ paddingTop: insets.top + 12 }} pointerEvents="box-none">
               {shown && (
-                <Numbers
-                  distance={shown.track.distance}
-                  duration={elapsedMs(shown.recording, running ? now : (shown.last?.time ?? 0))}
-                  style={styles.numbers}
-                />
+                <View style={styles.numbers}>
+                  {view && view.kind !== 'onFoot' && (
+                    <Text style={styles.of}>
+                      {view.kind === 'partOnFoot' ? 'On foot' : 'As recorded'}
+                    </Text>
+                  )}
+                  <Numbers
+                    distance={(view ?? shown).track.distance}
+                    duration={
+                      view?.duration ??
+                      elapsedMs(shown.recording, running ? now : (shown.last?.time ?? 0))
+                    }
+                  />
+                </View>
               )}
             </View>
           }
@@ -178,6 +202,16 @@ function Recorder({ openRecordings, openMap }: Ways) {
         ]}
       >
         <View style={styles.messages}>
+          {shown && view?.kind === 'notOnFoot' && (
+            <AsRecordedCard travel={shown.travel} chosen={false} />
+          )}
+          {view?.kind === 'partOnFoot' && (
+            <>
+              <RidesCard rides={view.rides} />
+              <RidesPanel rides={view.rides} />
+            </>
+          )}
+          {view?.kind === 'unreliable' && <UnreliableNotice />}
           {choice && !blocked && <FollowLine followed={followed} progress={progress} />}
           {messages.map((message) => (
             <Text key={message} style={[styles.message, message === damagedText && styles.notice]}>
@@ -266,6 +300,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: colours.white,
   },
+  of: { color: colours.nearBlack, fontSize: 14, textAlign: 'center' },
   attribution: { alignItems: 'flex-end' },
   below: { flexGrow: 0, backgroundColor: colours.white },
   panel: { gap: 12, paddingTop: 12 },

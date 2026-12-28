@@ -13,11 +13,17 @@ import { addInTurns } from '../record/judge';
 import { extendJudged, maxGapOf, type Shown } from '../record/read';
 import type { Choice } from './choice';
 
+/** All that is needed of the recordings: a file has fixes before it is one of them. */
+type Source = Pick<Recordings, 'fixes'>;
+
 /**
  * How a finished recording is shown (ADR-1168): after KFA as a whole or in its parts on foot, or as
  * received since it was not made on foot, the user wants it so, or no route is reliable (ADR-1178).
  */
 export type Kind = 'onFoot' | 'partOnFoot' | 'notOnFoot' | 'asRecorded' | 'unreliable';
+
+/** Whether there is a route on foot, so that it has statistics and can be followed. */
+export const isOnFoot = (kind: Kind | undefined) => kind === 'onFoot' || kind === 'partOnFoot';
 
 /** The choice of the user is before what was found. */
 export function kindOf(
@@ -72,7 +78,7 @@ const joined = (parts: readonly Part<Fix>[]): Track<Fix> => ({
  * ride is known only when all of them have been read. Undefined once `stopped` says so.
  */
 export async function divide(
-  source: Recordings,
+  source: Source,
   recording: Recording,
   { fast }: Travel,
   stopped = () => false,
@@ -126,7 +132,7 @@ export async function divide(
 
 /** What to show of a recording that has been read, and by the `choice` of the user. Undefined once `stopped` says so. */
 export async function viewOf(
-  source: Recordings,
+  source: Source,
   shown: Shown,
   choice: Choice | undefined,
   stopped = () => false,
@@ -147,4 +153,13 @@ export async function viewOf(
     times: [[-Infinity, Infinity]],
     rides: [],
   };
+}
+
+/** Its lines in the order of their times, and those of them that are rides. */
+export function linesOf(view: View, asReceived = false) {
+  const rides = view.rides.flatMap(({ track }) => track.stretches);
+  const route = (asReceived ? view.received : view.track).stretches;
+  if (rides.length === 0) return { stretches: route, rides };
+  const stretches = [...route, ...rides].sort((a, b) => (a[0]?.time ?? 0) - (b[0]?.time ?? 0));
+  return { stretches, rides };
 }

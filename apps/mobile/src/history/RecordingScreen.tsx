@@ -23,8 +23,9 @@ import { StatisticsPanel, Title } from './StatisticsPanel';
 import { UnreliableNotice } from './UnreliableNotice';
 import { endsOnLine, useBreaks } from './useBreaks';
 import { useStatistics } from './useStatistics';
-import { type View as RecordingView, viewOf } from './view';
+import { isOnFoot, linesOf, type View as RecordingView, viewOf } from './view';
 import { colours } from '../colours';
+import { reconsider } from '../follow/followed';
 
 /** One finished recording on the map, with its statistics. */
 export function RecordingScreen({
@@ -52,18 +53,16 @@ export function RecordingScreen({
   const [asReceived, setAsReceived] = useState(false);
   const kind = view?.kind;
   const inParts = kind === 'partOnFoot';
-  const onFoot = inParts || kind === 'onFoot';
+  const onFoot = isOnFoot(kind);
   // One card at most: that of ADR-1168, or the notice of ADR-1178.
   const asRecorded = kind === 'notOnFoot' || kind === 'asRecorded';
   // Those are for a route on foot, and a drive would ask for the ground along all of its way.
   const statistics = useStatistics(onFoot ? view : undefined);
   const breaks = useBreaks(source, shown, view?.times);
-  const rides = useMemo(() => view?.rides.flatMap(({ track }) => track.stretches), [view]);
-  const stretches = useMemo(() => {
-    const route = (asReceived ? view?.received : view?.track)?.stretches ?? [];
-    if (!rides || rides.length === 0) return route;
-    return [...route, ...rides].sort((a, b) => (a[0]?.time ?? 0) - (b[0]?.time ?? 0));
-  }, [view, rides, asReceived]);
+  const { stretches, rides } = useMemo(
+    () => (view ? linesOf(view, asReceived) : { stretches: [], rides: [] }),
+    [view, asReceived],
+  );
   const gapEnds = useMemo(() => endsOnLine(breaks.listed, stretches), [breaks.listed, stretches]);
 
   useEffect(() => {
@@ -107,6 +106,7 @@ export function RecordingScreen({
   const decide = (next: Choice | undefined) => {
     if (!shown) return;
     choose(shown.recording, next);
+    reconsider(shown.recording);
     setChoice(next);
     setAsReceived(false);
   };
@@ -230,8 +230,11 @@ export function RecordingScreen({
                 </>
               ) : (
                 <>
-                  {follow && !shown.unreliable && shown.fixes > 0 && (
-                    <Button label="Follow this route" onPress={() => follow(shown.recording)} />
+                  {follow && view && onFoot && view.fixes > 0 && (
+                    <Button
+                      label={inParts ? 'Follow the part on foot' : 'Follow this route'}
+                      onPress={() => follow(shown.recording)}
+                    />
                   )}
                   {view && view.fixes > 0 && (
                     <ChoiceButtons kind={view.kind} choice={choice} decide={decide} />

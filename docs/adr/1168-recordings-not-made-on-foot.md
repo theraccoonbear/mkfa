@@ -1,7 +1,7 @@
 # ADR-1168: A recording that was not made on foot is shown as recorded, without KFA
 
-- **Status:** Accepted; steps 1 and 2 of #168, whole recordings and those with a part on foot
-- **Date:** 2026-12-27, parts on foot on 2026-12-28
+- **Status:** Accepted; steps 1 to 3 of #168: whole recordings, those with a part on foot, and files, following and the screen after Stop
+- **Date:** 2026-12-27, parts on foot and step 3 on 2026-12-28
 
 ## Context
 
@@ -49,6 +49,12 @@ This replaces what ADR-1074 says about rides. Its limit to foot travel stays, an
 
 **The list** says "The part on foot", "Not on foot" or "As recorded" below the numbers that are not those of a whole recording after KFA.
 
+**The preview of a GPX file** shows each recording as it will be shown once it is added, by the same functions, so a file of a drive has its whole way. A file can have up to 100 tracks, each a recording of its own. Their numbers are added up, and one that was not made on foot is then a ride beside the others. All rides together have one line of text.
+
+**Following a route** (ADR-1119) is offered for what was on foot only, and the button then says "Follow the part on foot". A recording without a part on foot has no such button, nor has one without a reliable route (ADR-1178), nor one that the user wants as recorded: for that there is no route on foot, and "Undo this choice" brings it back. One of those that was chosen before is not followed any more, and the record screen says why. What the user says of a followed recording counts at once.
+
+**Just after Stop** the record screen shows the recording in the same way: the card, the numbers on foot under the words "On foot", and the ride in its own line. A drive has the words "As recorded" above its numbers. The map is fitted once that is known. For a long recording with a ride this takes a moment, and the screen says so. While recording nothing changes: a stretch is known to be fast only after 2 minutes, and nothing is claimed before the recording is finished.
+
 **The stored fixes and the files stay as they are.** The limits are among `JUDGEMENT_SETTINGS`, so the summaries are calculated again once. They are so again for the parts on foot.
 
 ## Result
@@ -89,7 +95,7 @@ Without measured speeds the boundaries are up to 26 s off, and the numbers on fo
 
 ## What it cannot do
 
-- **A ride begins where it is fast.** Slow travel before that, on a car park or a rough road, is counted as on foot, up to 13.4 mph for as long as it lasts: see the 10 minutes at 10 mph above. Where exactly somebody got into a car is not known, and nothing says so.
+- **A ride begins where it is fast.** Slow travel before that, on a car park or a rough road, is counted as on foot, up to 13.4 mph for as long as it lasts: see the 10 minutes at 10 mph above. Where exactly somebody got into a car is not known, and nothing says so. #190 proposes to look back from a ride.
 - **A ride of less than 2 minutes**, or of less than 10 without measured speeds, is not known. KFA mostly leaves its fixes out, as before.
 
 - **The measured speed is simulated here.** Whether it stays low on real phones while the positions slide has to be checked by hand. If it follows the positions, a bad walk could be taken for a drive.
@@ -100,7 +106,9 @@ Without measured speeds the boundaries are up to 26 s off, and the numbers on fo
 
 ## Consequences
 
-- The record screen, also just after Stop, still uses the judged route of the whole recording: a ride is decided on the finished recording. The preview of a GPX file and following a route do too (step 3 of #168).
+- While recording, the record screen still uses the judged route of the whole recording. So a drive has a distance near 0 until Stop, and its real one after that.
+- A followed route with a ride in it has parts that are not joined. The distance left counts only those on foot, and after a ride it goes on where the next part begins (ADR-1119: gaps are not counted).
+- The preview of a file with a ride takes longer, since the fixes are judged a second time.
 - The numbers in the list change once for recordings with a walk and a ride: the duration is now that on foot.
 - Taking a choice into another installation is not possible: it is in none of the files.
 - The distance of a flight with gaps is incomplete, and the screen says so.

@@ -6,7 +6,12 @@ import { Attribution } from '../Attribution';
 import { Button } from '../Button';
 import { count, dateAndTime } from '../format';
 import { Header } from '../Header';
+import { AsRecordedCard } from '../history/AsRecorded';
+import { RidesCard, RidesPanel } from '../history/Rides';
+import { Title } from '../history/StatisticsPanel';
+import { UnreliableNotice } from '../history/UnreliableNotice';
 import { Numbers } from '../Numbers';
+import type { Ride } from '../history/view';
 import { TrackMap } from '../RouteMap';
 import { preview, Refusal, type Preview } from './convert';
 import type { GpxFile } from './limits';
@@ -71,10 +76,14 @@ export function ImportScreen({
   };
 
   const recordings = found?.recordings.length ?? 0;
+  const inParts = found?.kind === 'partOnFoot';
   const notes = found
     ? [
         `${count(found.points, 'point')}, from ${dateAndTime(found.startedAt)} to ${dateAndTime(found.endedAt)}.`,
         recordings > 1 && `The file has ${recordings} tracks. Each becomes a recording.`,
+        found.unreliable > 0 &&
+          recordings > 1 &&
+          `No reliable route could be worked out for ${count(found.unreliable, 'track')}, so the points are shown as recorded.`,
         found.withoutTime > 0 &&
           `Left out, because the time is missing: ${count(found.withoutTime, 'point')}.`,
         found.backwards > 0 && `The time goes back ${count(found.backwards, 'time')} in the file.`,
@@ -95,6 +104,7 @@ export function ImportScreen({
               <TrackMap
                 key={String(beside)}
                 stretches={found.stretches}
+                rides={found.rideLines}
                 live={false}
                 id={undefined}
                 padding={{ top: 24, right: 24, bottom: 24 + 24 * fontScale, left: 24 }}
@@ -116,7 +126,16 @@ export function ImportScreen({
             },
           ]}
         >
+          {found?.kind === 'notOnFoot' && <AsRecordedCard travel={found.travel} chosen={false} />}
+          {found?.kind === 'unreliable' && recordings === 1 && <UnreliableNotice />}
+          {inParts && (
+            <>
+              <RidesCard rides={found.rides} of={recordings > 1 ? 'file' : 'recording'} />
+              <Title>On foot</Title>
+            </>
+          )}
           {found && <Numbers distance={found.distance} duration={found.duration} />}
+          {inParts && <RidesPanel rides={[total(found.rides)]} />}
           {notes.map((note) => (
             <Text key={note} style={styles.text}>
               {note}
@@ -150,6 +169,15 @@ export function ImportScreen({
     </View>
   );
 }
+
+/** One line for all of them: a file can have a hundred. */
+const total = (rides: readonly Ride[]): Ride => ({
+  track: {
+    stretches: [],
+    distance: rides.reduce((sum, { track }) => sum + track.distance, 0),
+  },
+  duration: rides.reduce((sum, { duration }) => sum + duration, 0),
+});
 
 const IN_MEMORY =
   Platform.OS === 'web'
