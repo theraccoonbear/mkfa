@@ -544,7 +544,7 @@ test('a gap, battery saver and location switched off are noted with the app clos
   );
   await shell('cmd location set-location-enabled false');
   await noted('location switched off', ({ kind }) => kind === 'locationOff');
-  // The fixes are fed faster than they were made: the app has to miss them for 5 s of its own time.
+  // The time of the track jumps ahead, but a gap is noted after 5 s of the phone's own time.
   await noted(
     'the gap without location',
     ({ kind, value }) => kind === 'noFix' && value['lastFix'] === track[344]?.time,
@@ -564,14 +564,34 @@ test('a gap, battery saver and location switched off are noted with the app clos
   await tap('Stop');
   await see('Start');
   const stored = await storedEvents();
-  await tap('Recordings');
-  await tap('.*, (.* kilometres, .*|distance not calculated yet)');
+  const openNewest = async () => {
+    await tap('Recordings');
+    await tap('.*, (.* kilometres, .*|distance not calculated yet)');
+  };
+  await openNewest();
   await see('No position received, .*, for 16 seconds\\. .*');
-  await see(
-    'No position received, .*, for 21 seconds\\. Location was switched off at .* and on again at .*',
-  );
-  await read('Without a position for 37 seconds in all: .*');
+  const switchedOff =
+    'No position received, .*, for 21 seconds\\. Location was switched off at .* and on again at .*';
+  await see(switchedOff);
+  await see('Without a position for 37 seconds in all: .*');
+  // The list goes on below the edge of the screen.
+  const scroll = () => shell('input swipe 360 1200 360 800 500');
+  await scroll();
   await screenshot('gaps');
+  try {
+    await shell('settings put system font_scale 2.0');
+    await shell(`am force-stop ${APP}`);
+    await open();
+    await openNewest();
+    await see(switchedOff);
+    await scroll();
+    await screenshot('gaps-large-text');
+  } finally {
+    await shell('settings put system font_scale 1.0');
+    await shell(`am force-stop ${APP}`);
+    await open();
+  }
+  await openNewest();
   await tap('Share raw data');
   await see('The file will contain:');
   await see('• what can explain gaps, with times: .*');
