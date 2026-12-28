@@ -1,6 +1,6 @@
 # ADR-1041: Statistics are calculated when a recording is opened, and the profile is drawn with plain views
 
-- **Status:** Accepted; elevations are those of the ground by ADR-1110; gaps and pauses are listed by ADR-1160; a recording not made on foot has other numbers by ADR-1168
+- **Status:** Accepted; elevations are those of the ground by ADR-1110; gaps and pauses are listed by ADR-1160; a recording not made on foot, or only in part, has other numbers by ADR-1168
 - **Date:** 2026-12-25
 
 ## Context

@@ -226,7 +226,7 @@ test('a drive is listed and drawn as it was received', async () => {
   stored = [{ ...recorded(1, 60), fixes: drive }];
   const before = JSON.stringify(drive);
   await openList();
-  await press(/6\.00 kilometres, 5 minutes$/);
+  await press(/6\.00 kilometres, 5 minutes, not on foot$/);
   expect(mockLines.get('track-1-0-0')).toEqual(drive.map(({ lat, lon }) => [lon, lat]));
   expect(mockLines.has('leftOut')).toBe(false);
   expect(screen.queryByRole('switch', { name: 'Show the points as received' })).toBeNull();

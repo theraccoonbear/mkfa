@@ -24,12 +24,12 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1032](1032-the-route-without-the-map.md) | Accepted; a kept map comes before the plain style, by ADR-1114 | Without the tile server the route is drawn on a style of the app's own |
 | [1036](1036-egm2008-on-a-20-minute-grid.md) | Accepted | Sea level from EGM2008 on a 20' grid that ships with the app |
 | [1040](1040-history-of-recordings.md) | Accepted; the first screen on Android changed by ADR-1094 | The list reads stored summaries, TypeScript calculates them, and screens have parents instead of a navigation library |
-| [1041](1041-statistics-of-a-recording.md) | Accepted; elevations are those of the ground by ADR-1110; gaps and pauses are listed by ADR-1160; a recording not made on foot has other numbers by ADR-1168 | Statistics are calculated when a recording is opened, and the profile is drawn with plain views |
+| [1041](1041-statistics-of-a-recording.md) | Accepted; elevations are those of the ground by ADR-1110; gaps and pauses are listed by ADR-1160; a recording not made on foot, or only in part, has other numbers by ADR-1168 | Statistics are calculated when a recording is opened, and the profile is drawn with plain views |
 | [1042](1042-gpx-files-in-the-app.md) | Accepted | GPX files are shown before they are shared or added, and an imported recording has a segment cause of its own |
 | [1043](1043-upload-and-download-of-recordings.md) | Accepted | Recordings are uploaded in numbered pieces and downloaded by a cursor per account |
 | [1058](1058-the-browser-asks-pad-us-itself.md) | Accepted; extended to the county parcels on 2026-12-25 (#69) and to the Android app by ADR-1094 | The browser build opens on a map and asks the land sources itself |
 | [1059](1059-recording-in-the-browser.md) | Accepted | The browser records while the page is open, one tab at a time, into IndexedDB |
-| [1074](1074-plausible-fixes.md) | Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25; its route is smoothed by ADR-1099; whole recordings of a ride are shown without it by ADR-1168; when no route is reliable, ADR-1178 applies | Fixes are judged by the cheapest explanation at the pace of the moment |
+| [1074](1074-plausible-fixes.md) | Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25; its route is smoothed by ADR-1099; rides are shown without it by ADR-1168; when no route is reliable, ADR-1178 applies | Fixes are judged by the cheapest explanation at the pace of the moment |
 | [1076](1076-raw-data-of-a-recording.md) | Accepted; with the events of the recorder by ADR-1159 | Raw data leave the app as one JSON file with every stored fix unchanged |
 | [1078](1078-parcel-outlines.md) | Accepted | The browser build draws the parcel that was asked about |
 | [1083](1083-the-parcel-while-recording.md) | Accepted; extended to the Android app by ADR-1094 | While recording, the browser follows the parcel around the position, once that is switched on |
@@ -43,13 +43,14 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1133](1133-minnesota-statewide-parcels.md) | Accepted on 2026-12-27 (Option 2); implemented as `mn-statewide-parcels` in #143 | A statewide Minnesota parcel compilation exists and could cover counties outside the metro |
 | [1135](1135-withheld-owner-names.md) | Accepted | A withheld owner name is a fact of its own, not an unknown one |
 | [1138](1138-brand-images.md) | Accepted | The app's PNG icons are rendered from the brand SVGs by a pinned rasteriser, and committed |
-| [1139](1139-map-symbols.md) | Accepted | Map symbols are images, except the current position, which is drawn as circles |
+| [1139](1139-map-symbols.md) | Accepted; the cone for the direction that the phone faces is a shape, by ADR-1165 | Map symbols are images, except the current position, which is drawn as circles |
 | [1146](1146-illustrations.md) | Accepted | The no-signal illustration shows only on a map with nothing drawn on it |
 | [1155](1155-parcels-loaded-as-areas.md) | Proposed | For alerts, parcels are loaded as areas of 1 km |
 | [1159](1159-events-of-the-recorder.md) | Accepted; events of recordings in a damaged file are kept by ADR-1173 | Events that can explain a gap are kept beside the recordings, in a file of their own |
 | [1160](1160-gaps-and-pauses.md) | Accepted | Gaps are listed with what was noted about them, and marked with rings |
+| [1165](1165-facing-direction.md) | Accepted; Android only so far | A cone at the position shows where the phone faces, by its compass, or nothing when that cannot be trusted |
 | [1166](1166-the-clean-up-is-named-kfa.md) | Accepted | The clean-up of the track is named KFA |
-| [1168](1168-recordings-not-made-on-foot.md) | Accepted; step 1 of #168, whole recordings | A recording that was not made on foot is shown as recorded, without KFA |
+| [1168](1168-recordings-not-made-on-foot.md) | Accepted; steps 1 and 2 of #168, whole recordings and those with a part on foot | A recording that was not made on foot is shown as recorded, without KFA |
 | [1173](1173-damaged-database.md) | Accepted | A damaged database is put aside, never deleted |
 | [1174](1174-about-screen.md) | Accepted | The About screen is opened from the list of recordings and repeats no list of its own |
 | [1178](1178-no-reliable-route.md) | Accepted | Without a reliable route a recording is shown as received, and says why |

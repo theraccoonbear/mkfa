@@ -3,9 +3,10 @@ import type { RouteStats, Track, TrackElevation } from '@mkfa/core';
 import { terrainElevation, terrainTilesAt, type TerrainTile } from '@mkfa/core/terrain';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { maxGapOf, type Shown } from '../record/read';
+import { maxGapOf } from '../record/read';
 import { nextTask } from '../turns';
 import { loadTerrain, MOST_TILES } from './terrainTiles';
+import type { View } from './view';
 
 /** So long the estimate by GPS is held back, since it is often several times too high. */
 const PATIENCE_MS = 2000;
@@ -31,21 +32,22 @@ export interface Statistics {
  * of its own, so that a long recording holds nothing up for long (ADR-1041).
  * Elevations are those of the ground, once its heights are there (ADR-1110).
  */
-export function useStatistics(shown: Shown | undefined): Statistics | undefined {
-  const [statistics, setStatistics] = useState<Statistics>();
+export function useStatistics(shown: View | undefined): Statistics | undefined {
+  const [found, setFound] = useState<{ of: View; statistics: Statistics }>();
 
   useEffect(() => {
     if (!shown) return;
     const leaving = new AbortController();
-    void calculate(shown, setStatistics, leaving.signal);
+    void calculate(shown, (statistics) => setFound({ of: shown, statistics }), leaving.signal);
     return () => leaving.abort();
   }, [shown]);
 
-  return statistics;
+  // Those of another view of the recording are not shown with this one.
+  return found?.of === shown ? found?.statistics : undefined;
 }
 
 async function calculate(
-  { recording, track }: Shown,
+  { recording, track }: View,
   show: (statistics: Statistics) => void,
   signal: AbortSignal,
 ): Promise<void> {

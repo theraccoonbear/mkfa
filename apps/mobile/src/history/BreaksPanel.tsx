@@ -22,9 +22,12 @@ const TITLES: Record<Break['kind'], string> = {
 export function BreaksPanel({
   breaks: { listed, gaps, missing, events, showAll },
   startedAt,
+  inParts,
 }: {
   breaks: Breaks;
   startedAt: number;
+  /** The duration is that on foot, and the list is that of the whole recording. */
+  inParts: boolean;
 }) {
   if (listed.length === 0) return null;
   const listedGaps = listed.filter(({ kind }) => kind === 'gap').length;
@@ -35,8 +38,14 @@ export function BreaksPanel({
       </Text>
       {missing > 0 && (
         <Text style={styles.note}>
-          Without a position for {lengthOfTime(missing)} in all: that is in the duration, but the
-          way during it is not in the distance. On the map a ring marks both ends of such a part.
+          {inParts ? 'On foot without' : 'Without'} a position for {lengthOfTime(missing)} in all:
+          that is in the duration, but the way during it is not in the distance. On the map a ring
+          marks both ends of such a part.
+        </Text>
+      )}
+      {missing === 0 && listedGaps > 0 && (
+        <Text style={styles.note}>
+          The way during a gap is in no distance. On the map a ring marks both ends of it.
         </Text>
       )}
       {listed.map((one, i) => (

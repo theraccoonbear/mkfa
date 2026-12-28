@@ -51,6 +51,25 @@ export const followedLines = [
 ] as const;
 
 /**
+ * What was not made on foot, beside the route (ADR-1168): hollow, so that it is known from that
+ * without colours. Not a dashed line, for the same reason as above.
+ */
+export const rideLines = [
+  {
+    id: 'ride-edge',
+    type: 'line',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': colours.nearBlack, 'line-width': 7 },
+  },
+  {
+    id: 'ride-middle',
+    type: 'line',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': colours.white, 'line-width': 3 },
+  },
+] as const;
+
+/**
  * The kit's symbol for the current position. Two circles, because one has a single ring. Not an
  * image: MapLibre fades images in where they are new, so one that moves would flicker (ADR-1139).
  */
@@ -69,6 +88,33 @@ export const positionCircles = [
     id: 'position',
     type: 'circle' as const,
     paint: { 'circle-radius': 5.4, 'circle-color': colours.publicLandBlue },
+  },
+] as const;
+
+/** From the middle of the position to the arc of the cone, in points of the screen. */
+export const CONE_LENGTH = 56;
+
+/**
+ * Which way the phone faces, as a cone under the position. A shape, not an image, for the same
+ * reason as the position. Its edge has to be seen on every ground, not its fill (ADR-1165).
+ */
+export const coneLayers = [
+  {
+    id: 'facing-fill',
+    type: 'fill' as const,
+    paint: { 'fill-color': colours.publicLandBlue, 'fill-opacity': 0.3 },
+  },
+  {
+    id: 'facing-edge',
+    type: 'line' as const,
+    layout: { 'line-join': 'round' },
+    paint: { 'line-color': colours.nearBlack, 'line-width': 4 },
+  },
+  {
+    id: 'facing-line',
+    type: 'line' as const,
+    layout: { 'line-join': 'round' },
+    paint: { 'line-color': colours.white, 'line-width': 2 },
   },
 ] as const;
 

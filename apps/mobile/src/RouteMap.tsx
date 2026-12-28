@@ -14,17 +14,21 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { AppState, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CentreButton } from './CentreButton';
-import { bounds, ends, toLines, toLineString, toMultiPoint } from './geo';
+import { FacingStore, useFacingNow } from './facing/useFacing';
+import { bounds, ends, metresPerPoint, sector, toLines, toLineString, toMultiPoint } from './geo';
 import { kept } from './kept/kept';
 import { keptFor, type Shown } from './kept/useKept';
 import { parcelLayers, parcelShapes } from './land/shapes';
 import { MapNotice, NoSignal, nothingIn } from './MapNotice';
 import {
+  CONE_LENGTH,
+  coneLayers,
   EXAMPLE_NOTICE_BOTTOM,
   examplePadding,
   followedLines,
   gapRing,
   positionCircles,
+  rideLines,
   routeLine,
   routePadding,
   symbolLayouts,
@@ -38,6 +42,8 @@ import { useMapStyle } from './useMapStyle';
 const CHUNK = 500;
 /** Most sources: a file from a stranger can have thousands of stretches. */
 const MAX_SOURCES = 300;
+/** The zoom that a live map begins with. */
+const LIVE_ZOOM = 15;
 
 /** URLSession would answer from its cache without a network. */
 const uncached = { headers: { 'Cache-Control': 'no-cache' } };
@@ -81,6 +87,7 @@ function middle(route: readonly LatLon[]): LatLon | undefined {
  * Another line for the same recording does not move the map.
  * Its ends are marked: while `live` the last point is the position.
  * The route that is `followed` lies under the recording, and is shown whole until that has a point.
+ * While `live` a cone at the position shows which way the phone is `facing`.
  */
 export function TrackMap({
   stretches,
@@ -92,7 +99,9 @@ export function TrackMap({
   parcels,
   corrected,
   gapEnds,
+  rides,
   followed,
+  facing,
 }: {
   stretches: readonly (readonly LatLon[])[];
   live: boolean;
@@ -103,15 +112,20 @@ export function TrackMap({
   corrected?: Corrected | undefined;
   /** Where the line ends and goes on because no position came. */
   gapEnds?: readonly LatLon[] | undefined;
+  /** Those of the stretches that were not made on foot. */
+  rides?: readonly (readonly LatLon[])[] | undefined;
   /** The parcels around the last point. */
   parcels?: readonly Outline[] | undefined;
   /** Given from the start, even if empty: layers lie in the order in which they were added. */
   followed?: readonly (readonly LatLon[])[];
+  /** Not in the browser yet. */
+  facing?: FacingStore;
 }) {
   const [moved, setMoved] = useState(false);
+  const [zoom, setZoom] = useState(LIVE_ZOOM);
   const { first, last } = ends(stretches);
   const center: [number, number] | undefined = last && [last.lon, last.lat];
-  const pieces = chunks(stretches);
+  const pieces = chunks(rides ? stretches.filter((one) => !rides.includes(one)) : stretches);
   const ahead = useMemo(
     () => followed && followed.length > 0 && bounds(followed.flat()),
     [followed],
@@ -129,6 +143,7 @@ export function TrackMap({
     <>
       <BaseMap
         onMove={() => setMoved(true)}
+        onRegionDidChange={({ nativeEvent }) => setZoom(Math.round(nativeEvent.zoom * 10) / 10)}
         noticeTop={noticeTop}
         above={over}
         centre={live ? (last ?? middle(followed?.flat() ?? [])) : middle(stretches.flat())}
@@ -141,7 +156,7 @@ export function TrackMap({
           (live ? (
             <Camera
               key={`live-${id}`}
-              initialViewState={{ center, zoom: 15 }}
+              initialViewState={{ center, zoom: LIVE_ZOOM }}
               {...(!moved && { center, duration: 500 })}
             />
           ) : (
@@ -153,6 +168,13 @@ export function TrackMap({
         <Images images={SYMBOL_PNGS} />
         {(live || followed) && <Parcels parcels={parcels} />}
         {followed && <FollowedLine stretches={followed} />}
+        {rides && rides.length > 0 && (
+          <GeoJSONSource id="rides" data={toLines(rides)}>
+            {rideLines.map((layer, i) => (
+              <Layer key={layer.id} beforeId={rideLines[i + 1]?.id ?? 'gap-ends'} {...layer} />
+            ))}
+          </GeoJSONSource>
+        )}
         {pieces.length > MAX_SOURCES ? (
           <GeoJSONSource
             id={`track-${id}`}
@@ -199,13 +221,14 @@ export function TrackMap({
         <GeoJSONSource id="first" data={toMultiPoint(first ? [first] : [])}>
           <Layer id="route-start" type="symbol" layout={symbolLayouts.start} />
         </GeoJSONSource>
+        {live && <Cone facing={facing ?? NOWHERE} place={last} zoom={zoom} />}
         {center && (
           <GeoJSONSource id="last" data={{ type: 'Point', coordinates: center }}>
             {live ? (
               positionCircles.map((layer, i) => (
                 <Layer
                   key={layer.id}
-                  afterId={positionCircles[i - 1]?.id ?? 'route-start'}
+                  afterId={positionCircles[i - 1]?.id ?? 'facing-line'}
                   {...layer}
                 />
               ))
@@ -325,6 +348,33 @@ export function BaseMap({
         </View>
       )}
     </>
+  );
+}
+
+const NOWHERE = new FacingStore();
+
+/** On the map even when it is empty: the position lies on it. */
+function Cone({
+  facing,
+  place,
+  zoom,
+}: {
+  facing: FacingStore;
+  place: LatLon | undefined;
+  zoom: number;
+}) {
+  const now = useFacingNow(facing);
+  const shape = useMemo((): GeoJSON.GeoJSON => {
+    if (!place || now?.state !== 'known') return { type: 'FeatureCollection', features: [] };
+    const metres = CONE_LENGTH * metresPerPoint(place.lat, zoom);
+    return sector(place, now.bearing, now.width, metres);
+  }, [place, now, zoom]);
+  return (
+    <GeoJSONSource id="facing" data={shape}>
+      {coneLayers.map((layer, i) => (
+        <Layer key={layer.id} afterId={coneLayers[i - 1]?.id ?? 'route-start'} {...layer} />
+      ))}
+    </GeoJSONSource>
   );
 }
 

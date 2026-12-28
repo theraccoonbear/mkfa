@@ -12,6 +12,19 @@ export function elapsedMs({ segments, endedAt }: Recording, now: number): number
   }, 0);
 }
 
+/** The same between two times of a finished recording. */
+export function elapsedBetween(recording: Recording, from: number, to: number): number {
+  const segments = recording.segments.map((segment, i, all) => {
+    const end = segment.endedAt ?? all[i + 1]?.startedAt ?? recording.endedAt ?? segment.startedAt;
+    return {
+      ...segment,
+      startedAt: Math.max(segment.startedAt, from),
+      endedAt: Math.min(end, to),
+    };
+  });
+  return elapsedMs({ ...recording, segments }, to);
+}
+
 export function formatDuration(ms: number): string {
   const seconds = Math.floor(ms / 1000);
   const two = (n: number) => String(n).padStart(2, '0');

@@ -1,7 +1,9 @@
 export { breaksOf, type Break } from './breaks.ts';
 export * from './distance.ts';
+export { DividedRoute, type Part } from './divided-route.ts';
 export * from './elevation.ts';
 export { loadGeoid, type Geoid } from './geoid.ts';
+export * from './facing.ts';
 export { FollowedRoute, OFF_ROUTE, RouteFollower, type Progress } from './follow.ts';
 export * from './gpx-recording.ts';
 export * from './gpx.ts';
