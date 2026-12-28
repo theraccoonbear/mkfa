@@ -14,6 +14,7 @@ import type { Format } from '../gpx/limits';
 import { SharePanel } from '../gpx/SharePanel';
 import { TrackMap } from '../RouteMap';
 import { UnitsSwitch } from '../UnitsSwitch';
+import { AsRecordedCard, AsRecordedPanel } from './AsRecorded';
 import { ExamplesNotice } from './ExamplesNotice';
 import { ReceivedSwitch } from './ReceivedSwitch';
 import { StatisticsPanel } from './StatisticsPanel';
@@ -41,7 +42,9 @@ export function RecordingScreen({
   const [asking, setAsking] = useState(false);
   const [sharing, setSharing] = useState<Format>();
   const [asReceived, setAsReceived] = useState(false);
-  const statistics = useStatistics(shown);
+  const notOnFoot = shown?.travel.notOnFoot ?? false;
+  // Those are for a route on foot, and a drive would ask for the ground along all of its way.
+  const statistics = useStatistics(notOnFoot ? undefined : shown);
   const duration = shown ? elapsedMs(shown.recording, shown.recording.endedAt ?? 0) : 0;
 
   useEffect(() => {
@@ -85,7 +88,7 @@ export function RecordingScreen({
               <TrackMap
                 // Fits the route again when the screen is turned.
                 key={String(beside)}
-                stretches={(asReceived ? shown.received : shown.track).stretches}
+                stretches={(asReceived || notOnFoot ? shown.received : shown.track).stretches}
                 corrected={asReceived ? shown : undefined}
                 live={false}
                 id={id}
@@ -115,16 +118,26 @@ export function RecordingScreen({
             },
           ]}
         >
+          {shown && notOnFoot && !asking && !sharing && <AsRecordedCard travel={shown.travel} />}
           {/* They make room for the question, so that its buttons are seen with large text too. */}
           {shown && !((asking || sharing) && beside) && (
-            <Numbers distance={shown.track.distance} duration={duration} />
+            <Numbers
+              distance={(notOnFoot ? shown.received : shown.track).distance}
+              duration={duration}
+            />
           )}
-          {shown && shown.fixes > 0 && !asking && !sharing && (
+          {shown && !notOnFoot && shown.fixes > 0 && !asking && !sharing && (
             <ReceivedSwitch shown={shown} on={asReceived} change={setAsReceived} />
           )}
           {shown && statistics && !asking && !sharing && (
             <>
               <StatisticsPanel track={shown.track} duration={duration} statistics={statistics} />
+              <UnitsSwitch />
+            </>
+          )}
+          {shown && notOnFoot && !asking && !sharing && (
+            <>
+              <AsRecordedPanel track={shown.received} duration={duration} />
               <UnitsSwitch />
             </>
           )}

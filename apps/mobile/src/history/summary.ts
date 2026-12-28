@@ -1,19 +1,21 @@
 import {
   EMPTY_TRACK,
+  extendTrack,
   JudgedRoute,
   JUDGEMENT_SETTINGS,
-  type JudgedPart,
+  type SegmentedPoint,
   type Track,
+  TravelFinder,
 } from '@mkfa/core';
 import type { Recording, Recordings, Summary } from '../../modules/recorder';
 import { elapsedMs } from '../record/elapsed';
 import { addInTurns } from '../record/judge';
-import { extendJudged, maxGapOf } from '../record/read';
+import { maxGapOf } from '../record/read';
 import { PROBE, probeFixes } from './probe';
 
 /** The distance goes on from the last point, so no more of a long recording is held in memory. */
-function measure(track: Track, { points }: JudgedPart): Track {
-  const { stretches, distance } = extendJudged(track, points);
+function measure(track: Track, points: readonly SegmentedPoint[], maxGap = Infinity): Track {
+  const { stretches, distance } = extendTrack(track, points, maxGap);
   const last = stretches.at(-1)?.at(-1);
   return { stretches: last ? [[last]] : [], distance };
 }
@@ -31,8 +33,8 @@ const numbers = (recording: Recording, track: Track): Omit<Summary, 'version'> =
  */
 function summaryVersion(): string {
   const route = new JudgedRoute();
-  const final = measure(EMPTY_TRACK, route.add(probeFixes()));
-  const { distance, duration } = numbers(PROBE, measure(final, route.provisional()));
+  const final = measure(EMPTY_TRACK, route.add(probeFixes()).points);
+  const { distance, duration } = numbers(PROBE, measure(final, route.provisional().points));
   return [2, distance.toFixed(3), duration, ...JUDGEMENT_SETTINGS].join(':');
 }
 
@@ -49,15 +51,21 @@ export async function summarize(
   const recording = await source.find(id);
   if (!recording) return undefined;
   const route = new JudgedRoute(maxGapOf(recording));
+  const finder = new TravelFinder();
   let track: Track = EMPTY_TRACK;
+  let received: Track = EMPTY_TRACK;
   for (let after = 0; !stopped();) {
     const fixes = await source.fixes(id, after);
     const last = fixes.at(-1);
     if (!last) {
-      track = measure(track, route.provisional());
-      return { version: currentVersion(), ...numbers(recording, track) };
+      track = measure(track, route.provisional().points);
+      // What was not made on foot is shown as received (ADR-1168).
+      const shown = finder.travel().notOnFoot ? received : track;
+      return { version: currentVersion(), ...numbers(recording, shown) };
     }
-    track = measure(track, await addInTurns(route, fixes));
+    track = measure(track, (await addInTurns(route, fixes)).points);
+    received = measure(received, fixes, maxGapOf(recording));
+    finder.add(fixes);
     after = last.id;
   }
   return undefined;

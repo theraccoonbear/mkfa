@@ -207,6 +207,94 @@ test('the statistics and the units make room for sharing', async () => {
   read('Miles');
 });
 
+describe('a recording that was not made on foot', () => {
+  const MPH = 0.44704;
+  /** A fix a second at this speed, as the receiver measures it too. */
+  const ride = (mph: number, seconds: number) =>
+    walk(0, seconds + 1, 1, 1, mph * MPH).map((fix) => ({ ...fix, speed: mph * MPH }));
+  const JOKE =
+    'Either you were hiking with a jetpack or you got caught in a tornado. KFA not possible.';
+
+  test('a drive has its whole distance, the playful card and no numbers for a walk', async () => {
+    setUnits('mi');
+    jest.mocked(globalThis.fetch).mockClear();
+    await open(
+      ride(50, 1200).map((fix) => ({ ...fix, altitude: 300 })),
+      1200,
+    );
+    read(JOKE);
+    read(
+      'This recording is too fast for walking, so it is shown as recorded. KFA is the clean-up for routes on foot.',
+    );
+    expect(screen.getByRole('header', { name: 'As recorded, not cleaned up' })).toBeTruthy();
+    // 20 minutes at 50 mph.
+    said('Distance 16.67 miles');
+    said('Duration 20 minutes');
+    said('Average 50.0 miles per hour');
+    said('Highest 50.0 miles per hour');
+    expect(everything()).not.toMatch(
+      /Moving|Climb|Descent|Splits|Elevation|corrected|as received|\/mi|per mile|ithout a position|no position/,
+    );
+    // Neither the model of sea level nor the heights of the ground.
+    expect(mockLoad).not.toHaveBeenCalled();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  test('a bicycle gets the neutral card, in the chosen units', async () => {
+    await open(ride(15, 1200), 1200);
+    read('Shown as recorded.');
+    read(
+      'This was faster than walking or running, so the clean-up for routes on foot was not used.',
+    );
+    expect(everything()).not.toMatch(/jetpack|KFA/);
+    // 15 mph are 24.14 km/h, for 20 minutes 8.05 km.
+    said('Distance 8.05 kilometres');
+    said('Average 24.1 kilometres per hour');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Miles' }));
+    said('Distance 5.00 miles');
+    said('Highest 15.0 miles per hour');
+  });
+
+  test('time without a position is mentioned only where there was none', async () => {
+    await open(
+      ride(50, 1200).filter((_, i) => i < 300 || i >= 600),
+      1200,
+    );
+    read(/^For 5 minutes there was no position, or the next one came after more than 15 seconds\./);
+  });
+
+  test('a file without speeds has no highest one', async () => {
+    await open(walk(0, 1201, 1, 1, 50 * MPH), 1200, { imported: true });
+    read(JOKE);
+    expect(screen.queryByLabelText(/^Highest/)).toBeNull();
+  });
+
+  test('a run and a walk with bad positions stay with KFA', async () => {
+    await open(ride(13, 1200), 1200);
+    said(/^Moving time/);
+    expect(everything()).not.toMatch(/s recorded/);
+    await screen.unmount();
+    // Slides away at 15 m/s for 2 minutes and back, while the receiver measures a walk.
+    const slide = walk(0, 1201, 1, 1, 1.4).map((fix, i) => ({
+      ...fix,
+      lat: fix.lat + (Math.max(0, 120 - Math.abs(i - 600)) * 15) / 111_200,
+      speed: 1.4,
+    }));
+    await open(slide, 1200);
+    said(/^Moving time/);
+    read(/ of 1201 points corrected$/);
+    expect(everything()).not.toMatch(/s recorded/);
+  });
+
+  test('the card makes room for the question before deleting', async () => {
+    await open(ride(50, 600), 600);
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete recording' }));
+    expect(screen.queryByText(JOKE)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep' }));
+    read(JOKE);
+  });
+});
+
 test('the statistics make room for the question before deleting', async () => {
   await open(climb, 1600);
   await fireEvent.press(screen.getByRole('button', { name: 'Delete recording' }));

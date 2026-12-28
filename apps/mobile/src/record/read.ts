@@ -3,9 +3,11 @@ import {
   extendTrack,
   JudgedRoute,
   MAX_GAP_MS,
+  TravelFinder,
   type LatLon,
   type SegmentedPoint,
   type Track,
+  type Travel,
 } from '@mkfa/core';
 import type { Fix, Recording, Recordings } from '../../modules/recorder';
 import { addInTurns } from './judge';
@@ -19,6 +21,8 @@ export interface Shown {
   readonly settled: Track;
   /** The same as received. */
   readonly received: Track<Fix>;
+  /** Whether it was made on foot; if not, it is shown as received (ADR-1168). */
+  readonly travel: Travel;
   /** Received positions that the judged route does not use, or has elsewhere. */
   readonly leftOut: readonly LatLon[];
   readonly moved: readonly LatLon[];
@@ -32,6 +36,7 @@ export interface Shown {
 /** How far the reading of a recording has got. It goes on from here after a failure too. */
 interface Reading {
   readonly route: JudgedRoute;
+  readonly finder: TravelFinder;
   /** What is final, without the provisional rest. */
   track: Track;
   received: Track<Fix>;
@@ -58,6 +63,7 @@ export async function read(
   const known = before?.recording.id === recording.id ? before : undefined;
   const reading: Reading = known?.reading ?? {
     route: new JudgedRoute(maxGapOf(recording)),
+    finder: new TravelFinder(),
     track: EMPTY_TRACK,
     received: EMPTY_TRACK,
     leftOut: [],
@@ -76,6 +82,7 @@ export async function read(
         track: extendJudged(track, open.points),
         settled: track,
         received,
+        travel: reading.finder.travel(),
         leftOut: [...leftOut, ...open.leftOut],
         moved: [...moved, ...open.moved],
         fixes: reading.fixes,
@@ -84,6 +91,7 @@ export async function read(
       };
     }
     const final = await addInTurns(reading.route, fixes);
+    reading.finder.add(fixes);
     reading.track = extendJudged(reading.track, final.points);
     reading.received = extendTrack<Fix>(reading.received, fixes, maxGapOf(recording));
     reading.leftOut = [...reading.leftOut, ...final.leftOut];
