@@ -32,6 +32,27 @@ export const formatRadius = (metres: number, units: Units) =>
 export const spokenHeight = (metres: number, units: Units) =>
   `${Math.round(metres / UNITS[units].small)} ${HEIGHTS[units].long}`;
 
+export const spokenRadius = (metres: number, units: Units) =>
+  metres < unitLength(units)
+    ? spokenHeight(metres, units)
+    : `${(metres / UNITS[units].metres).toFixed(1)} ${UNITS[units].long}s`;
+
+/** With the thousands apart: an error of the receiver can have any speed. */
+const whole = (value: number) =>
+  Math.round(value)
+    .toString()
+    .replace(/\B(?=(\d{3})+$)/g, ',');
+
+/** From metres per second, for what nobody measures to a tenth. */
+export const formatHighSpeed = (speed: number, units: Units) =>
+  `${whole((speed * 3600) / UNITS[units].metres)} ${UNITS[units].perHour}`;
+
+export const spokenHighSpeed = (speed: number, units: Units) =>
+  `${whole((speed * 3600) / UNITS[units].metres)} ${UNITS[units].long}s per hour`;
+
+/** A multiple of standard gravity, rounded down, so that it can stand after "at least". */
+export const wholeGravities = (gravities: number) => whole(Math.floor(gravities));
+
 /** From metres per second. */
 export const formatSpeed = (speed: number, units: Units) =>
   `${((speed * 3600) / UNITS[units].metres).toFixed(1)} ${UNITS[units].perHour}`;
