@@ -250,7 +250,7 @@ class RecordingStore(
 
   private fun current(db: SQLiteDatabase, segment: Long): Long {
     val next = successor ?: return segment
-    return if (longOrNull(db, "SELECT id FROM segment WHERE id = ?", segment) == null) next else segment
+    return if (longOrNull(db, "SELECT max(id) FROM segment WHERE id = ?", segment) == null) next else segment
   }
 
   /**
