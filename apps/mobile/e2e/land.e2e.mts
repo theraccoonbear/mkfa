@@ -34,6 +34,7 @@ import { land } from './stand-in.mts';
 const work = join(import.meta.dirname, '../../../build/emulator');
 const TRACK = '/data/local/tmp/land.csv';
 const PUBLIC = 'Public land, according to PAD-US and the county parcel data\\.';
+const FILES = `/data/data/${APP}/files`;
 /** Where the panel below the map begins. */
 const PANEL = 600;
 
@@ -124,8 +125,9 @@ test('when the map comes back while recording, the route lies over the outline',
   await airplane(true);
   stop();
   await shell(`am force-stop ${APP}`);
-  // MapLibre's cache: with the style from there the map would not change it.
-  await shell(`rm -f /data/data/${APP}/files/mbgl-offline.db*`);
+  // Without MapLibre's cache: with the style from there the map would not change it. It is put back,
+  // because what the tests after this one show without a connection comes from it.
+  await shell(`cd ${FILES} && mkdir aside && mv mbgl-offline.db* aside`);
   await open();
   await tap('Record');
   await tap('Start');
@@ -166,6 +168,8 @@ test('when the map comes back while recording, the route lies over the outline',
   await see('Start');
   await back();
   await see('Where am I');
+  await shell(`am force-stop ${APP}`);
+  await shell(`cd ${FILES} && rm -f mbgl-offline.db* && mv aside/* . && rmdir aside`);
 });
 
 test('no position is in the log', async () => assert.deepEqual(await positionsInLog(), []));
