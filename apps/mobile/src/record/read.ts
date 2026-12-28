@@ -5,6 +5,7 @@ import {
   MAX_GAP_MS,
   TravelFinder,
   type LatLon,
+  type Run,
   type SegmentedPoint,
   type Track,
   type Travel,
@@ -28,6 +29,8 @@ export interface Shown {
   /** Received positions that the judged route does not use, or has elsewhere. */
   readonly leftOut: readonly LatLon[];
   readonly moved: readonly LatLon[];
+  /** Those of both that nobody on foot could have reached (ADR-1153). */
+  readonly runs: readonly Run[];
   /** How many fixes have been read. */
   readonly fixes: number;
   /** The last one as received, which the judged route may leave out. */
@@ -44,6 +47,7 @@ interface Reading {
   received: Track<Fix>;
   leftOut: readonly LatLon[];
   moved: readonly LatLon[];
+  runs: readonly Run[];
   fixes: number;
   last: Fix | undefined;
 }
@@ -73,6 +77,7 @@ export async function read(
     received: EMPTY_TRACK,
     leftOut: [],
     moved: [],
+    runs: [],
     fixes: 0,
     last: undefined,
   };
@@ -82,7 +87,7 @@ export async function read(
       if (known?.fixes === reading.fixes) {
         return known.recording === recording ? known : { ...known, recording };
       }
-      const { route, track, received, leftOut, moved, last } = reading;
+      const { route, track, received, leftOut, moved, runs, last } = reading;
       const open = route.provisional();
       return {
         recording,
@@ -93,6 +98,7 @@ export async function read(
         unreliable: open.unreliable,
         leftOut: [...leftOut, ...open.leftOut],
         moved: [...moved, ...open.moved],
+        runs: [...runs, ...open.runs],
         fixes: reading.fixes,
         last,
         reading,
@@ -104,6 +110,7 @@ export async function read(
     reading.received = extendTrack<Fix>(reading.received, fixes, maxGapOf(recording));
     reading.leftOut = [...reading.leftOut, ...final.leftOut];
     reading.moved = [...reading.moved, ...final.moved];
+    reading.runs = [...reading.runs, ...final.runs];
     reading.fixes += fixes.length;
     reading.last = fixes.at(-1);
   }

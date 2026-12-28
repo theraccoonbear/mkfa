@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { cleanUp } from '@mkfa/core';
 import type { Recording, Recordings } from '../../modules/recorder';
 import { Attribution } from '../Attribution';
 import { Button } from '../Button';
@@ -16,6 +17,7 @@ import { UnitsSwitch } from '../UnitsSwitch';
 import { BreaksPanel } from './BreaksPanel';
 import { AsRecordedCard, AsRecordedPanel } from './AsRecorded';
 import { type Choice, choiceOf, choose } from './choice';
+import { CleanUpCard } from './CleanUpCard';
 import { ExamplesNotice } from './ExamplesNotice';
 import { ReceivedSwitch } from './ReceivedSwitch';
 import { RidesCard, RidesPanel } from './Rides';
@@ -58,6 +60,11 @@ export function RecordingScreen({
   const asRecorded = kind === 'notOnFoot' || kind === 'asRecorded';
   // Those are for a route on foot, and a drive would ask for the ground along all of its way.
   const statistics = useStatistics(onFoot ? view : undefined);
+  // KFA applies to nothing else (ADR-1168).
+  const cleaned = useMemo(
+    () => (view && isOnFoot(view.kind) ? cleanUp(view.runs, view.track, view.times) : undefined),
+    [view],
+  );
   const breaks = useBreaks(source, shown, view?.times);
   const { stretches, rides } = useMemo(
     () => (view ? linesOf(view, asReceived) : { stretches: [], rides: [] }),
@@ -180,6 +187,9 @@ export function RecordingScreen({
             <Numbers distance={view.track.distance} duration={view.duration} />
           )}
           {view && inParts && !asking && !sharing && <RidesPanel rides={view.rides} />}
+          {view && cleaned && !asking && !sharing && (
+            <CleanUpCard found={cleaned} startedAt={view.recording.startedAt} />
+          )}
           {view && onFoot && view.fixes > 0 && !asking && !sharing && (
             <ReceivedSwitch shown={view} on={asReceived} change={setAsReceived} />
           )}
