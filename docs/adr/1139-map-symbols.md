@@ -70,6 +70,7 @@ Without their edges the colours would not do: on water Bright Raspberry has 2.46
 - The emulator of the tests now draws with SwiftShader behind ANGLE (`-gpu swangle`). With the emulator's own GL on SwiftShader, MapLibre drew none of these icons, whether they came from a file of the app or as data, and nothing was logged. That is known of emulators ([maplibre-native#3648](https://github.com/maplibre/maplibre-native/issues/3648)); an icon whose paint depends on the feature is drawn there (ADR-1114). With ANGLE the same build drew all of them, and a dashed line, which ADR-1119 had found missing. The test for GPX files now looks for the start, the end and the corrected points in the picture.
 - The symbols are not tested on iOS: the simulator check shows the example route only, which has none.
 - At 0.6 the edges of the small symbols are about half a dp wide. The calculation says nothing about how well that is seen in sunlight; it needs a look on a phone.
+- When a style replaces another on a phone, the line can come back a moment before the start: MapLibre React Native puts an empty image in its place while it loads the real one. Until then the beginning of the line, which the start covers, can be seen. The tests on the emulator measure a line only with its start (#182).
 - On a loop the start is hidden under the end.
 - A change of the kit's sheet needs `make symbols`; the radii of the position are written by hand and a test compares them with the sheet.
 - `make symbols` needs the network once, for the rasteriser, as `make brand` does (ADR-1138).
