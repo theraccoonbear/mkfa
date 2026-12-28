@@ -379,7 +379,14 @@ test('a recording is drawn in airplane mode, and the map appears when there is a
   try {
     await airplane(false);
     await reachTiles();
+    // Temporary, for #182: every picture while the style is replaced.
+    const film = shell('screenrecord --time-limit 120 /data/local/tmp/proof.mp4').catch(() => '');
     const box = await drawn('the route on the map', true, 150);
+    await sleep(3000);
+    await shell('pkill -INT screenrecord || true');
+    await film;
+    // The artifact takes .log and .png files.
+    await adb('pull', '/data/local/tmp/proof.mp4', join(root, 'build/emulator/proof-film.log'));
     for (const side of ['left', 'top', 'right', 'bottom'] as const) {
       const moved = `${JSON.stringify(alone)} to ${JSON.stringify(box)}`;
       assert(Math.abs(box[side] - alone[side]) <= 3, `the route stays where it was: ${moved}`);
