@@ -396,7 +396,14 @@ export async function checkRecorder({
   await press('kilometres');
   await becomes(
     labels,
-    ['Back', 'Follow this route', 'Download as GPX', 'Download raw data', 'Delete recording'],
+    [
+      'Back',
+      'Follow this route',
+      'Show as recorded',
+      'Download as GPX',
+      'Download raw data',
+      'Delete recording',
+    ],
     'the recording',
   );
   await becomes(profile, true, 'it has a profile without any altitude, by the ground');
@@ -432,7 +439,14 @@ export async function checkRecorder({
   await press('Add to recordings');
   await becomes(
     labels,
-    ['Back', 'Follow this route', 'Download as GPX', 'Download raw data', 'Delete recording'],
+    [
+      'Back',
+      'Follow this route',
+      'Show as recorded',
+      'Download as GPX',
+      'Download raw data',
+      'Delete recording',
+    ],
     'it is added',
   );
   await load('#/recordings');
