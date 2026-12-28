@@ -75,6 +75,7 @@ class RecorderService : Service() {
   }
 
   override fun onDestroy() {
+    if (SpikeAlerts.running(this)) SpikeAlerts.note(this, "SERVICE destroyed")
     listener?.let(locations::removeUpdates)
     events?.end()
     thread.quitSafely()
@@ -92,6 +93,7 @@ class RecorderService : Service() {
     val id = recording.segments.last().id
     segment = id
     problem = null
+    if (SpikeAlerts.running(this)) SpikeAlerts.note(this, "SERVICE listening for positions")
     val log = EventLog(this, recording).also { events = it }
     log.begin()
     listener = Listener(id, log).also {
@@ -133,6 +135,12 @@ class RecorderService : Service() {
       } catch (e: SQLiteException) {
         report(Problem.STORAGE)
         events.fix(location.time, stored = false)
+      }
+      // Spike for #155: never to be merged.
+      try {
+        SpikeAlerts.onFix(this@RecorderService, location)
+      } catch (e: Exception) {
+        SpikeAlerts.note(this@RecorderService, "ERROR ${e.javaClass.simpleName}: ${e.message}")
       }
     }
 

@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "mkfa",
+    "name": "mkfa spike",
     "slug": "mkfa",
-    "scheme": "mkfa",
+    "scheme": "mkfaspike",
     "version": "0.0.0",
     "platforms": ["android", "ios", "web"],
     "orientation": "default",
     "icon": "./assets/icon.png",
     "android": {
-      "package": "io.github.theraccoonbear.mkfa",
+      "package": "io.github.theraccoonbear.mkfa.spike",
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-foreground.png",
@@ -21,34 +21,6 @@
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.VIBRATE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
-      ],
-      "intentFilters": [
-        {
-          "action": "VIEW",
-          "category": ["DEFAULT"],
-          "data": [
-            {
-              "scheme": "content",
-              "mimeType": "application/gpx+xml"
-            },
-            {
-              "scheme": "content",
-              "mimeType": "application/gpx"
-            },
-            {
-              "scheme": "content",
-              "mimeType": "application/xml"
-            },
-            {
-              "scheme": "content",
-              "mimeType": "text/xml"
-            },
-            {
-              "scheme": "content",
-              "mimeType": "application/octet-stream"
-            }
-          ]
-        }
       ]
     },
     "ios": {
@@ -81,21 +53,6 @@
     },
     "plugins": [
       "@maplibre/maplibre-react-native",
-      [
-        "expo-sharing",
-        {
-          "android": {
-            "enabled": true,
-            "singleShareMimeTypes": [
-              "application/gpx+xml",
-              "application/gpx",
-              "application/xml",
-              "text/xml",
-              "application/octet-stream"
-            ]
-          }
-        }
-      ],
       [
         "expo-splash-screen",
         {

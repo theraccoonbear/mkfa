@@ -39,12 +39,5 @@ trap 'timeout 60 adb logcat -d -b main,system,crash,events >"$work/device.log" 2
 until timeout 5 adb wait-for-device; do
     kill -0 "$emulator" 2>/dev/null || { tail -n 40 "$work/emulator.log" >&2; exit 1; }
 done
-node "$root/apps/mobile/e2e/recorder.e2e.mts"
-node "$root/apps/mobile/e2e/history.e2e.mts"
-node "$root/apps/mobile/e2e/gpx.e2e.mts"
-node "$root/apps/mobile/e2e/land.e2e.mts"
-node "$root/apps/mobile/e2e/follow.e2e.mts"
-node "$root/apps/mobile/e2e/facing.e2e.mts"
-node "$root/apps/mobile/e2e/ground.e2e.mts"
-node "$root/apps/mobile/e2e/kept.e2e.mts"
-node "$root/apps/mobile/e2e/uninstall.e2e.mts"
+# Spike for #155: only the test of the spike, which is never to be merged.
+node "$root/apps/mobile/e2e/spike.e2e.mts"
