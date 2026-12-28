@@ -1,4 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { CompassReading } from '@mkfa/core';
+import { AppState, type AppStateStatus } from 'react-native';
 import type { Access, Fix, Recorder, Recording, RecorderState, Summary } from '../modules/recorder';
 import { RecordScreen } from '../src/record/RecordScreen';
 import parcelsAt from '../../../server/test/land/recordings/wi-parcels.json';
@@ -37,6 +39,18 @@ jest.mock(
 jest.mock('../modules/recorder', () => ({
   get recorder() {
     return mockRecorder;
+  },
+}));
+
+const mockReadings = new Set<(reading: CompassReading) => void>();
+jest.mock('../modules/compass', () => ({
+  compass: {
+    addListener: (_: string, listener: (reading: CompassReading) => void) => {
+      mockReadings.add(listener);
+      return { remove: () => mockReadings.delete(listener) };
+    },
+    // A made-up place where the needle points 30 degrees east of north.
+    field: () => ({ declination: 30, horizontal: 18, total: 53 }),
   },
 }));
 
@@ -466,4 +480,101 @@ test.each([
   if (text) expect(screen.getByText(text)).toBeTruthy();
   else expect(screen.queryByText(/accurate to about/)).toBeNull();
   expect(screen.getByText('Stop')).toBeTruthy();
+});
+
+describe('which way the phone faces', () => {
+  const HINT = /^Compass not reliable/;
+  /** Flat, with its top to magnetic north. */
+  const compass = (more: Partial<CompassReading> = {}) =>
+    act(() => {
+      const reading = { time: Date.now(), x: 0, y: 0, z: 0, w: 1, accuracy: 0.1, status: 3 };
+      mockReadings.forEach((listen) => listen({ ...reading, strength: 53, screen: 0, ...more }));
+    });
+  const cone = () => mockLines.get('facing') ?? [];
+  let turnApp: (state: AppStateStatus) => void;
+
+  beforeEach(async () => {
+    AppState.currentState = 'active';
+    const listeners = new Set<(state: AppStateStatus) => void>();
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_, listener) => {
+      listeners.add(listener);
+      return { remove: () => listeners.delete(listener) } as never;
+    });
+    turnApp = (next) => {
+      AppState.currentState = next;
+      listeners.forEach((listener) => listener(next));
+    };
+  });
+  /** A recording to which positions come. */
+  const record = async () => {
+    await show();
+    await press('Start');
+    stored = walk(0, 11);
+    await tick();
+    stored = walk(0, 12);
+    await tick();
+  };
+
+  test('is a cone and a word, by true north', async () => {
+    await record();
+    expect(screen.queryByText(/^Facing/)).toBeNull();
+    expect(cone()).toEqual([]);
+    await compass();
+    expect(screen.getByText('Facing north-east')).toBeTruthy();
+    const [ring] = cone() as [number, number][][];
+    const last = stored.at(-1);
+    expect(ring?.[0]).toEqual([last?.lon, last?.lat]);
+  });
+
+  test('is asked for only while positions come', async () => {
+    await show();
+    expect(mockReadings.size).toBe(0);
+    await press('Start');
+    stored = walk(0, 11);
+    await tick();
+    // The first position can be an old one.
+    expect(mockReadings.size).toBe(0);
+    stored = walk(0, 12);
+    await tick();
+    expect(mockReadings.size).toBe(1);
+    await compass();
+    await tick(16_000);
+    expect(mockReadings.size).toBe(0);
+    expect(screen.queryByText(/^Facing/)).toBeNull();
+    expect(cone()).toEqual([]);
+    stored = walk(0, 13);
+    await tick();
+    expect(mockReadings.size).toBe(1);
+    await press('Pause');
+    expect(mockReadings.size).toBe(0);
+  });
+
+  test('is not asked for in the background or on another screen', async () => {
+    await record();
+    expect(mockReadings.size).toBe(1);
+    await act(() => turnApp('background'));
+    expect(mockReadings.size).toBe(0);
+    await act(() => turnApp('active'));
+    expect(mockReadings.size).toBe(1);
+    await screen.unmount();
+    expect(mockReadings.size).toBe(0);
+  });
+
+  test('is not shown by a compass that is not reliable, which is said after a while', async () => {
+    await record();
+    await compass();
+    await compass({ status: 1 });
+    expect(screen.queryByText(/^Facing/)).toBeNull();
+    expect(cone()).toEqual([]);
+    expect(screen.queryByText(HINT)).toBeNull();
+    await tick(3000);
+    expect(screen.getByText(HINT)).toBeTruthy();
+    await compass();
+    expect(screen.queryByText(HINT)).toBeNull();
+    expect(screen.getByText('Facing north-east')).toBeTruthy();
+    // A magnet beside the phone, which the phone itself does not notice.
+    await tick();
+    await compass({ strength: 200 });
+    expect(screen.queryByText(/^Facing/)).toBeNull();
+  });
 });

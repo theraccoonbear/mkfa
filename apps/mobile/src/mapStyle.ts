@@ -91,6 +91,33 @@ export const positionCircles = [
   },
 ] as const;
 
+/** From the middle of the position to the arc of the cone, in points of the screen. */
+export const CONE_LENGTH = 56;
+
+/**
+ * Which way the phone faces, as a cone under the position. A shape, not an image, for the same
+ * reason as the position. Its edge has to be seen on every ground, not its fill (ADR-1165).
+ */
+export const coneLayers = [
+  {
+    id: 'facing-fill',
+    type: 'fill' as const,
+    paint: { 'fill-color': colours.publicLandBlue, 'fill-opacity': 0.3 },
+  },
+  {
+    id: 'facing-edge',
+    type: 'line' as const,
+    layout: { 'line-join': 'round' },
+    paint: { 'line-color': colours.nearBlack, 'line-width': 4 },
+  },
+  {
+    id: 'facing-line',
+    type: 'line' as const,
+    layout: { 'line-join': 'round' },
+    paint: { 'line-color': colours.white, 'line-width': 2 },
+  },
+] as const;
+
 /**
  * A ring at both ends of a part without a position (ADR-1160). The kit has no symbol for it; the
  * colours are those of its symbols, and nothing is inside, unlike the current position.

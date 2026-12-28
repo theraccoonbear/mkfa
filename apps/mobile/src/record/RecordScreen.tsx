@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { recorder, type Access, type Fix } from '../../modules/recorder';
 import { Attribution } from '../Attribution';
 import { Button } from '../Button';
+import { FacingLine } from '../facing/FacingLine';
+import { useFacing } from '../facing/useFacing';
 import { stopFollowing, useFollowed } from '../follow/followed';
 import { FollowLine } from '../follow/FollowLine';
 import { useProgress } from '../follow/useProgress';
@@ -63,6 +65,8 @@ function Recorder({ openRecordings, openMap }: Ways) {
     state?.status === 'recording' && !state.elsewhere ? recent(shown) : undefined,
     now,
   );
+
+  const facing = useFacing(state?.status === 'recording', shown?.last, now);
 
   /** Starts or resumes, once nothing is in the way. */
   const begin = (asked: boolean) =>
@@ -158,6 +162,7 @@ function Recorder({ openRecordings, openMap }: Ways) {
           id={shown?.recording.id}
           parcels={parcel.outlines}
           followed={followed?.stretches ?? NOTHING}
+          facing={facing}
           above={
             <View style={{ paddingTop: insets.top + 12 }} pointerEvents="box-none">
               {shown && (
@@ -213,6 +218,7 @@ function Recorder({ openRecordings, openMap }: Ways) {
           )}
           {view?.kind === 'unreliable' && <UnreliableNotice />}
           {choice && !blocked && <FollowLine followed={followed} progress={progress} />}
+          <FacingLine store={facing} />
           {messages.map((message) => (
             <Text key={message} style={[styles.message, message === damagedText && styles.notice]}>
               {message}
