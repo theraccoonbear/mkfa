@@ -12,7 +12,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1002](1002-moving-time-and-elevation-noise.md) | Accepted; the climb of a recording is that of the ground, with a threshold of 3 m, by ADR-1110 | Moving time from a 15 s window, elevation gain between turning points |
 | [1003](1003-gpx-with-a-reader-of-our-own.md) | Accepted | GPX is read with a small strict XML reader of our own |
 | [1004](1004-openfreemap-and-a-generated-android-project.md) | Accepted | OpenFreeMap for tiles, and an Android project generated in a pinned image |
-| [1005](1005-android-recorder.md) | Accepted; events that explain gaps are kept in a second file by ADR-1159 | Android recorder on the platform's GPS provider, restarted by the system, honest about gaps |
+| [1005](1005-android-recorder.md) | Accepted; events that explain gaps are kept in a second file by ADR-1159; a damaged database is put aside instead of deleted by ADR-1173 | Android recorder on the platform's GPS provider, restarted by the system, honest about gaps |
 | [1006](1006-ios-simulator-build-on-a-macos-runner.md) | Accepted | iOS builds and starts in a simulator, on GitHub's macOS runner |
 | [1007](1007-backend-runtime-and-migrations.md) | Accepted | Backend runs TypeScript directly, plain SQL through postgres.js, own migration runner |
 | [1008](1008-land-sources.md) | Accepted; the Wisconsin parcels were turned on by the owner on 2026-12-25; redacted owner names are withheld rather than absent by ADR-1135 | PAD-US and the Wisconsin parcels are the first land sources |
@@ -45,11 +45,12 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1138](1138-brand-images.md) | Accepted | The app's PNG icons are rendered from the brand SVGs by a pinned rasteriser, and committed |
 | [1139](1139-map-symbols.md) | Accepted; the cone for the direction that the phone faces is a shape, by ADR-1165 | Map symbols are images, except the current position, which is drawn as circles |
 | [1146](1146-illustrations.md) | Accepted | The no-signal illustration shows only on a map with nothing drawn on it |
-| [1159](1159-events-of-the-recorder.md) | Accepted | Events that can explain a gap are kept beside the recordings, in a file of their own |
+| [1159](1159-events-of-the-recorder.md) | Accepted; events of recordings in a damaged file are kept by ADR-1173 | Events that can explain a gap are kept beside the recordings, in a file of their own |
 | [1160](1160-gaps-and-pauses.md) | Accepted | Gaps are listed with what was noted about them, and marked with rings |
 | [1165](1165-facing-direction.md) | Accepted; Android only so far | A cone at the position shows where the phone faces, by its compass, or nothing when that cannot be trusted |
 | [1166](1166-the-clean-up-is-named-kfa.md) | Accepted | The clean-up of the track is named KFA |
 | [1168](1168-recordings-not-made-on-foot.md) | Accepted; step 1 of #168, whole recordings | A recording that was not made on foot is shown as recorded, without KFA |
+| [1173](1173-damaged-database.md) | Accepted | A damaged database is put aside, never deleted |
 | [1174](1174-about-screen.md) | Accepted | The About screen is opened from the list of recordings and repeats no list of its own |
 | [1178](1178-no-reliable-route.md) | Accepted | Without a reliable route a recording is shown as received, and says why |
 <!-- adr-index:end -->

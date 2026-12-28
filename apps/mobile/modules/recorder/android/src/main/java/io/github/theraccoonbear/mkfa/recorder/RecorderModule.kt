@@ -103,6 +103,7 @@ class RecorderModule : Module() {
           Problem.STORAGE -> "storage"
           null -> null
         },
+        "damagedFiles" to store.damaged.takeIf { it > 0 },
       )
     }
 
@@ -123,14 +124,19 @@ class RecorderModule : Module() {
       RecorderService.stop(context)
       // The only source until the notification has a button.
       val source = mapOf("source" to "button")
-      events.add(Event(recording.id, recording.segments.last().id, now, EventKind.PAUSE, source))
+      val (id, segment) = store.current(recording.id, recording.segments.last().id)
+      events.add(Event(id, segment, now, EventKind.PAUSE, source))
     }
 
     AsyncFunction("stop") {
-      val cutOff = statusOf(store.unfinished(), RecorderService.active) == Status.INTERRUPTED
+      val recording = store.unfinished()
+      val cutOff = statusOf(recording, RecorderService.active) == Status.INTERRUPTED
       store.finish(System.currentTimeMillis(), cutOff).also {
         RecorderService.stop(context)
-        if (it == null) events.prune(store::ids)
+        if (it == null && recording != null) {
+          events.remove(store.current(recording.id, recording.segments.last().id).first)
+          events.prune(store::ids)
+        }
       }
     }
 
@@ -155,6 +161,7 @@ class RecorderModule : Module() {
 
     AsyncFunction("remove") { recording: Long ->
       store.remove(recording)
+      events.remove(recording)
       events.prune(store::ids)
     }
 
