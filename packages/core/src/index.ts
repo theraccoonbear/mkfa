@@ -1,3 +1,4 @@
+export { breaksOf, type Break } from './breaks.ts';
 export * from './distance.ts';
 export * from './elevation.ts';
 export { loadGeoid, type Geoid } from './geoid.ts';
