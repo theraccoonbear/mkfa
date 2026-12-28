@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { colours } from '../colours';
 
 /** Says why a recording is shown as received, when no route could be worked out (ADR-1178). */
 export function UnreliableNotice() {
@@ -17,7 +18,7 @@ export function UnreliableNotice() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 4, padding: 12, borderRadius: 8, backgroundColor: '#f1f3f5' },
-  lead: { color: 'black', fontSize: 16, fontWeight: '600' },
-  text: { color: 'black', fontSize: 15 },
+  card: { gap: 4, padding: 12, borderRadius: 8, backgroundColor: colours.topoPaper },
+  lead: { color: colours.nearBlack, fontSize: 16, fontWeight: '600' },
+  text: { color: colours.nearBlack, fontSize: 15 },
 });
