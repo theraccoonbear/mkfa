@@ -1,5 +1,5 @@
 import { ArcgisLayer, type Feature } from './arcgis.ts';
-import { isoDate, present, text } from './fields.ts';
+import { isoDate, present, text, UNKNOWN_OWNER } from './fields.ts';
 import type { LandRecord, LandSource, ParcelOptions, Party } from './source.ts';
 import { isPublicBody, type Place } from './wisconsin-public-bodies.ts';
 
@@ -57,7 +57,9 @@ function toRecord({ attributes: parcel, outline }: Feature): LandRecord {
 }
 
 function owner(lines: readonly unknown[], place: Place): Party | undefined {
-  const names = lines.map((name) => text(name, REDACTED)).filter((name) => name !== undefined);
+  const names = lines
+    .map((name) => text(text(name, REDACTED), UNKNOWN_OWNER))
+    .filter((name) => name !== undefined);
   const withheld = lines.some((name) => REDACTED.test(text(name) ?? ''));
   // a withheld name can be anyone's, so only a record without one can be called public
   const isPublic = !withheld && names.every((name) => isPublicBody(name, place));

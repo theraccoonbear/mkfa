@@ -44,7 +44,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Identity**: a sign-in provider and its id for the user. Belongs to one account.
 - **Kept map**: the map of an area that the user has loaded for use without a signal, with the style and the tiles of that day (ADR-1114). "Offline map" on the screen.
 - **Outline**: where a parcel ends, as parts with holes, generalised by the source to about a metre (ADR-1078).
-- **Withheld**: an owner name that the source says it holds back, such as Wisconsin's "NOT AVAILABLE"; shown as not published by the county. A blank name is not known, not withheld (ADR-1135).
+- **Withheld**: an owner name that the source says it holds back, such as Wisconsin's "NOT AVAILABLE"; shown as not published by the county. A blank name, or a placeholder such as "UNKNOWN OWNER", is not known, not withheld (ADR-1135).
 - **Source**: an outside GIS service, reached only through its adapter in `packages/core/src/land`: PAD-US, the parcels of Wisconsin, of the seven Minnesota metro counties, and of 31 more Minnesota counties from MnGeo's compilation (ADR-0002, ADR-1008, ADR-1019, ADR-1133). The browser build and the Android app ask them directly while the backend is not online (ADR-1058, ADR-1094).
 
 ## Milestones

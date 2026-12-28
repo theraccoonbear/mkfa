@@ -1,7 +1,7 @@
 import type { LatLon } from '../latlon.ts';
 import { SafeError } from '../safe-error.ts';
 import { ArcgisLayer, type Attributes, type Feature } from './arcgis.ts';
-import { dayOf, present, text } from './fields.ts';
+import { dayOf, present, text, UNKNOWN_OWNER } from './fields.ts';
 import { isPublicBody } from './minnesota-public-bodies.ts';
 import { isStatewidePublicBody } from './minnesota-statewide-public-bodies.ts';
 import type { LandRecord, LandSource, ParcelOptions, Party } from './source.ts';
@@ -70,10 +70,6 @@ const ATTRIBUTION =
   'https://gis.data.mn.gov/maps/69148d3959194a05a23964cc60f6517b. Provided as is, without ' +
   'guarantee of accuracy, currency or fitness; not suitable for accurate boundary determination. ' +
   'MnGeo disclaimer: https://www.mngeo.state.mn.us/chouse/disclaimer.html';
-
-/** Whole values with which some counties say that nobody knows the owner (#154); not a name. */
-const UNKNOWN =
-  /^((owner )?unknown( owner)?|unknown, no patent of record|unknown heirs \| see notes)$/i;
 
 /** Parcels and owners in the Minnesota counties of MnGeo's compilation that fill them (ADR-1133). */
 export function minnesotaStatewideParcels(
@@ -146,7 +142,7 @@ function toRecord(
 function owner(parcel: Attributes): Party | undefined {
   // Wabasha joins its owner lines with " | "; later lines and the second field are mostly another
   // owner, but sometimes a street address. A value that names nobody can contain the separator.
-  const [first, ...more] = text(parcel.owner_name, UNKNOWN)?.split(' | ') ?? [];
+  const [first, ...more] = text(parcel.owner_name, UNKNOWN_OWNER)?.split(' | ') ?? [];
   const names = [
     ownerText(first),
     ...[...more, parcel.owner_more].map((line) => {
@@ -165,5 +161,5 @@ function owner(parcel: Attributes): Party | undefined {
 
 /** The name without the mailing details behind it; "%" stands for "care of" in some counties. */
 function ownerText(value: unknown): string | undefined {
-  return text(text(value)?.replace(/(^|\s)(%|(c\/o|attn|p\.? ?o\.? box)\b).*$/i, ''), UNKNOWN);
+  return text(text(value)?.replace(/(^|\s)(%|(c\/o|attn|p\.? ?o\.? box)\b).*$/i, ''), UNKNOWN_OWNER);
 }
