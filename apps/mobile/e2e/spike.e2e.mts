@@ -154,6 +154,12 @@ test('the test build alerts from the recorder service', async () => {
     if (restarted) await phase('after a kill, screen off', 600, false);
     await sleep(2000);
 
+    const numbers = (await alerts()).map((line) => Number(/ ALERT (\d+) /.exec(line)?.[1]));
+    // The count goes on over the restart.
+    assert.deepEqual(
+      numbers,
+      numbers.map((_, i) => i + 1),
+    );
     console.log(await log());
     console.log(
       `requests seen by the server: ${requests.length}, ${[...new Set(requests)].join()}`,

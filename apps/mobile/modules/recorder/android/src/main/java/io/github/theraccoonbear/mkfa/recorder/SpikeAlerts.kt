@@ -199,6 +199,8 @@ object SpikeAlerts {
         Double.fromBits(prefs.getLong("lon", 0)),
       )
       current = cells.firstOrNull { it.holds(lon, lat) }
+      // The count goes on after a restart of the process.
+      alerts = lines(context).count { " ALERT " in it }
       note(context, "GRID ${cells.size} squares of ${SIDE.toInt()} m held${if (restored) ", rebuilt after a restart" else ""}")
       return
     }
@@ -396,6 +398,7 @@ object SpikeAlerts {
         lines.count { "NO SOUND" in it || "REFUSED" in it || "NOT ALLOWED" in it },
       "Longest gap between positions: ${gaps.maxOrNull() ?: 0} s",
       "Loads: ${loads.count { ") ok " in it }} ok, ${loads.count { ") FAILED" in it }} failed",
+      "Restarts of the app's process: ${lines.count { "rebuilt after a restart" in it }}",
       "Last line written: ${lines.lastOrNull()?.take(8) ?: "none"}",
     ).joinToString("\n")
   }

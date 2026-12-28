@@ -36,6 +36,7 @@ class SpikeActivity : Activity() {
     shown = TextView(this).apply {
       textSize = 13f
       setTextIsSelectable(true)
+      setPadding(24, 16, 24, 16)
     }
     val content = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
