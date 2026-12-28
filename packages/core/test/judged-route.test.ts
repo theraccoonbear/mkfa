@@ -111,7 +111,7 @@ test('a rest without any drift corrects nothing', () => {
 
 test('the settings are all numbers that the judgement has', async () => {
   const numbers: number[] = [];
-  for (const file of ['judge.ts', 'chain.ts', 'smooth.ts']) {
+  for (const file of ['judge.ts', 'chain.ts', 'smooth.ts', 'travel.ts']) {
     const source = await readFile(new URL(`../src/${file}`, import.meta.url), 'utf8');
     for (const [, value = ''] of source.matchAll(/^(?:export )?const [A-Z_]+ = ([\d._]+);$/gm)) {
       numbers.push(Number(value.replaceAll('_', '')));
