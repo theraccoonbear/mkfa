@@ -2,6 +2,7 @@ import { highestSpeed, MAX_GAP_MS, type Track, type Travel } from '@mkfa/core';
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { Fix } from '../../modules/recorder';
+import { colours } from '../colours';
 import { formatSpeed, spokenDuration, spokenSpeed } from '../format';
 import { useUnits } from '../units';
 import { MISSING_MS, Title, Value } from './StatisticsPanel';
@@ -82,10 +83,10 @@ export function AsRecordedPanel({
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 4, padding: 12, borderRadius: 8, backgroundColor: '#f1f3f5' },
-  lead: { color: 'black', fontSize: 16, fontWeight: '600' },
-  text: { color: 'black', fontSize: 15 },
+  card: { gap: 4, padding: 12, borderRadius: 8, backgroundColor: colours.topoPaper },
+  lead: { color: colours.nearBlack, fontSize: 16, fontWeight: '600' },
+  text: { color: colours.nearBlack, fontSize: 15 },
   panel: { gap: 12 },
   values: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 8 },
-  note: { color: '#495057', fontSize: 14 },
+  note: { color: colours.gray, fontSize: 14 },
 });
