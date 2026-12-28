@@ -1,8 +1,10 @@
 import { act, render, screen } from '@testing-library/react-native';
 import type { LatLon } from '@mkfa/core';
+import geodesic from 'geographiclib-geodesic';
 import { useEffect } from 'react';
 import { AccessibilityInfo, AppState, type AppStateStatus } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { FacingStore } from '../src/facing/useFacing';
 import { bounds, toLineString } from '../src/geo';
 import type { KeptMap } from '../src/kept/types';
 import { MAP_STYLE_URL } from '../src/mapStyle';
@@ -379,6 +381,46 @@ describe('with a kept map', () => {
   });
 });
 
+test('the cone points where the phone faces, as long at every zoom', async () => {
+  const facing = new FacingStore();
+  const at = { lat: 43.418, lon: -89.745 };
+  await render(
+    <SafeAreaProvider>
+      <TrackMap stretches={[[at]]} live id={1} facing={facing} />
+    </SafeAreaProvider>,
+  );
+  expect(mockSources.get('facing')).toEqual({ type: 'FeatureCollection', features: [] });
+  await act(() => facing.set({ state: 'known', bearing: 350, width: 60 }));
+  const arc = () => {
+    const cone = mockSources.get('facing') as GeoJSON.Polygon;
+    const [middle, ...rest] = cone.coordinates[0] ?? [];
+    expect(middle).toEqual([at.lon, at.lat]);
+    expect(rest.pop()).toEqual(middle);
+    return rest.map(([lon = 0, lat = 0]) => {
+      const { azi1 = 0, s12 = 0 } = geodesic.Geodesic.WGS84.Inverse(at.lat, at.lon, lat, lon);
+      return { azimuth: azi1, metres: s12 };
+    });
+  };
+  const before = arc();
+  // From 320 to 20 degrees. The drawing is within half a degree and a percent of the ellipsoid.
+  expect(Math.abs((before[0]?.azimuth ?? 0) - -40)).toBeLessThan(0.5);
+  expect(Math.abs((before.at(-1)?.azimuth ?? 0) - 20)).toBeLessThan(0.5);
+  // By OpenStreetMap's table a point of 256-pixel tiles is 1.194 m at zoom 17 on the equator, and
+  // MapLibre's zoom 16 has the same scale.
+  await act(() =>
+    mockMap.onRegionDidChange({
+      nativeEvent: { center: [at.lon, at.lat], bounds: [-90, 43, -89, 44], zoom: 16 },
+    }),
+  );
+  const wanted = 56 * 1.194 * Math.cos((at.lat * Math.PI) / 180);
+  for (const { metres } of arc()) expect(Math.abs(metres / wanted - 1)).toBeLessThan(0.01);
+  for (const [i, { metres }] of arc().entries()) {
+    expect((before[i]?.metres ?? 0) / metres).toBeCloseTo(2);
+  }
+  await act(() => facing.set({ state: 'unreliable' }));
+  expect(mockSources.get('facing')).toEqual({ type: 'FeatureCollection', features: [] });
+});
+
 describe('the symbols of the kit', () => {
   const [a, b, c] = syntheticRoute as [LatLon, LatLon, LatLon];
   const at = ({ lat, lon }: LatLon) => [lon, lat];
@@ -478,7 +520,9 @@ describe('the symbols of the kit', () => {
         'leftOut-symbols',
         'moved-symbols',
         'route-start',
-        ...(live ? ['position-ring', 'position'] : ['route-end']),
+        ...(live
+          ? ['facing-fill', 'facing-edge', 'facing-line', 'position-ring', 'position']
+          : ['route-end']),
       ];
       // The parcels, which lie under these, name no neighbour.
       const layers = [...mockLayers.keys()].filter((id) => wanted.includes(id));
