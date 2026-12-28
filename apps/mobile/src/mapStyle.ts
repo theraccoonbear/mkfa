@@ -1,10 +1,13 @@
 import type { LatLon } from '@mkfa/core';
 import type { StyleSpecification } from 'maplibre-gl';
+// With its extension: the browser test runs this file in Node.
+import { colours } from './colours.ts';
+import type { SymbolImage } from './mapSymbols.ts';
 
 /** OpenFreeMap's public instance; its terms are recorded in ADR-1004. */
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 
-export const plainColour = '#e9e6df';
+export const plainColour = colours.topoPaper;
 
 /** Shown while the remote style does not load: a background for the route, and no map data. */
 export const plainStyle: StyleSpecification = {
@@ -15,7 +18,7 @@ export const plainStyle: StyleSpecification = {
 
 export const routeLine = {
   layout: { 'line-cap': 'round', 'line-join': 'round' },
-  paint: { 'line-color': '#d6336c', 'line-width': 5 },
+  paint: { 'line-color': colours.brightRaspberry, 'line-width': 5 },
 } as const;
 
 /**
@@ -29,41 +32,64 @@ export const followedLines = [
     type: 'line' as const,
     source: 'followed',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': 'white', 'line-width': 12 },
+    paint: { 'line-color': colours.white, 'line-width': 12 },
   },
   {
     id: 'followed-line',
     type: 'line' as const,
     source: 'followed',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#1864ab', 'line-width': 9 },
+    paint: { 'line-color': colours.publicLandBlue, 'line-width': 9 },
   },
   {
     id: 'followed-middle',
     type: 'line' as const,
     source: 'followed',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': 'white', 'line-width': 3 },
+    paint: { 'line-color': colours.white, 'line-width': 3 },
   },
 ] as const;
 
 /**
- * Dots for received positions that the judged route does not use, or has
- * elsewhere: hollow and full, so that they can be told apart without colours.
+ * The kit's symbol for the current position. Two circles, because one has a single ring. Not an
+ * image: MapLibre fades images in where they are new, so one that moves would flicker (ADR-1139).
  */
-export const correctedDots = {
-  leftOut: {
-    'circle-radius': 4,
-    'circle-color': 'white',
-    'circle-stroke-color': '#212529',
-    'circle-stroke-width': 2,
+export const positionCircles = [
+  {
+    id: 'position-ring',
+    type: 'circle' as const,
+    paint: {
+      'circle-radius': 8,
+      'circle-color': colours.white,
+      'circle-stroke-color': colours.nearBlack,
+      'circle-stroke-width': 1.5,
+    },
   },
-  moved: {
-    'circle-radius': 4,
-    'circle-color': '#212529',
-    'circle-stroke-color': 'white',
-    'circle-stroke-width': 1,
+  {
+    id: 'position',
+    type: 'circle' as const,
+    paint: { 'circle-radius': 5.4, 'circle-color': colours.publicLandBlue },
   },
+] as const;
+
+/** Always drawn, and in the way of no label of the map, as a circle would be. */
+const symbol = (image: SymbolImage, size: number) =>
+  ({
+    'icon-image': image,
+    'icon-size': size,
+    'icon-allow-overlap': true,
+    'icon-ignore-placement': true,
+  }) as const;
+
+/**
+ * The kit's symbols for the ends of a route, and for received positions that the judged route does
+ * not use, or has elsewhere. Those are smaller, since there can be one a second.
+ */
+export const symbolLayouts = {
+  start: symbol('route-start', 1),
+  end: symbol('route-end', 1),
+  leftOut: symbol('fix-left-out', 0.6),
+  moved: symbol('fix-corrected', 0.6),
 } as const;
 
 /** Received positions to be marked on the map. */

@@ -10,10 +10,11 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `packages/core/src/land` | Adapters of the land sources and the lookup, for backend and browser, with `fetch` passed in (ADR-1058) |
 | `packages/core/src/terrain` | Height of the ground from terrain tiles (ADR-1110) |
 | `apps/mobile` | The app: Expo, React Native, MapLibre (ADR-1004), and its browser build (ADR-1010) |
-| `apps/mobile/modules/recorder` | The recorder: Kotlin module (ADR-1005), the one for the browser (ADR-1059), their TypeScript interface and the stand-in for platforms without one |
+| `apps/mobile/modules/recorder` | The recorder: Kotlin module (ADR-1005) with its events (ADR-1159), the one for the browser (ADR-1059), their TypeScript interface and the stand-in for platforms without one |
 | `apps/mobile/src/land` | First screen in the browser and on Android: the map, and whether a place is public land and who owns it (ADR-1058, ADR-1094); the parcel around the position while recording (ADR-1083) |
 | `apps/mobile/src/kept` | Maps kept for use without a signal, on Android: the screen, the limits and the download (ADR-1114) |
 | `apps/mobile/modules/kept-map` | Kotlin module that puts the style of a kept map into MapLibre's store (ADR-1114) |
+| `apps/mobile/src/about` | The About screen: name, build, notice, credits and links (ADR-1174) |
 | `apps/mobile/src/history` | List of recordings, their summaries, the statistics of one (ADR-1041), and made-up examples (ADR-1040, ADR-1059) |
 | `apps/mobile/src/follow` | Following the route of a recording while another one is made (ADR-1119) |
 | `apps/mobile/src/gpx` | Sharing a recording as a GPX file or as raw data (ADR-1076), and opening a GPX file (ADR-1042) |
@@ -23,6 +24,8 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `docker/android` | Android toolchain image |
 | `docker/emulator` | The same with an emulator |
 | `tools/ios` | Versions of the iOS toolchain (ADR-1006) |
+| `tools/brand` | Renders the app's PNG icons and launch image from the brand SVGs (ADR-1138) |
+| `apps/mobile/assets` | Those PNGs, committed |
 | `scripts` | Container engine (ADR-1128), image pulls, dev and Android containers, iOS build and simulator check, compose, stack test, merge, CI gate, web test, Pages site and comments, ADR index, worktree cleanup |
 | `docs/adr` | Decisions |
 | `assets/brand` | The brand kit's SVG sources, colours and spec, origin and licence (#138) |
@@ -37,6 +40,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Route**: the ordered points of one recording. Private by default.
 - **Followed route**: the judged route of a finished recording, shown under the one being recorded. **Progress** is the distance left along it, or the distance to it for who is off it (ADR-1119).
 - **Recorder**: the native module that writes points to on-device storage (ADR-0001, ADR-1005), or what does it in the browser while the page is open (ADR-1059).
+- **Event**: something the Android recorder notes beside the fixes because it can explain a gap, such as lost reception, battery saver or a killed process. Never has a position; leaves the device only in raw data (ADR-1159).
 - **Segment**: a part of a recording between start, pause, resume and interruptions. A recording is **interrupted** when it is unfinished but nothing is being recorded. An imported recording has the track segments of its file (ADR-1042).
 - **Stretch**: fixes of one segment without a gap of more than 15 s, or of any length when imported; only these are drawn and measured.
 - **Summary**: distance and duration of a finished recording, calculated in TypeScript and stored beside it with the version of the calculation (ADR-1040).

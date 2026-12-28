@@ -162,6 +162,9 @@ class RecordingStore(
 
   fun find(id: Long): Recording? = recording("id = ?", id)
 
+  fun ids(): Set<Long> =
+    writableDatabase.rawQuery("SELECT id FROM recording", null).map { it.getLong(0) }.toSet()
+
   /** The finished recordings, newest first. Reads no fixes. */
   fun finished(): List<FinishedRecording> = writableDatabase.rawQuery(
     """SELECT id, started_at, ended_at, summary_version, distance, duration FROM recording
@@ -235,16 +238,6 @@ class RecordingStore(
     )
   }
 
-  private fun <T> write(block: (SQLiteDatabase) -> T): T {
-    val db = writableDatabase
-    db.beginTransaction()
-    try {
-      return block(db).also { db.setTransactionSuccessful() }
-    } finally {
-      db.endTransaction()
-    }
-  }
-
   companion object {
     @Volatile private var instance: RecordingStore? = null
 
@@ -258,13 +251,24 @@ class RecordingStore(
   }
 }
 
+/** One transaction: all of the block, or nothing. */
+internal fun <T> SQLiteOpenHelper.write(block: (SQLiteDatabase) -> T): T {
+  val db = writableDatabase
+  db.beginTransaction()
+  try {
+    return block(db).also { db.setTransactionSuccessful() }
+  } finally {
+    db.endTransaction()
+  }
+}
+
 private fun lastId(db: SQLiteDatabase): Long =
   checkNotNull(longOrNull(db, "SELECT max(id) FROM recording"))
 
 private fun longOrNull(db: SQLiteDatabase, sql: String, vararg args: Long): Long? =
   db.rawQuery(sql, args.map { "$it" }.toTypedArray()).map { it.longOrNull(0) }.first()
 
-private fun <T> Cursor.map(row: (Cursor) -> T): List<T> = use {
+internal fun <T> Cursor.map(row: (Cursor) -> T): List<T> = use {
   buildList { while (it.moveToNext()) add(row(it)) }
 }
 

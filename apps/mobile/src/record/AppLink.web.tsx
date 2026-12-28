@@ -1,4 +1,5 @@
 import { Linking, StyleSheet, Text } from 'react-native';
+import { colours } from '../colours';
 
 /** Always the newest build (ADR-1106). */
 const RELEASE = 'https://github.com/theraccoonbear/mkfa/releases/latest';
@@ -13,5 +14,5 @@ export function AppLink() {
 }
 
 const styles = StyleSheet.create({
-  link: { alignSelf: 'flex-start', paddingVertical: 12, color: '#0b4a8f', fontSize: 15 },
+  link: { alignSelf: 'flex-start', paddingVertical: 12, color: colours.link, fontSize: 15 },
 });

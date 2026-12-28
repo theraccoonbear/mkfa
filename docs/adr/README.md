@@ -12,7 +12,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1002](1002-moving-time-and-elevation-noise.md) | Accepted; the climb of a recording is that of the ground, with a threshold of 3 m, by ADR-1110 | Moving time from a 15 s window, elevation gain between turning points |
 | [1003](1003-gpx-with-a-reader-of-our-own.md) | Accepted | GPX is read with a small strict XML reader of our own |
 | [1004](1004-openfreemap-and-a-generated-android-project.md) | Accepted | OpenFreeMap for tiles, and an Android project generated in a pinned image |
-| [1005](1005-android-recorder.md) | Accepted | Android recorder on the platform's GPS provider, restarted by the system, honest about gaps |
+| [1005](1005-android-recorder.md) | Accepted; events that explain gaps are kept in a second file by ADR-1159 | Android recorder on the platform's GPS provider, restarted by the system, honest about gaps |
 | [1006](1006-ios-simulator-build-on-a-macos-runner.md) | Accepted | iOS builds and starts in a simulator, on GitHub's macOS runner |
 | [1007](1007-backend-runtime-and-migrations.md) | Accepted | Backend runs TypeScript directly, plain SQL through postgres.js, own migration runner |
 | [1008](1008-land-sources.md) | Accepted; the Wisconsin parcels were turned on by the owner on 2026-12-25; redacted owner names are withheld rather than absent by ADR-1135 | PAD-US and the Wisconsin parcels are the first land sources |
@@ -30,7 +30,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1058](1058-the-browser-asks-pad-us-itself.md) | Accepted; extended to the county parcels on 2026-12-25 (#69) and to the Android app by ADR-1094 | The browser build opens on a map and asks the land sources itself |
 | [1059](1059-recording-in-the-browser.md) | Accepted | The browser records while the page is open, one tab at a time, into IndexedDB |
 | [1074](1074-plausible-fixes.md) | Accepted; extended to scattered fixes and the ways to a rest (#84), and used by the app (#88), on 2026-12-25; its route is smoothed by ADR-1099 | Fixes are judged by the cheapest explanation at the pace of the moment |
-| [1076](1076-raw-data-of-a-recording.md) | Accepted | Raw data leave the app as one JSON file with every stored fix unchanged |
+| [1076](1076-raw-data-of-a-recording.md) | Accepted; with the events of the recorder by ADR-1159 | Raw data leave the app as one JSON file with every stored fix unchanged |
 | [1078](1078-parcel-outlines.md) | Accepted | The browser build draws the parcel that was asked about |
 | [1083](1083-the-parcel-while-recording.md) | Accepted; extended to the Android app by ADR-1094 | While recording, the browser follows the parcel around the position, once that is switched on |
 | [1094](1094-land-in-the-app.md) | Accepted | The Android app opens on the map and asks the land services itself |
@@ -42,5 +42,10 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1128](1128-docker-or-podman.md) | Accepted | The scripts use docker or podman, and relabel the checkout under SELinux |
 | [1133](1133-minnesota-statewide-parcels.md) | Accepted on 2026-12-27 (Option 2); implemented as `mn-statewide-parcels` in #143 | A statewide Minnesota parcel compilation exists and could cover counties outside the metro |
 | [1135](1135-withheld-owner-names.md) | Accepted | A withheld owner name is a fact of its own, not an unknown one |
+| [1138](1138-brand-images.md) | Accepted | The app's PNG icons are rendered from the brand SVGs by a pinned rasteriser, and committed |
+| [1139](1139-map-symbols.md) | Accepted | Map symbols are images, except the current position, which is drawn as circles |
+| [1146](1146-illustrations.md) | Accepted | The no-signal illustration shows only on a map with nothing drawn on it |
+| [1159](1159-events-of-the-recorder.md) | Accepted | Events that can explain a gap are kept beside the recordings, in a file of their own |
 | [1166](1166-the-clean-up-is-named-kfa.md) | Accepted | The clean-up of the track is named KFA |
+| [1174](1174-about-screen.md) | Accepted | The About screen is opened from the list of recordings and repeats no list of its own |
 <!-- adr-index:end -->

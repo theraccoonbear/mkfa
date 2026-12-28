@@ -240,7 +240,55 @@ export async function checkRecorder({
 
   // The examples are apart from the recordings.
   await press('Recordings');
-  await becomes(labels, ['Back', 'Open GPX file', 'Show made-up examples'], 'the history is empty');
+  const empty = ['Back', 'Open GPX file', 'About mkfa', 'Show made-up examples'];
+  await becomes(labels, empty, 'the history is empty');
+  await becomes(
+    `(({ width, height }) => [width, height])(
+      document.querySelector('[data-testid=empty-recordings] svg').getBoundingClientRect())`,
+    [240, 240],
+    'the picture of the empty list',
+  );
+  await look('web-test-empty-recordings');
+
+  // What the app is, without a connection.
+  connected(false);
+  await press('About mkfa');
+  await becomes('location.hash', '#/about', 'the address names the screen');
+  await becomes(labels, ['Back'], 'the list cannot be reached under it');
+  const about = String(await page.evaluate('document.body.innerText'));
+  assert.match(about, /Version \S+\nCommit [0-9a-f]{40}(-dirty)?\n/, 'it names the build');
+  const chosen = `(() => {
+    const line = [...document.querySelectorAll('#root *')].find((element) =>
+      !element.childElementCount && element.textContent.startsWith('Version '));
+    getSelection().selectAllChildren(line);
+    const text = getSelection().toString();
+    getSelection().removeAllRanges();
+    return text;
+  })()`;
+  assert.match(String(await page.evaluate(chosen)), /Commit [0-9a-f]{40}/, 'it can be selected');
+  const links = (await page.evaluate(`[...document.querySelectorAll('[role=link]')]
+    .filter((link) => getComputedStyle(link).visibility === 'visible')
+    .map(({ tagName, href, rel, target }) => ({ tagName, href, rel, target }))`)) as {
+    tagName: string;
+    href: string;
+    rel: string;
+    target: string;
+  }[];
+  assert.equal(links.length, 11, 'the credits, the terms and the links of the app');
+  for (const { tagName, href, rel, target } of links) {
+    assert.deepEqual([tagName, rel, target], ['A', 'noreferrer', '_blank'], href);
+    assert.match(href, /^https:\/\/[^?#]+$/, 'nothing is added to the address');
+  }
+  const wide = 'document.documentElement.scrollWidth > innerWidth';
+  await look('web-test-about');
+  assert.equal(await page.evaluate(wide), false, 'it fits upright');
+  await size(844, 390);
+  await look('web-test-about-sideways');
+  assert.equal(await page.evaluate(wide), false, 'it fits sideways');
+  await size(390, 844);
+  await press('Back');
+  await becomes(labels, empty, 'back at the list');
+  connected(true);
   await press('Show made-up examples');
   await becomes(`${labels}.length`, 4, 'the examples');
   assert.equal(await page.evaluate(says('Examples: these recordings are made up')), true);
@@ -333,7 +381,7 @@ export async function checkRecorder({
   await becomes(labels, ['Start', 'Recordings', 'Map'], 'stopped');
   await look('web-test-recorder-stopped');
   await press('Recordings');
-  await becomes(`${labels}.length`, 3, 'one recording, without examples');
+  await becomes(`${labels}.length`, 4, 'one recording, without examples');
   await look('web-test-recorder-list');
   const distance = `${(expected / 1000).toFixed(2)} km`;
   await becomes(says(distance), true, `the list has the distance of GeographicLib, ${distance}`);
@@ -424,7 +472,7 @@ export async function checkRecorder({
   // Without a connection the statistics give back the height above sea level that the browser gave.
   connected(false);
   await press('Recordings');
-  await becomes(`${labels}.length`, 3, 'the recording is in the list');
+  await becomes(`${labels}.length`, 4, 'the recording is in the list');
   await press('kilometres');
   await becomes(profile, true, 'a recording made here has a profile');
   for (const label of ['Lowest', 'Highest']) {

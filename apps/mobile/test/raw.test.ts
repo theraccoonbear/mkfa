@@ -1,4 +1,4 @@
-import type { Fix, Recording } from '../modules/recorder';
+import type { Fix, RecorderEvent, Recording } from '../modules/recorder';
 import { writeRecording } from '../src/gpx/convert';
 import { createExamples } from '../src/history/examples';
 import { T0, walk } from './walk';
@@ -29,12 +29,17 @@ const fixes: Fix[] = walk(0, 90, 1, 1).map((fix, i) => ({
   ...more[i % more.length],
 }));
 
-async function written(stored: readonly Fix[], page: number) {
+async function written(
+  stored: readonly Fix[],
+  page: number,
+  events: () => Promise<RecorderEvent[] | null> = async () => null,
+) {
   const parts: string[] = [];
   const source = {
     ...createExamples(),
     fixes: async (id: number, after: number) =>
       id === recording.id ? stored.filter((fix) => fix.id > after).slice(0, page) : [],
+    events: async (id: number) => (id === recording.id ? events() : []),
   };
   const contents = await writeRecording(
     source,
@@ -72,6 +77,45 @@ test('says what wrote it, and has the segments with their causes and times', asy
       { id: 12, cause: 'RESTART', startedAt: T0 + 50_000, endedAt: T0 + 60_000 },
       { id: 15, cause: 'RESUME', startedAt: T0 + 80_000, endedAt: T0 + 90_000 },
     ],
+  });
+});
+
+describe('events', () => {
+  const events: RecorderEvent[] = [
+    { id: 4, segment: 11, time: T0, kind: 'locationOff', value: {} },
+    {
+      id: 6,
+      segment: 12,
+      time: T0 - 7,
+      kind: 'noFix',
+      value: { length: 5001, power: { a: true } },
+    },
+  ];
+
+  test('are in the file beside the fixes, one a line', async () => {
+    const { contents, parts, file } = await written(fixes, 50, async () => events);
+    expect(file.events).toStrictEqual(events);
+    expect(file.fixes).toStrictEqual(fixes);
+    expect(file.version).toBe(1);
+    expect(contents?.events).toBe(true);
+    for (const event of events) {
+      expect(parts.join('').split(/,?\n/)).toContainEqual(
+        expect.stringContaining(JSON.stringify(event)),
+      );
+    }
+  });
+
+  test('are an empty list when nothing happened, and no list when none were noted', async () => {
+    const empty = await written(fixes, 50, async () => []);
+    expect(empty.file.events).toEqual([]);
+    expect(empty.contents?.events).toBeUndefined();
+    expect((await written(fixes, 50)).file).not.toHaveProperty('events');
+  });
+
+  test('that cannot be read do not keep the fixes from being shared', async () => {
+    const { file } = await written(fixes, 50, () => Promise.reject(new Error('disk')));
+    expect(file.events).toBeNull();
+    expect(file.fixes).toStrictEqual(fixes);
   });
 });
 

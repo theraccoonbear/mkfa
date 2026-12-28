@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StatusBar, StyleSheet, View, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { recorder } from '../modules/recorder';
+import { AboutScreen } from './about/AboutScreen';
 import { follow } from './follow/followed';
 import { pickFile, removeOldExports } from './gpx/files';
 import { ImportScreen } from './gpx/ImportScreen';
@@ -16,6 +17,7 @@ import { MapScreen } from './land/MapScreen';
 import { HOME, lineage, parentOf, pathOf, type Screen } from './navigation';
 import { RecordScreen } from './record/RecordScreen';
 import { useNavigation } from './useNavigation';
+import { colours } from './colours';
 
 export function App() {
   const { screen, open, replace, back } = useNavigation();
@@ -71,6 +73,7 @@ export function App() {
                 : undefined
             }
             openFile={() => void choose()}
+            openAbout={() => open({ name: 'about' })}
             openRecorder={
               parentOf(layer)?.name === 'record' ? back : () => open({ name: 'record' })
             }
@@ -120,6 +123,8 @@ export function App() {
             back={back}
           />
         );
+      case 'about':
+        return <AboutScreen back={back} />;
     }
   };
 
@@ -175,7 +180,7 @@ function useUnfinished(screen: Screen, open: (screen: Screen) => void): boolean 
 }
 
 const styles = StyleSheet.create({
-  layer: { ...StyleSheet.absoluteFill, backgroundColor: 'white' },
+  layer: { ...StyleSheet.absoluteFill, backgroundColor: colours.white },
   // Takes it from the keyboard and screen readers too. React Native has no such style.
   covered: Platform.select({ web: { visibility: 'hidden' } as ViewStyle, default: {} }),
 });
