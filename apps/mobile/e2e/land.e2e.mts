@@ -167,6 +167,13 @@ test('when the map comes back while recording, the route lies over the outline',
   await tap('Stop');
   await see('Start');
   await back();
+  // One more in the list would push another off the screen that a later test looks for.
+  await tap('Recordings');
+  await tap('.*, 0\\.12 kilometres, .*');
+  await tap('Delete recording');
+  await tap('Delete');
+  await see('About mkfa');
+  await back();
   await see('Where am I');
   await shell(`am force-stop ${APP}`);
   await shell(`cd ${FILES} && rm -f mbgl-offline.db* && mv aside/* . && rmdir aside`);
