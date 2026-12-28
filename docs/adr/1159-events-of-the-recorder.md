@@ -1,6 +1,6 @@
 # ADR-1159: Events that can explain a gap are kept beside the recordings, in a file of their own
 
-- **Status:** Accepted
+- **Status:** Accepted; events of recordings in a damaged file are kept by ADR-1173
 - **Date:** 2026-12-27
 
 ## Context
@@ -23,14 +23,14 @@ Android's documentation, read on 2026-12-27, says:
 - No migration runs on somebody's recordings.
 - The two files have their own locks, so a fix never waits for an event to be written, and damage to one is not damage to the other.
 
-The price is that no foreign key removes the events with their recording. The app does it after a deletion, and at the beginning of each segment for whatever is left, such as after a deletion by an older build. Ids of recordings are never used again (`AUTOINCREMENT`), so events cannot end up with another recording.
+The price is that no foreign key removes the events with their recording. The app does it after a deletion, and at the beginning of each segment for whatever is left, such as after a deletion by an older build. While a damaged file is kept, only the events of a recording that the user deletes are removed (ADR-1173). Ids of recordings are never used again (`AUTOINCREMENT`), so events cannot end up with another recording.
 
 **What is noted**
 
 | Kind | Value |
 |---|---|
 | `locationOff`, `locationOn` | |
-| `storageFailed`, `storageWorks` | `lost`: fixes that were not stored |
+| `storageFailed`, `storageWorks` | `late`: fixes that waited in memory and are stored now; `lost`: those that had no room there (ADR-1173) |
 | `receiverStarted`, `receiverStopped` | |
 | `noFix`, `fixesBack` | `lastFix`: time of the last fix as it is stored; `length` since it came or, without one, since the segment began; `slept`: how much of that the processor slept; `satellites`; `power` |
 | `power` | `powerSave`, `locationMode` for battery saver, `doze`, `lightDoze`, `screenOn` |

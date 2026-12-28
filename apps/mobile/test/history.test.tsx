@@ -148,6 +148,16 @@ test('lists the recordings in the order of the store, and calculates what is mis
   ]);
 });
 
+test('says that earlier recordings are in a damaged file which is kept', async () => {
+  await openList();
+  expect(screen.queryByText(/could not be opened/)).toBeNull();
+  await press('Back');
+  state = { status: 'idle', damagedFiles: 1 };
+  await press('Recordings');
+  expect(screen.getByText(/^Earlier recordings could not be opened/)).toBeTruthy();
+  expect(rows()).toHaveLength(2);
+});
+
 test('reads no fixes when every summary is up to date', async () => {
   const summary = { version: currentVersion(), distance: 12_340, duration: 3_600_000 };
   stored = [recorded(1, 5, summary)];

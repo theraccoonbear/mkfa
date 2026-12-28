@@ -21,6 +21,9 @@ export const beforeStart: readonly string[] = [
     'theraccoonbear.github.io could read them.',
 ];
 
+export const notSaved =
+  'The route cannot be saved: nothing is being recorded. Is the storage full?';
+
 export const failure =
   'This browser cannot store or read recordings. Is its storage full, or does it refuse this page ' +
   'to store data?';

@@ -4,7 +4,7 @@
   <string name="recorder_recording">Recording your route</string>
   <string name="recorder_recording_text">Tap to open, pause or stop</string>
   <string name="recorder_location_off">Location is off: nothing is being recorded</string>
-  <string name="recorder_storage">Cannot save: nothing is being recorded</string>
+  <string name="recorder_storage">Cannot save the route. Is the storage full?</string>
   <string name="recorder_interrupted">Recording was interrupted</string>
   <string name="recorder_interrupted_text">Tap to open and resume or finish it</string>
 </resources>

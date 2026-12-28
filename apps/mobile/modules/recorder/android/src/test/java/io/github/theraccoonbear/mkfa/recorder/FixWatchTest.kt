@@ -56,13 +56,16 @@ class FixWatchTest {
 
   @Test
   fun `fixes that could not be stored are counted until one is`() {
-    fun fix(time: Long, stored: Boolean) = watch.fix(awake(time), time, stored)
+    fun fix(time: Long, stored: Boolean, lost: Int = 0) = watch.fix(awake(time), time, stored, lost)
     assertEquals(listOf(EventKind.STORAGE_FAILED to emptyMap<String, Any?>()), fix(2000, false))
     assertEquals(emptyList<Any>(), fix(3000, false))
     assertEquals(emptyList<Any>(), fix(4000, false))
-    assertEquals(listOf(EventKind.STORAGE_WORKS to mapOf("lost" to 3)), fix(5000, true))
+    assertEquals(listOf(EventKind.STORAGE_WORKS to mapOf("late" to 3, "lost" to 0)), fix(5000, true))
     assertEquals(emptyList<Any>(), fix(6000, true))
     assertEquals(listOf(EventKind.STORAGE_FAILED to emptyMap<String, Any?>()), fix(7000, false))
+    fix(8000, false)
+    // One of the two had no room while it waited.
+    assertEquals(listOf(EventKind.STORAGE_WORKS to mapOf("late" to 1, "lost" to 1)), fix(9000, true, lost = 1))
   }
 
   /** The values are those in Android's reference of ApplicationExitInfo and PowerManager. */
@@ -83,7 +86,7 @@ class FixWatchTest {
   fun `no kind of event has a field for a position`() {
     assertEquals(
       setOf(
-        "lost", "lastFix", "length", "slept", "satellites", "power", "powerSave", "locationMode",
+        "late", "lost", "lastFix", "length", "slept", "satellites", "power", "powerSave", "locationMode",
         "doze", "lightDoze", "screenOn", "reason", "status", "endedAt", "source",
       ),
       EventKind.entries.flatMap { it.fields.toList() }.toSet(),
