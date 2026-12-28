@@ -37,7 +37,6 @@ import {
   type Row,
   type StoredEvent,
 } from './device.mts';
-import { watch } from './proof.mts';
 
 const root = join(import.meta.dirname, '../../..');
 const apks = join(root, 'build/apk-test');
@@ -380,9 +379,6 @@ test('a recording is drawn in airplane mode, and the map appears when there is a
   try {
     await airplane(false);
     await reachTiles();
-    await watch();
-    // Temporary: the route moves, so the test has to fail here, and only here.
-    await shell('input swipe 360 620 420 620 800');
     const box = await drawn('the route on the map', true, 150);
     for (const side of ['left', 'top', 'right', 'bottom'] as const) {
       const moved = `${JSON.stringify(alone)} to ${JSON.stringify(box)}`;

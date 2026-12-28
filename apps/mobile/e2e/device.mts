@@ -174,22 +174,27 @@ export async function outlined(what: string, bottom: number): Promise<void> {
 const MAP = [0, 180, 720, 800] as const;
 
 /**
- * The box around the route on the map, how many pixels have the colour of the symbol of a start,
- * and the share that the stand-in's tiles cover.
+ * The box around the route on the map, how many pixels at it have the colour of the symbol of a
+ * start, and the share that the stand-in's tiles cover.
  */
 export async function map() {
   const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
-  let start = 0;
+  const raspberry: (readonly [number, number])[] = [];
   let tiles = 0;
   await pixels(MAP, (x, y, colour) => {
     if (near(colour, land)) tiles++;
-    if (near(colour, [0xa6, 0x1e, 0x4d])) start++;
+    if (near(colour, [0xa6, 0x1e, 0x4d])) raspberry.push([x, y]);
     if (!near(colour, [0xd6, 0x33, 0x6c])) return;
     box.left = Math.min(box.left, x);
     box.top = Math.min(box.top, y);
     box.right = Math.max(box.right, x);
     box.bottom = Math.max(box.bottom, y);
   });
+  // A button on the map has this colour too.
+  const start = raspberry.filter(
+    ([x, y]) =>
+      x > box.left - 40 && x < box.right + 40 && y > box.top - 40 && y < box.bottom + 40,
+  ).length;
   return { box, start, tiles: tiles / ((MAP[2] - MAP[0]) * (MAP[3] - MAP[1])) };
 }
 
