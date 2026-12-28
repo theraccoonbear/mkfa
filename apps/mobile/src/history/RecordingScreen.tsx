@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Recording, Recordings } from '../../modules/recorder';
@@ -14,11 +14,13 @@ import type { Format } from '../gpx/limits';
 import { SharePanel } from '../gpx/SharePanel';
 import { TrackMap } from '../RouteMap';
 import { UnitsSwitch } from '../UnitsSwitch';
+import { BreaksPanel } from './BreaksPanel';
 import { AsRecordedCard, AsRecordedPanel } from './AsRecorded';
 import { ExamplesNotice } from './ExamplesNotice';
 import { ReceivedSwitch } from './ReceivedSwitch';
 import { StatisticsPanel } from './StatisticsPanel';
 import { UnreliableNotice } from './UnreliableNotice';
+import { endsOnLine, useBreaks } from './useBreaks';
 import { useStatistics } from './useStatistics';
 import { colours } from '../colours';
 
@@ -50,6 +52,12 @@ export function RecordingScreen({
   const asRecorded = notOnFoot || unreliable;
   // Those are for a route on foot, and a drive would ask for the ground along all of its way.
   const statistics = useStatistics(asRecorded ? undefined : shown);
+  const breaks = useBreaks(source, shown);
+  const stretches = (asReceived || asRecorded ? shown?.received : shown?.track)?.stretches;
+  const gapEnds = useMemo(
+    () => stretches && endsOnLine(breaks.listed, stretches),
+    [breaks.listed, stretches],
+  );
   const duration = shown ? elapsedMs(shown.recording, shown.recording.endedAt ?? 0) : 0;
 
   useEffect(() => {
@@ -94,6 +102,7 @@ export function RecordingScreen({
                 // Fits the route again when the screen is turned.
                 key={String(beside)}
                 stretches={(asReceived || asRecorded ? shown.received : shown.track).stretches}
+                gapEnds={gapEnds}
                 corrected={asReceived ? shown : undefined}
                 live={false}
                 id={id}
@@ -135,9 +144,17 @@ export function RecordingScreen({
           {shown && !asRecorded && shown.fixes > 0 && !asking && !sharing && (
             <ReceivedSwitch shown={shown} on={asReceived} change={setAsReceived} />
           )}
+          {shown && !asking && !sharing && (
+            <BreaksPanel breaks={breaks} startedAt={shown.recording.startedAt} />
+          )}
           {shown && statistics && !asking && !sharing && (
             <>
-              <StatisticsPanel track={shown.track} duration={duration} statistics={statistics} />
+              <StatisticsPanel
+                track={shown.track}
+                duration={duration}
+                listed={breaks.missing}
+                statistics={statistics}
+              />
               <UnitsSwitch />
             </>
           )}
