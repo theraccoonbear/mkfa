@@ -42,4 +42,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1128](1128-docker-or-podman.md) | Accepted | The scripts use docker or podman, and relabel the checkout under SELinux |
 | [1133](1133-minnesota-statewide-parcels.md) | Accepted on 2026-12-27 (Option 2); implemented as `mn-statewide-parcels` in #143 | A statewide Minnesota parcel compilation exists and could cover counties outside the metro |
 | [1135](1135-withheld-owner-names.md) | Accepted | A withheld owner name is a fact of its own, not an unknown one |
+| [1166](1166-the-clean-up-is-named-kfa.md) | Accepted | The clean-up of the track is named KFA |
 <!-- adr-index:end -->

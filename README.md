@@ -4,6 +4,8 @@
 
 A route tracker for iOS and Android with land-ownership lookup. Early development.
 
+The name stands for Mapper with Key Facilitated Ablation. KFA, the clean-up of the GPS track, keeps implausible fixes out of the drawn route and the statistics, or puts estimates in their place; the stored fixes never change ([ADR-1166](docs/adr/1166-the-clean-up-is-named-kfa.md)).
+
 - **Android:** [the latest build](https://github.com/theraccoonbear/mkfa/releases/latest), replaced after every green CI run of `main` ([ADR-1106](docs/adr/1106-latest-android-build-as-a-release.md)). Update by installing over the app; uninstalling deletes the recordings unless Android is told to keep the app's data
 - **Browser:** <https://theraccoonbear.github.io/mkfa/>
 
