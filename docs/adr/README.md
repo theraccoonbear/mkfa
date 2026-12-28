@@ -45,6 +45,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1138](1138-brand-images.md) | Accepted | The app's PNG icons are rendered from the brand SVGs by a pinned rasteriser, and committed |
 | [1139](1139-map-symbols.md) | Accepted | Map symbols are images, except the current position, which is drawn as circles |
 | [1146](1146-illustrations.md) | Accepted | The no-signal illustration shows only on a map with nothing drawn on it |
+| [1155](1155-parcels-loaded-as-areas.md) | Proposed | For alerts, parcels are loaded as areas of 1 km |
 | [1159](1159-events-of-the-recorder.md) | Accepted | Events that can explain a gap are kept beside the recordings, in a file of their own |
 | [1160](1160-gaps-and-pauses.md) | Accepted | Gaps are listed with what was noted about them, and marked with rings |
 | [1166](1166-the-clean-up-is-named-kfa.md) | Accepted | The clean-up of the track is named KFA |
