@@ -200,7 +200,7 @@ export async function map() {
 /**
  * Waits for a route line that is longer than a symbol on it, on tiles or on
  * none, and returns its box. The symbol of the start has to be there too: with a
- * new style it comes later than the line, and covers its beginning (ADR-1139).
+ * new style it can come later than the line, and covers its beginning (ADR-1139).
  */
 export async function drawn(what: string, tiles: boolean | 'any' = false, seconds = 60) {
   try {
