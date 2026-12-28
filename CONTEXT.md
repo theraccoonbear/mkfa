@@ -14,6 +14,8 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `apps/mobile/src/land` | First screen in the browser and on Android: the map, and whether a place is public land and who owns it (ADR-1058, ADR-1094); the parcel around the position while recording (ADR-1083) |
 | `apps/mobile/src/kept` | Maps kept for use without a signal, on Android: the screen, the limits and the download (ADR-1114) |
 | `apps/mobile/modules/kept-map` | Kotlin module that puts the style of a kept map into MapLibre's store (ADR-1114) |
+| `apps/mobile/src/facing` | Which way the phone faces, as a cone at the position and in words, on Android (ADR-1165) |
+| `apps/mobile/modules/compass` | Kotlin module for the compass and the declination (ADR-1165) |
 | `apps/mobile/src/about` | The About screen: name, build, notice, credits and links (ADR-1174) |
 | `apps/mobile/src/history` | List of recordings, their summaries, the statistics of one (ADR-1041), and made-up examples (ADR-1040, ADR-1059) |
 | `apps/mobile/src/follow` | Following the route of a recording while another one is made (ADR-1119) |
@@ -40,6 +42,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Fast stretch**: a part of a recording that was not made on foot, by the speed of the positions and the measured speed together. A recording without a part on foot is **not made on foot**: it is shown as received, without KFA (ADR-1168).
 - **Route**: the ordered points of one recording. Private by default.
 - **Followed route**: the judged route of a finished recording, shown under the one being recorded. **Progress** is the distance left along it, or the distance to it for who is off it (ADR-1119).
+- **Facing**: where the phone points, by its compass, from true north. Not the direction of travel, and never stored (ADR-1165).
 - **Recorder**: the native module that writes points to on-device storage (ADR-0001, ADR-1005), or what does it in the browser while the page is open (ADR-1059).
 - **Event**: something the Android recorder notes beside the fixes because it can explain a gap, such as lost reception, battery saver or a killed process. Never has a position; leaves the device only in raw data (ADR-1159).
 - **Segment**: a part of a recording between start, pause, resume and interruptions. A recording is **interrupted** when it is unfinished but nothing is being recorded. An imported recording has the track segments of its file (ADR-1042).

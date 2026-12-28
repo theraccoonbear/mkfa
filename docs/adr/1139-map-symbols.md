@@ -1,6 +1,6 @@
 # ADR-1139: Map symbols are images, except the current position, which is drawn as circles
 
-- **Status:** Accepted
+- **Status:** Accepted; the cone for the direction that the phone faces is a shape, by ADR-1165
 - **Date:** 2026-12-27
 
 This is the second ADR of #138, whose own number is taken by ADR-1138. 139 is a pull request, so no issue claims this number.
