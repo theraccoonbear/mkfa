@@ -92,8 +92,6 @@ async function forgetDescription(): Promise<void> {
         .prepare('DELETE FROM resources WHERE url = ?')
         .run(`${SERVICE}/planet`);
       assert.equal(changes, 1, 'the description of the tiles is not in the store');
-      // Not for merging: without the kept map the test has to fail.
-      database.exec('DELETE FROM regions');
     } finally {
       database.close();
     }
