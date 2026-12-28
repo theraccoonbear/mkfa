@@ -1,4 +1,4 @@
-import { minnesotaParcels, wisconsinParcels } from '@mkfa/core/land';
+import { minnesotaParcels, minnesotaStatewideParcels, wisconsinParcels } from '@mkfa/core/land';
 import { expect, test } from 'vitest';
 import { toOutline } from '../../../packages/core/src/land/outline.ts';
 import { LANDMARKS } from './landmarks.ts';
@@ -34,6 +34,7 @@ test.each([
   ['minnehaha', minnesotaParcels, 1, 0],
   ['minnesotaCapitol', minnesotaParcels, 1, 0],
   ['harrietIsland', minnesotaParcels, 7, 1],
+  ['olmstedGovernmentCenter', minnesotaStatewideParcels, 1, 0],
 ] as const)(
   'the outline at %s has the parts and holes that the service gives',
   async (place, create, parts, holes) => {

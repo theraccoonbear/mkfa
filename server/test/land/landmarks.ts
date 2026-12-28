@@ -36,6 +36,15 @@ export const LANDMARKS = {
   lakeElmoPark: { lat: 44.985, lon: -92.895 },
   /** Lakefront Park in Hudson, Wisconsin, inside the area of Washington County's layer */
   hudsonLakefront: { lat: 44.9765, lon: -92.759 },
+  /** Olmsted County, Rochester */
+  olmstedGovernmentCenter: { lat: 44.0198, lon: -92.46 },
+  rochesterLibrary: { lat: 44.0218, lon: -92.4614 },
+  /** Stearns County, whose owner fields are empty, inside the area of Sherburne's parcels */
+  stCloudState: { lat: 45.5508, lon: -94.151 },
+  /** Hennepin County, inside the area of Wright's parcels */
+  lakeRebecca: { lat: 45.068, lon: -93.758 },
+  /** Clearwater County, whose owner fields are empty, outside the area of every enabled county */
+  itascaHeadwaters: { lat: 47.2394, lon: -95.2075 },
 } as const;
 
 export const PLACES: Record<string, readonly (keyof typeof LANDMARKS)[]> = {
@@ -70,5 +79,11 @@ export const PLACES: Record<string, readonly (keyof typeof LANDMARKS)[]> = {
     'murphyHanrehan',
     'lakeElmoPark',
     'hudsonLakefront',
+  ],
+  'mn-statewide-parcels': [
+    'olmstedGovernmentCenter',
+    'rochesterLibrary',
+    'stCloudState',
+    'lakeRebecca',
   ],
 };
