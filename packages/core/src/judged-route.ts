@@ -1,6 +1,6 @@
 import { distance } from './distance.ts';
 import { Judge, type Judgement, type SegmentedFix } from './judge.ts';
-import type { LatLon } from './latlon.ts';
+import { isValidLatLon, type LatLon } from './latlon.ts';
 import { type RoutePoint, Smoother } from './smooth.ts';
 import { MAX_GAP_MS, type SegmentedPoint } from './track.ts';
 
@@ -17,6 +17,65 @@ export interface JudgedPart {
   /** The fixes that are not in use as they are, as received. */
   readonly leftOut: readonly SegmentedFix[];
   readonly moved: readonly SegmentedFix[];
+}
+
+/** Milliseconds of fixes in use without a gap that are a route, however many others are left out. */
+const ROUTE_MS = 300_000;
+
+/** How much of a recording is in use. */
+class Use {
+  /** Fixes with a position and a time of their own: others say nothing about the way. */
+  #valid = 0;
+  #time: number | undefined;
+  #used = 0;
+  /** Milliseconds of the longest part without a gap, and where the newest one began and ends. */
+  #longest = 0;
+  #start: SegmentedPoint | undefined;
+  #last: SegmentedPoint | undefined;
+
+  clone(): Use {
+    const copy = new Use();
+    copy.#valid = this.#valid;
+    copy.#time = this.#time;
+    copy.#used = this.#used;
+    copy.#longest = this.#longest;
+    copy.#start = this.#start;
+    copy.#last = this.#last;
+    return copy;
+  }
+
+  receive(fixes: readonly SegmentedFix[]): void {
+    for (const fix of fixes) {
+      if (!isValidLatLon(fix) || !Number.isFinite(fix.time) || fix.time === this.#time) continue;
+      this.#time = fix.time;
+      this.#valid++;
+    }
+  }
+
+  add(points: readonly RoutePoint[]): void {
+    for (const { point } of points) {
+      const last = this.#last;
+      if (last?.segment !== point.segment || point.time - last.time > MAX_GAP_MS) {
+        this.#start = point;
+      }
+      this.#longest = Math.max(this.#longest, point.time - (this.#start as SegmentedPoint).time);
+      this.#last = point;
+      this.#used++;
+    }
+  }
+
+  get unreliable(): boolean {
+    return this.#used * 2 < this.#valid && this.#longest < ROUTE_MS;
+  }
+}
+
+/** What is still open at the end of the fixes so far. */
+export interface OpenPart extends JudgedPart {
+  /**
+   * No route could be worked out: most fixes are left out, and nowhere are they in use for some
+   * minutes. What remains of them is nothing that anybody walked (ADR-1178).
+   */
+  readonly unreliable: boolean;
 }
 
 interface EditedPart extends Pick<JudgedPart, 'leftOut' | 'moved'> {
@@ -122,6 +181,7 @@ export class JudgedRoute {
   readonly #judge = new Judge();
   readonly #editor: Editor;
   readonly #smoother = new Smoother();
+  readonly #use = new Use();
   /** Those without a final judgement. */
   #open: SegmentedFix[] = [];
 
@@ -138,13 +198,21 @@ export class JudgedRoute {
       this.#open.splice(0, judgements.length),
       judgements,
     );
+    this.#use.receive(added);
+    this.#use.add(points);
     return { points: this.#smoother.add(points), ...rest };
   }
 
   /** What is still open, as it stands now. */
-  provisional(): JudgedPart {
+  provisional(): OpenPart {
     const { points, ...rest } = this.#editor.clone().edit(this.#open, this.#judge.provisional());
+    const use = this.#use.clone();
+    use.add(points);
     const smoother = this.#smoother.clone();
-    return { points: smoother.add(points).concat(smoother.end()), ...rest };
+    return {
+      points: smoother.add(points).concat(smoother.end()),
+      ...rest,
+      unreliable: use.unreliable,
+    };
   }
 }

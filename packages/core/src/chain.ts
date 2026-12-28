@@ -144,15 +144,21 @@ export class Chain<T> {
     const nothing = this.#rooted ? Infinity : (this.#nodes.at(-1)?.skipped ?? 0);
     const limit = (best ? this.#total(best) : nothing) + JUMP;
     const open = new Set(this.#nodes.filter((node) => this.#total(node) < limit));
-    let common = nothing < limit ? undefined : this.#common(open);
+    let common = nothing < limit ? undefined : this.#still(this.#common(open));
     if ((!common || common === this.#nodes[0]) && this.#nodes.length > MAX_PENDING) {
       // Undecided for too long: what is best now stands.
       const latest = this.#nodes[this.#nodes.length - MAX_PENDING / 2] as Node<T>;
       common = best;
       while (common && common.skipped >= latest.skipped) common = common.parent;
+      common = this.#still(common);
       if (!common || (this.#rooted && common === this.#nodes[0])) return this.#giveUp();
     }
     return common ? this.#makeFinal(common) : [];
+  }
+
+  /** Nothing for one that was given up: explanations can begin with it, but it is decided already. */
+  #still(node: Node<T> | undefined): Node<T> | undefined {
+    return node && this.#nodes.includes(node) ? node : undefined;
   }
 
   #common(open: Set<Node<T>>): Node<T> | undefined {

@@ -18,10 +18,11 @@ import {
   makeTrial,
   meanScore,
   random,
+  sliding,
   uneven,
   untouched,
 } from './flaky.ts';
-import { fix } from './track.ts';
+import { fix, START_TIME } from './track.ts';
 
 const named = (name: string) => {
   const found = CASES.find((one) => one.name === name);
@@ -164,6 +165,52 @@ describe('one fix after the other gives the same as all at once', () => {
     // A recording of a few minutes can stay provisional to its end.
     if (fixes.length > 1000) expect(final.length).toBeGreaterThan(0);
   });
+});
+
+describe('positions that slide away and back from the start (#178)', () => {
+  test.each([1, 7, 400])('have one judgement each, %s fixes at a time', (size) => {
+    const { fixes } = sliding(1800);
+    const all = judgeFixes(fixes);
+    expect(all).toHaveLength(fixes.length);
+    const judge = new Judge();
+    const final: Judgement[] = [];
+    for (let i = 0; i < fixes.length; i += size) final.push(...judge.add(fixes.slice(i, i + size)));
+    expect([...final, ...judge.provisional()]).toEqual(all);
+  });
+
+  test('at any length', () => {
+    for (let seconds = 150; seconds <= 1800; seconds += 50) {
+      expect(judgeFixes(sliding(seconds).fixes)).toHaveLength(seconds);
+    }
+  });
+
+  test('do not spoil what follows them', () => {
+    const judgements = judgeFixes(sliding(1800, 300).fixes);
+    expect(judgements).toHaveLength(1800);
+    expect(new Set(verdicts(judgements.slice(360)))).toEqual(new Set(['kept']));
+  });
+});
+
+test('every fix has a judgement, whatever is in it', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const next = random(seed);
+    const step = 10 ** (-5 + 3 * next());
+    let [time, lat, segment] = [START_TIME, 43, 1];
+    const fixes = Array.from({ length: Math.floor(next() * 700) }, (): SegmentedFix => {
+      time += next() < 0.05 ? 0 : next() < 0.02 ? -5000 : 1000 * Math.ceil(next() * 5);
+      lat += (next() - 0.5) * step;
+      if (next() < 0.003) segment++;
+      return {
+        time: next() < 0.01 ? NaN : time,
+        lat: next() < 0.01 ? 91 : lat + (next() < 0.1 ? 0.05 * next() : 0),
+        lon: next() < 0.01 ? Infinity : -89.7,
+        accuracy: next() < 0.01 ? NaN : 200 * next(),
+        altitude: next() < 0.01 ? Infinity : 300 * next(),
+        segment,
+      };
+    });
+    expect(judgeFixes(fixes)).toHaveLength(fixes.length);
+  }
 });
 
 test('judgements become final, also when nothing makes sense', () => {

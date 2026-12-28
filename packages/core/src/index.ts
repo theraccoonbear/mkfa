@@ -14,3 +14,4 @@ export { SafeError } from './safe-error.ts';
 export { REST_SPEED } from './segments.ts';
 export * from './stats.ts';
 export * from './track.ts';
+export { highestSpeed, TravelFinder, type FastStretch, type Travel } from './travel.ts';
