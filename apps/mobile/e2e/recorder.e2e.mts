@@ -496,6 +496,8 @@ const rawFile = async () =>
   JSON.parse(await shell(`cat /data/data/${APP}/cache/gpx-export/*/mkfa-*.json`));
 
 test('a gap, battery saver and location switched off are noted with the app closed', async () => {
+  // Taken away by an earlier test.
+  await shell(`pm grant ${APP} android.permission.ACCESS_FINE_LOCATION`);
   await feed(0, 0);
   await tap('Record');
   await tap('Start');
@@ -519,11 +521,11 @@ test('a gap, battery saver and location switched off are noted with the app clos
   // Android refuses battery saver while the device is charging.
   await shell('cmd battery unplug');
   try {
-    await shell('cmd power set-mode 1');
-    await noted(
-      'battery saver',
-      ({ kind, value }) => kind === 'power' && value['powerSave'] === true,
-    );
+    await until('battery saver', async () => {
+      // Again each time: the system may not have noticed yet that it is unplugged.
+      await shell('cmd power set-mode 1');
+      return eventsOf(await storedEvents(), 'power').at(-1)?.value['powerSave'] === true;
+    });
     await feed(340, 345);
     const isEnd = ({ kind, value }: StoredEvent) =>
       kind === 'fixesBack' && value['lastFix'] === lastFix;
@@ -536,9 +538,10 @@ test('a gap, battery saver and location switched off are noted with the app clos
     await shell('cmd power set-mode 0');
     await shell('cmd battery reset');
   }
-  await noted('battery saver to end', ({ kind, value }) => {
-    return kind === 'power' && value['powerSave'] === false;
-  });
+  await until(
+    'battery saver to end',
+    async () => eventsOf(await storedEvents(), 'power').at(-1)?.value['powerSave'] === false,
+  );
   await shell('cmd location set-location-enabled false');
   await noted('location switched off', ({ kind }) => kind === 'locationOff');
   await shell('cmd location set-location-enabled true');
