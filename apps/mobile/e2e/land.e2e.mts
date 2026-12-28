@@ -3,6 +3,7 @@
  * recorder.e2e.mts has installed the app and allowed it the location. The land
  * services are replaced by what was recorded from them.
  */
+import geodesic from 'geographiclib-geodesic';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -13,7 +14,9 @@ import {
   airplane,
   APP,
   back,
+  coloured,
   instrument,
+  longestDown,
   open,
   outlined,
   positionsInLog,
@@ -24,7 +27,9 @@ import {
   shell,
   standIn,
   tap,
+  until,
 } from './device.mts';
+import { land } from './stand-in.mts';
 
 const work = join(import.meta.dirname, '../../../build/emulator');
 const TRACK = '/data/local/tmp/land.csv';
@@ -32,15 +37,18 @@ const PUBLIC = 'Public land, according to PAD-US and the county parcel data\\.';
 /** Where the panel below the map begins. */
 const PANEL = 600;
 
-/** Stands at a place for some seconds. A recording ignores fixes from long before its start. */
-async function stand({ lat, lon }: { lat: number; lon: number }, seconds: number) {
+/** One fix a second. A recording ignores fixes from long before its start. */
+async function feed(places: readonly { lat: number; lon: number }[]) {
   const now = Date.now();
-  const rows = Array.from({ length: seconds }, (_, i) => `${now + i * 1000},${lat},${lon},5,,,,`);
+  const rows = places.map(({ lat, lon }, i) => `${now + i * 1000},${lat},${lon},5,,,,`);
   await writeFile(join(work, 'land.csv'), rows.join('\n'));
   await adb('push', join(work, 'land.csv'), TRACK);
   await shell(`chmod 644 ${TRACK}`);
-  await instrument('Feed', { track: TRACK, from: '0', to: String(seconds) });
+  await instrument('Feed', { track: TRACK, from: '0', to: String(rows.length) });
 }
+/** Stands at a place for some seconds. */
+const stand = (place: { lat: number; lon: number }, seconds: number) =>
+  feed(Array.from({ length: seconds }, () => place));
 
 await airplane(true);
 await shell(`pm revoke ${APP} android.permission.ACCESS_FINE_LOCATION`);
@@ -105,6 +113,54 @@ test('while recording, the parcel follows the position once that is switched on'
   // By GeographicLib 26.5 m from the southern boundary, as in web-test/record.ts.
   await see('WIS DEPT NATL RESOURCES, boundary in 20 m');
   await outlined('land-recording', 700);
+  await tap('Hide');
+  await tap('Stop');
+  await see('Start');
+  await back();
+  await see('Where am I');
+});
+
+test('when the map comes back while recording, the route lies over the outline', async () => {
+  await airplane(true);
+  stop();
+  await shell(`am force-stop ${APP}`);
+  // MapLibre's cache: with the style from there the map would not change it.
+  await shell(`rm -f /data/data/${APP}/files/mbgl-offline.db*`);
+  await open();
+  await tap('Record');
+  await tap('Start');
+  // North over the southern boundary, which runs east and west: from 50 m outside to 66 m inside.
+  const { lat, lon } = LANDMARKS.devilsLakeBluff;
+  const walk = Array.from({ length: 40 }, (_, i) => {
+    const { lat2, lon2 } = geodesic.Geodesic.WGS84.Direct(lat, lon, 0, 3 * i - 77);
+    assert(lat2 !== undefined && lon2 !== undefined);
+    return { lat: lat2, lon: lon2 };
+  });
+  await feed(walk);
+  await see('The map is not available\\.');
+  stop = await serve();
+  await airplane(false);
+  await reachTiles();
+  // Only now: what is asked for without a connection is not asked for again at the same place.
+  await tap('Show whose land I am on');
+  await tap('Show owners');
+  await see('WIS DEPT NATL RESOURCES, boundary in 60 m');
+  await outlined('land-outline', 640);
+  const seen = { tiles: 0, line: 0, position: 0 };
+  try {
+    // The line is 134 pixels long at 0.87 m a pixel, and the symbols cover 43 of them. Under the
+    // parcel its colour is another, and 26 pixels are left outside.
+    await until('the route over the outline', async () => {
+      seen.tiles = await coloured([0, 500, 720, 640], land);
+      seen.line = await longestDown([0, 180, 720, 640], [0xd6, 0x33, 0x6c]);
+      seen.position = await coloured([0, 180, 720, 640], [0x18, 0x64, 0xab]);
+      return seen.tiles > 50_000 && seen.line > 70 && seen.position > 200;
+    });
+  } catch (error) {
+    throw new Error(`seen: ${JSON.stringify(seen)}`, { cause: error });
+  } finally {
+    await screenshot('land-over-outline');
+  }
   await tap('Hide');
   await tap('Stop');
   await see('Start');

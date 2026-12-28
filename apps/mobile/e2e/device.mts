@@ -155,6 +155,21 @@ export async function painted(
   return found;
 }
 
+/** The longest unbroken stretch of a colour in any column of a rectangle of the screen, in pixels. */
+export async function longestDown(
+  rectangle: readonly [number, number, number, number],
+  wanted: readonly number[],
+): Promise<number> {
+  let longest = 0;
+  const running = new Map<number, number>();
+  await pixels(rectangle, (x, _y, colour) => {
+    const length = near(colour, wanted) ? (running.get(x) ?? 0) + 1 : 0;
+    running.set(x, length);
+    longest = Math.max(longest, length);
+  });
+  return longest;
+}
+
 /** Waits until the outline of a parcel is on the map, above the row `bottom` of the screen. */
 export async function outlined(what: string, bottom: number): Promise<void> {
   try {

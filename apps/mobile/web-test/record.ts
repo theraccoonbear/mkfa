@@ -39,7 +39,7 @@ export async function checkRecorder({
   look: (
     name: string,
     mapOnly?: boolean,
-  ) => Promise<{ route: number; parcel: number; position: number }>;
+  ) => Promise<{ land: number; route: number; parcel: number; position: number }>;
   /** The form of every request to the land services. */
   asked: readonly string[];
   /** Whether the map, the terrain and the land services answer. */
@@ -552,5 +552,35 @@ export async function checkRecorder({
   assert.equal(asked.length, once, 'one parcel is asked about once');
   await flip();
   await becomes(says('WIS DEPT NATL RESOURCES'), false, 'switched off');
+  await press('Stop');
+  await becomes(labels, ['Start', 'Recordings', 'Map'], 'stopped');
+
+  // The map comes back while recording: the route still lies over the outline. It goes north over
+  // the southern boundary, from 50 m outside to 81 m inside.
+  connected(false);
+  const north = [-76.5, -40, -5, 25, 55] as const;
+  await bluff(north[0], 5);
+  await load();
+  await becomes(labels, ['Start', 'Recordings', 'Map'], 'the recorder without a map');
+  await press('Start');
+  for (const [i, metres] of north.entries()) {
+    await page.evaluate(`sessionStorage.walkTime = ${began + i * STEP_MS}`);
+    await bluff(metres, 5);
+    const { lat2 } = WGS84.Direct(BLUFF.lat, BLUFF.lon, 0, metres);
+    await becomes(`${fixes}.then((all) => all.at(-1)?.lat)`, lat2, `${metres} m is stored`);
+  }
+  await becomes(says('The map is not available.'), true, 'there is no map');
+  connected(true);
+  await flip();
+  await press('Show owners');
+  await becomes(says('WIS DEPT NATL RESOURCES, boundary in 80 m'), true, 'the owner is known');
+  // 76 pixels at 1.74 m a pixel, 22 of them under symbols, and 5 wide. Under the parcel the line
+  // has another colour, and 13 by 5 pixels are left outside.
+  for (let tries = 0; ; tries++) {
+    const seen = await look('web-test-over-outline', true);
+    if (seen.land > 10_000 && seen.parcel > 100 && seen.route > 150 && seen.position > 60) break;
+    assert.ok(tries < 160, `the route lies over the outline: ${JSON.stringify(seen)}`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
   await press('Stop');
 }
