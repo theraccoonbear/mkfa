@@ -2,6 +2,7 @@ package io.github.theraccoonbear.mkfa.recorder
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
@@ -152,6 +153,20 @@ class Offer {
   }
 }
 
+/** Spike for #155: keeps what is in the clipboard in its own files. */
+class Clipboard {
+  @Test
+  fun read() {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    // Without it, only the app that is in front may read the clipboard.
+    instrumentation.uiAutomation.adoptShellPermissionIdentity("android.permission.READ_CLIPBOARD_IN_BACKGROUND")
+    val context = instrumentation.context
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val text = checkNotNull(clipboard.primaryClip).getItemAt(0).text
+    File(context.filesDir, "clipboard.txt").writeText("$text")
+  }
+}
+
 /**
  * Waits until a text is on the screen, and taps it when told to. With "readable" it also has to
  * have a size and be in view, which the tree of views does not ask of it, and its left, top, right
@@ -176,7 +191,13 @@ class Screen {
       if (node != null && (!readable || isReadable(node)) && (!tap || tap(node))) {
         if (readable) {
           val bounds = Rect().also(node::getBoundsInScreen)
-          instrumentation.addResults(Bundle().apply { putString("bounds", bounds.flattenToString()) })
+          instrumentation.addResults(
+            Bundle().apply {
+              putString("bounds", bounds.flattenToString())
+              putString("enabled", "${node.isEnabled}")
+              putString("selection", "${node.textSelectionStart} ${node.textSelectionEnd}")
+            },
+          )
         }
         return
       }

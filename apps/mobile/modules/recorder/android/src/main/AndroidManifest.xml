@@ -20,6 +20,16 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
+    <!-- Spike for #155: hands a copy of a log to the app that it is shared with. -->
+    <provider
+      android:name=".SpikeFiles"
+      android:authorities="${applicationId}.spike.share"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/spike_files" />
+    </provider>
     <service
       android:name=".RecorderService"
       android:exported="false"

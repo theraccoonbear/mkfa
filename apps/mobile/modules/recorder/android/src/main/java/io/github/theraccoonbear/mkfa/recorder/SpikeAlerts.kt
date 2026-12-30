@@ -2,7 +2,8 @@ package io.github.theraccoonbear.mkfa.recorder
 
 // Spike for #155: never to be merged. Boundaries of a synthetic grid around the start are held in
 // memory and compared with each position inside the recorder service; a crossing makes a sound. The
-// log holds times and device states, never a coordinate.
+// log holds times and device states, never a coordinate. Each walk has a log file of its own, and
+// nothing deletes or overwrites one.
 
 import android.content.Context
 import android.location.Location
@@ -35,6 +36,8 @@ const val SPIKE_URL =
   "https://services3.arcgis.com/n6uYoouQZW75n5WI/arcgis/rest/services/" +
     "Wisconsin_Statewide_Parcels_DB/FeatureServer/0?f=json"
 
+/** The one log of the first build, which is still shown. */
+private const val EARLIER = "spike-log.txt"
 private const val SIDE = 50.0
 private const val CELLS = 30
 private const val MAX_ACCURACY = 25f
@@ -107,7 +110,22 @@ object SpikeAlerts {
 
   private fun prefs(context: Context) = context.getSharedPreferences("spike", Context.MODE_PRIVATE)
 
-  private fun file(context: Context) = File(context.filesDir, "spike-log.txt")
+  /** The log of the walk that runs, or else of the last one. */
+  fun current(context: Context) = File(context.filesDir, prefs(context).getString("log", null) ?: EARLIER)
+
+  /** Every walk on the phone, the newest first. */
+  fun walks(context: Context): List<File> {
+    val own = context.filesDir.listFiles { file -> file.name.startsWith("walk-") }.orEmpty()
+    val earlier = File(context.filesDir, EARLIER)
+    return own.sortedByDescending { it.name.removeSuffix(".txt") } + listOf(earlier).filter { it.exists() }
+  }
+
+  fun label(walk: File): String {
+    val name = Regex("walk-(\\d{4})(\\d\\d)(\\d\\d)-(\\d\\d)(\\d\\d)(\\d\\d)(-\\d+)?\\.txt").matchEntire(walk.name)
+      ?: return if (walk.name == EARLIER) "Walk of the earlier build" else walk.name
+    val (year, month, day, hour, minute, second, again) = name.destructured
+    return "$year-$month-$day $hour:$minute:$second$again"
+  }
 
   fun running(context: Context) = prefs(context).getBoolean("running", false)
 
@@ -116,20 +134,36 @@ object SpikeAlerts {
   fun url(context: Context) = prefs(context).getString("url", null) ?: SPIKE_URL
 
   @Synchronized
-  fun lines(context: Context): List<String> =
-    file(context).takeIf { it.exists() }?.readLines() ?: emptyList()
+  fun lines(walk: File): List<String> = if (walk.exists()) walk.readLines() else emptyList()
+
+  fun note(context: Context, text: String) = write(current(context), text)
 
   @Synchronized
-  fun note(context: Context, text: String) {
+  private fun write(walk: File, text: String) {
     val time = SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date())
-    file(context).appendText("$time $text\n")
+    walk.appendText("$time $text\n")
+  }
+
+  /** The whole of a walk, as it is shown, copied and shared. */
+  @Synchronized
+  fun text(walk: File): String {
+    val lines = lines(walk)
+    return "Spike walk ${label(walk)}\n\n${summary(lines)}\n\nLog, oldest first:\n${lines.joinToString("\n")}\n"
+  }
+
+  private fun newWalk(context: Context): File {
+    val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+    var walk = File(context.filesDir, "walk-$stamp.txt")
+    var again = 1
+    while (!walk.createNewFile()) walk = File(context.filesDir, "walk-$stamp-${++again}.txt")
+    return walk
   }
 
   @Synchronized
   fun start(context: Context, url: String?, loadEvery: Long = LOAD_EVERY_S) {
-    file(context).delete()
+    if (running(context)) return
     prefs(context).edit().clear().putBoolean("running", true).putString("url", url)
-      .putLong("loadEvery", loadEvery).commit()
+      .putString("log", newWalk(context).name).putLong("loadEvery", loadEvery).commit()
     reset()
     alerts = 0
     note(context, "START Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), " +
@@ -200,7 +234,7 @@ object SpikeAlerts {
       )
       current = cells.firstOrNull { it.holds(lon, lat) }
       // The count goes on after a restart of the process.
-      alerts = lines(context).count { " ALERT " in it }
+      alerts = lines(current(context)).count { " ALERT " in it }
       note(context, "GRID ${cells.size} squares of ${SIDE.toInt()} m held${if (restored) ", rebuilt after a restart" else ""}")
       return
     }
@@ -330,6 +364,8 @@ object SpikeAlerts {
   fun load(context: Context, why: String) {
     lastLoad = SystemClock.elapsedRealtime()
     val address = url(context)
+    // The walk that asked, also when another has begun by the time of the answer.
+    val walk = current(context)
     val before = state(context)
     thread(name = "spike-load") {
       val began = SystemClock.elapsedRealtime()
@@ -349,7 +385,7 @@ object SpikeAlerts {
       } catch (e: Exception) {
         "FAILED ${e.javaClass.simpleName}"
       }
-      note(context, "LOAD ($why) $result in ${SystemClock.elapsedRealtime() - began} ms | at start: $before")
+      write(walk, "LOAD ($why) $result in ${SystemClock.elapsedRealtime() - began} ms | at start: $before")
     }
   }
 
@@ -378,8 +414,7 @@ object SpikeAlerts {
   }
 
   /** What the walk showed, worked out from the log so that it outlives the process. */
-  fun summary(context: Context): String {
-    val lines = lines(context)
+  private fun summary(lines: List<String>): String {
     val delays = lines.filter { " ALERT " in it }
       .mapNotNull { Regex("sound \\+([0-9.]+) s").find(it)?.groupValues?.get(1)?.toDouble() }
       .sorted()

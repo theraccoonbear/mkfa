@@ -18,18 +18,16 @@ Three kinds of sound take turns:
 
 ## The walk, about 15 minutes
 
-Somewhere open, on foot, with a way to walk straight and back.
+On foot, somewhere open with a way to walk straight and back. Run no other recording app: one can keep the receiver awake and hide what the test is for. Media and notification volume about half, ringer on, Do Not Disturb and battery saver off, phone unplugged.
 
-1. On the phone, open the CI run of the pull request and download `mkfa-alert-spike-apk`. Unzip it and install `mkfa-release.apk`, allowing the installation when Android asks.
-2. Open **Alert spike**. Allow the precise location and notifications.
-3. Set media and notification volume to about half, ringer on, Do Not Disturb off, battery saver off. Unplug the phone and note the battery level.
-4. Standing in the open, press **Start walk**. Wait for the line "GRID ... squares held".
-5. Lock the screen and pocket the phone. **Walk 5 minutes** in a straight line. Listen: two beeps, three beeps, notification sound, in turn, roughly every half minute.
-6. **Stand still 2 minutes.** Note any sound.
-7. Unlock, set the ringer to silent, lock. **Walk back 3 minutes.** Note which kinds you still hear.
-8. Unlock, ringer on, battery saver on, lock. **Walk 3 minutes.**
-9. Unlock, battery saver off, Do Not Disturb on, lock. **Walk 2 minutes.**
-10. Unlock, Do Not Disturb off, open **Alert spike**, press **Stop walk**. Take screenshots of the summary and of the whole log, and note the battery level.
+1. Install `mkfa-release.apk` from the artifact `mkfa-alert-spike-apk` over the earlier test build. Do not uninstall first: that removes the earlier logs.
+2. Open **Alert spike**, allow location and notifications, press **Start walk** and wait for "GRID ... squares held".
+3. Lock the screen. **Walk 5 minutes**, then **stand 2 minutes**. Note which sounds you hear.
+4. Set the ringer to silent and **walk back 3 minutes**, screen locked.
+5. Ringer on, battery saver on: **walk 3 minutes**. Then battery saver off, Do Not Disturb on: **walk 2 minutes**.
+6. Do Not Disturb off, **Stop walk**, then **Share log** and send the file, with what you heard.
+
+Each walk has its own log, and nothing deletes one. **Choose walk** shows an earlier one, also that of the earlier build, for **Share log** or **Copy log**.
 
 ## What to look for
 
