@@ -76,6 +76,8 @@ Android 16 (API 36), the release build, a computed walk fed as mock locations, r
 - No JavaScript thread existed in the process when the alerts came.
 - The build asks for no wake lock. Its permissions are those of the manifests of the app and its libraries; the spike adds none. Its provider authorities all carry its own application id.
 
+Run 52765266745 installed the build of this branch over the first one (run 52287542693, commit 1a2997d), after a walk of the first one: its log (14 lines), its recording (100 fixes) and the database rows were unchanged, the version code stayed 1 and the signing certificate is the same. **Start walk** was disabled while a walk ran and left earlier logs as they were. **Copy log** and **Share log** gave the same text, the whole log, for the earlier walk and for one of 231,657 characters. The alerts in every state matched the distance again (18 of 18).
+
 ## What an emulator cannot show
 
 It has no satellite receiver, no real suspend of the processor, no speaker that anyone hears, no vendor's battery management and no real movement. A forced doze on it shows how Android's rules treat the service, not how a phone in a pocket behaves.
