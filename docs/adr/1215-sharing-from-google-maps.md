@@ -15,6 +15,8 @@ Sharing from Google Maps is the main way for new places (ADR-1216, #215). It has
 
 **The panel goes away** after 8 seconds without a touch, or the longer time set in Android's accessibility settings. With a screen reader, or while it asks for a list, it stays.
 
+**There is one panel**, which gets every share, also while it is open. Otherwise Android can bring the open one to the front and drop what was shared.
+
 **The whole text is kept.** Kotlin takes only the first link to Google Maps out of it. A text without one is refused and not stored. The subject and title of a share are put before the text if it does not have them.
 
 **The text is read later**, by `readSharedPlace` in `packages/core`, when a list is opened. The name is the one in the link, else the first line with words. Texts that gave no name are read again each time, so a better reader gets them too.
