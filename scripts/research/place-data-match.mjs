@@ -4,7 +4,8 @@
 //
 // Usage: node scripts/research/place-data-match.mjs DATA_DIRECTORY REFERENCE.json LIST [MODE]
 //   DATA_DIRECTORY  overture.ndjson, osm.ndjson (place-data-extract.sql), routes.json (Overpass),
-//                   errors.json (place-id-position.mjs) and large.json (place-data-reference.mjs)
+//                   errors.json (place-id-position.mjs), trailheads.json (place-data-trailheads.mjs)
+//                   and large.json (place-data-reference.mjs)
 //   LIST            tune, test or large
 //   MODE            summary (default), places (each place), thresholds, groups or missing (what is
 //                   found when the place itself is taken out of the data), short (names of places
@@ -126,6 +127,13 @@ function decide(candidates, threshold) {
 
 const reference = JSON.parse(readFileSync(referenceFile, 'utf8'));
 const large = JSON.parse(readFileSync(join(data, 'large.json'), 'utf8'));
+// places of an inventory that must not be passed on are listed by their number only
+const trailheads = new Map(
+  JSON.parse(readFileSync(join(data, 'trailheads.json'), 'utf8')).map((t) => [t.trailhead, t]),
+);
+for (const list of [reference.tune, reference.test])
+  for (const place of list)
+    if (place.trailhead) Object.assign(place, trailheads.get(place.trailhead));
 const places = (listName === 'large' ? large.places : reference[listName]).filter(
   ({ kind }) => mode !== 'short' || kind === 'hike',
 );
@@ -137,9 +145,10 @@ if (mode === 'short')
     );
 
 // the rough positions are as far off as measured, in any direction
-const errors = JSON.parse(readFileSync(join(data, 'errors.json'), 'utf8')).filter(
-  (e) => e < 100_000,
-);
+const errors = JSON.parse(readFileSync(join(data, 'errors.json'), 'utf8'))
+  .filter((error) => error < 100_000)
+  // DuckDB gives the rows in any order; the same hints are to be drawn each time
+  .sort((a, b) => a - b);
 const random = randomFrom(2080);
 for (const place of places) {
   const off = errors[Math.floor(random() * errors.length)];

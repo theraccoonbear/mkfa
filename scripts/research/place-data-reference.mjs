@@ -7,24 +7,24 @@
 // - Parks, state parks, trails and natural areas: PAD-US 4.1, names and centres only.
 // - Trailheads: the inventory of trailheads of Wisconsin and the trailheads that PAD-US names.
 //
-// Seven requests to two ArcGIS services, one at a time with a pause and no retry.
+// Five requests to one ArcGIS service, one at a time with a pause and no retry.
 //
-// Usage: bzcat DUMP.xml.bz2 | node scripts/research/place-data-reference.mjs STATES.ndjson OUT.json LARGE.json
+// Usage: bzcat DUMP.xml.bz2 | node scripts/research/place-data-reference.mjs STATES.ndjson TRAILHEADS.json OUT.json LARGE.json
 // OUT.json gets two lists that share no place: "tune" for setting the threshold and "test" for the
 // result. LARGE.json gets up to 200 more of each group, and names of places elsewhere in the world.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { randomFrom, words } from './place-data-lib.mjs';
 
-const [statesFile, outFile, largeFile] = process.argv.slice(2);
-if (!statesFile || !outFile || !largeFile) {
-  console.error('usage: bzcat DUMP | place-data-reference.mjs STATES.ndjson OUT.json LARGE.json');
+const [statesFile, trailheadsFile, outFile, largeFile] = process.argv.slice(2);
+if (!largeFile) {
+  console.error(
+    'usage: bzcat DUMP | place-data-reference.mjs STATES.ndjson TRAILHEADS.json OUT.json LARGE.json',
+  );
   process.exit(2);
 }
 const PADUS =
   'https://services.arcgis.com/v01gqwM5QqNysAAi/ArcGIS/rest/services/Manager_Name_PADUS/FeatureServer/0/query';
-const TRAILHEADS =
-  'https://services5.arcgis.com/83GPubpIPhmSrWRQ/arcgis/rest/services/Trailheads/FeatureServer/8/query';
 
 /** How many of each group go into each list: [Wisconsin, Minnesota]. */
 const WANTED = {
@@ -212,19 +212,11 @@ for (const { type, acres, ...unit } of units.values()) {
             : null;
   if (group) groups[group].push(unit);
 }
-const { features } = await ask(TRAILHEADS, { where: '1=1', outFields: 'NAME' });
-for (const { attributes, geometry } of features) {
-  const name = attributes.NAME?.replace(/\s+/g, ' ').trim();
-  if (!name || !/trail ?head$/i.test(name) || /\d/.test(name) || !geometry) continue;
-  const st = stateAt(geometry.x, geometry.y);
-  if (st)
-    groups.trailhead.push({
-      name,
-      st,
-      lat: geometry.y,
-      lon: geometry.x,
-      from: 'Wisconsin trailheads',
-    });
+// only the number of such a place goes into OUT.json (see place-data-trailheads.mjs)
+for (const { trailhead, name, lat, lon } of JSON.parse(readFileSync(trailheadsFile, 'utf8'))) {
+  if (!/trail ?head$/i.test(name) || /\d/.test(name)) continue;
+  const st = stateAt(lon, lat);
+  if (st) groups.trailhead.push({ trailhead, name, st, lat, lon });
 }
 
 // --- the draw
@@ -256,6 +248,26 @@ for (const [group, [wisconsin, minnesota]] of Object.entries(WANTED)) {
 }
 // names of places elsewhere in the world, to see how often they are found here by mistake
 for (let n = 0; n < 1000; n += 1) large.elsewhere.push(draw(elsewhere).name);
-writeFileSync(outFile, JSON.stringify(lists, null, 1) + '\n');
+const SOURCES = {
+  'PAD-US 4.1': 'U.S. Geological Survey, public domain',
+  Wikivoyage:
+    'Listings of the English Wikivoyage, by its authors, https://en.wikivoyage.org; these entries ' +
+    'are under CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/',
+  trailhead:
+    "Number in Wisconsin's inventory of trailheads, which gives no permission to pass it on; " +
+    'place-data-trailheads.mjs fetches it',
+};
+const withoutInventory = (list) =>
+  list.map(({ trailhead, st, group, kind, ...rest }) =>
+    trailhead ? { trailhead, st, group, kind } : { ...rest, st, group, kind },
+  );
+writeFileSync(
+  outFile,
+  JSON.stringify(
+    { sources: SOURCES, tune: withoutInventory(lists.tune), test: withoutInventory(lists.test) },
+    null,
+    1,
+  ) + '\n',
+);
 writeFileSync(largeFile, JSON.stringify(large));
 console.log('requests', requests, lists.tune.length, lists.test.length, large.places.length);

@@ -1,1777 +1,1731 @@
 {
+  "sources": {
+    "PAD-US 4.1": "U.S. Geological Survey, public domain",
+    "Wikivoyage": "Listings of the English Wikivoyage, by its authors, https://en.wikivoyage.org; these entries are under CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/",
+    "trailhead": "Number in Wisconsin's inventory of trailheads, which gives no permission to pass it on; place-data-trailheads.mjs fetches it"
+  },
   "tune": [
     {
-      "name": "AINL ROCKY ISLAND SOCIAL TRAILHEAD",
+      "trailhead": 1041,
       "st": "WI",
-      "lat": 47.0192,
-      "lon": -90.6809,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
-      "name": "AINL CAT ISLAND TRAILHEAD",
+      "trailhead": 1046,
       "st": "WI",
-      "lat": 46.9968,
-      "lon": -90.5633,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
-      "name": "Afterglow / Phelps Trailhead",
+      "trailhead": 414,
       "st": "WI",
-      "lat": 46.0818,
-      "lon": -89.089,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
-      "name": "Old MillPond Park Trails Trailhead",
+      "trailhead": 433,
       "st": "WI",
-      "lat": 43.335,
-      "lon": -90.393,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
-      "name": "Lions Park Trails Trailhead",
+      "trailhead": 434,
       "st": "WI",
-      "lat": 43.3582,
-      "lon": -90.3876,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
-      "name": "NGLVC ALDO LEOPOLD TRAILHEAD",
+      "trailhead": 1020,
       "st": "WI",
-      "lat": 46.5833,
-      "lon": -90.9648,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
-      "name": "WinMan Trailhead",
+      "trailhead": 400,
       "st": "WI",
-      "lat": 46.1873,
-      "lon": -89.8848,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
       "name": "Albany Trail Head",
-      "st": "WI",
       "lat": 46.6687,
       "lon": -92.1173,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "trailhead",
       "kind": "hike"
     },
     {
-      "name": "Whiting Rd Trailhead",
+      "trailhead": 9,
       "st": "WI",
-      "lat": 46.7675,
-      "lon": -90.9054,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
       "name": "Oconto River State Trail",
-      "st": "WI",
       "lat": 44.8848,
       "lon": -87.9784,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Red Cedar State Trail",
-      "st": "WI",
       "lat": 44.7735,
       "lon": -91.9276,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Mascoutin Valley State Trail",
-      "st": "WI",
       "lat": 43.802,
       "lon": -88.5686,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Eisenbahn State Trail",
-      "st": "WI",
       "lat": 43.5407,
       "lon": -88.2516,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Falcon Ridge Trail",
-      "st": "WI",
       "lat": 42.9711,
       "lon": -88.0551,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Saunders State Trail",
-      "st": "MN",
       "lat": 46.5627,
       "lon": -92.2919,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Open Space/Trail",
-      "st": "MN",
       "lat": 44.8552,
       "lon": -93.6825,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Northeast Diagonal Regional Trail",
-      "st": "MN",
       "lat": 45.0086,
       "lon": -93.2212,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Blazing Star Trail",
-      "st": "MN",
       "lat": 43.6475,
       "lon": -93.3531,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Highline Trail",
-      "st": "MN",
       "lat": 44.797,
       "lon": -93.1909,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Kinnickinnic State Park",
-      "st": "WI",
       "lat": 44.8289,
       "lon": -92.7504,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "Wyalusing State Park",
-      "st": "WI",
       "lat": 42.9804,
       "lon": -91.1181,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "Menominee River State Recreation Area",
-      "st": "WI",
       "lat": 45.6619,
       "lon": -87.8151,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "State Park",
-      "st": "WI",
       "lat": 45.3544,
       "lon": -92.6317,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "Camden State Park",
-      "st": "MN",
       "lat": 44.3557,
       "lon": -95.9304,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "Minneopa State Park",
-      "st": "MN",
       "lat": 44.1672,
       "lon": -94.1081,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "Maplewood State Park",
-      "st": "MN",
       "lat": 46.5162,
       "lon": -95.9517,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "Fort Snelling State Park",
-      "st": "MN",
       "lat": 44.8624,
       "lon": -93.1906,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "Pickerel Lake State Natural Area",
-      "st": "WI",
       "lat": 44.3164,
       "lon": -89.3257,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Oakfield Ledge State Natural Area",
-      "st": "WI",
       "lat": 43.6563,
       "lon": -88.576,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Hardscrabble Prairie State Natural Area",
-      "st": "WI",
       "lat": 42.5254,
       "lon": -90.4207,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Eureka Maple Woods State Natural Area",
-      "st": "WI",
       "lat": 43.7354,
       "lon": -90.8703,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Spruce Grouse Swamp State Natural Area",
-      "st": "WI",
       "lat": 46.0954,
       "lon": -89.209,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Bergen Bluffs State Natural Area",
-      "st": "WI",
       "lat": 43.6263,
       "lon": -91.2196,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Sedan Brook Prairie Scientific and Natural Area",
-      "st": "MN",
       "lat": 45.5475,
       "lon": -95.089,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Bald Eagle Bluff Scientific and Natural Area",
-      "st": "MN",
       "lat": 44.4091,
       "lon": -92.1047,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Morton Outcrops Scientific and Natural Area",
-      "st": "MN",
       "lat": 44.5512,
       "lon": -94.9918,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Helen Allison Savanna Scientific and Natural Area",
-      "st": "MN",
       "lat": 45.3832,
       "lon": -93.168,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Pembina Scientific and Natural Area",
-      "st": "MN",
       "lat": 47.6843,
       "lon": -96.3543,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Compass Prairie Scientific and Natural Area",
-      "st": "MN",
       "lat": 43.5736,
       "lon": -95.7455,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Harry W. Cater Homestead Prairie Scientific and Natural Area",
-      "st": "MN",
       "lat": 45.5113,
       "lon": -94.0531,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Shaha Memorial Park",
-      "st": "WI",
       "lat": 44.4674,
       "lon": -87.8912,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Northland Manor Park",
-      "st": "WI",
       "lat": 43.1474,
       "lon": -89.3813,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Parkridge Neighborhood Park",
-      "st": "WI",
       "lat": 43.9006,
       "lon": -91.2272,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Congdon Park",
-      "st": "WI",
       "lat": 42.6298,
       "lon": -88.621,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Vidian-Cheska Park",
-      "st": "WI",
       "lat": 42.7689,
       "lon": -87.7956,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Fish Camp County Park",
-      "st": "WI",
       "lat": 42.983,
       "lon": -89.2624,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Quail Creek Park",
-      "st": "MN",
       "lat": 45.2072,
       "lon": -93.2147,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Highland Woods Park",
-      "st": "MN",
       "lat": 45.3923,
       "lon": -93.3441,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Island Lake County Park",
-      "st": "MN",
       "lat": 45.0528,
       "lon": -93.1376,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Diamond Pt Park",
-      "st": "MN",
       "lat": 47.4847,
       "lon": -94.8711,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Downing Park",
-      "st": "MN",
       "lat": 44.7981,
       "lon": -93.1839,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Cullen Park",
-      "st": "MN",
       "lat": 43.6554,
       "lon": -92.9884,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Luigi's Pasta & Pizza",
-      "st": "WI",
       "lat": 44.7743,
       "lon": -88.6093,
       "from": "Wikivoyage: Shawano",
+      "st": "WI",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "George Webb's",
-      "st": "WI",
       "lat": 43.0406,
       "lon": -87.9143,
       "from": "Wikivoyage: Milwaukee",
+      "st": "WI",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Chester V's",
-      "st": "WI",
       "lat": 43.9915,
       "lon": -88.5428,
       "from": "Wikivoyage: Oshkosh",
+      "st": "WI",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Frankie's Pizza",
-      "st": "WI",
       "lat": 46.6003,
       "lon": -90.8692,
       "from": "Wikivoyage: Ashland (Wisconsin)",
+      "st": "WI",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Kitt’s",
-      "st": "WI",
       "lat": 43.0904,
       "lon": -87.9998,
       "from": "Wikivoyage: Milwaukee",
+      "st": "WI",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Columbus Family Restaurant",
-      "st": "WI",
       "lat": 43.344,
       "lon": -89.0297,
       "from": "Wikivoyage: Columbus (Wisconsin)",
+      "st": "WI",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Manila Resto",
-      "st": "WI",
       "lat": 44.0179,
       "lon": -88.5382,
       "from": "Wikivoyage: Oshkosh",
+      "st": "WI",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Burrito Loco",
-      "st": "MN",
       "lat": 44.9816,
       "lon": -93.2365,
       "from": "Wikivoyage: Southeast Minneapolis",
+      "st": "MN",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Gorkha Palace",
-      "st": "MN",
       "lat": 44.9893,
       "lon": -93.2551,
       "from": "Wikivoyage: Northeast Minneapolis",
+      "st": "MN",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Tootie's on Lowry",
-      "st": "MN",
       "lat": 45.0134,
       "lon": -93.315,
       "from": "Wikivoyage: North Minneapolis",
+      "st": "MN",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Jasmine 26",
-      "st": "MN",
       "lat": 44.9557,
       "lon": -93.2773,
       "from": "Wikivoyage: Southwest Minneapolis",
+      "st": "MN",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "PhoLicious",
-      "st": "MN",
       "lat": 46.782,
       "lon": -92.0944,
       "from": "Wikivoyage: Duluth",
+      "st": "MN",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Jimmy's Food and Cocktails",
-      "st": "MN",
       "lat": 44.895,
       "lon": -93.419,
       "from": "Wikivoyage: Minnetonka",
+      "st": "MN",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Dong Yang",
-      "st": "MN",
       "lat": 45.0505,
       "lon": -93.2516,
       "from": "Wikivoyage: Columbia Heights-Fridley",
+      "st": "MN",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "The Green Owl Cafe",
-      "st": "WI",
       "lat": 43.0923,
       "lon": -89.3555,
       "from": "Wikivoyage: Madison",
+      "st": "WI",
       "group": "cafe",
       "kind": "cafe"
     },
     {
       "name": "O&H Danish Bakery",
-      "st": "WI",
       "lat": 42.7444,
       "lon": -87.7961,
       "from": "Wikivoyage: Racine",
+      "st": "WI",
       "group": "cafe",
       "kind": "cafe"
     },
     {
       "name": "Simple Cafe",
-      "st": "WI",
       "lat": 42.5959,
       "lon": -88.435,
       "from": "Wikivoyage: Lake Geneva (Wisconsin)",
+      "st": "WI",
       "group": "cafe",
       "kind": "cafe"
     },
     {
       "name": "Midori's Floating World Cafe",
-      "st": "MN",
       "lat": 44.948,
       "lon": -93.2334,
       "from": "Wikivoyage: South Minneapolis",
+      "st": "MN",
       "group": "cafe",
       "kind": "cafe"
     },
     {
       "name": "Cafe Latte",
-      "st": "MN",
       "lat": 44.9397,
       "lon": -93.1361,
       "from": "Wikivoyage: Saint Paul",
+      "st": "MN",
       "group": "cafe",
       "kind": "cafe"
     },
     {
       "name": "Northern Coffeeworks",
-      "st": "MN",
       "lat": 44.9265,
       "lon": -93.2324,
       "from": "Wikivoyage: South Minneapolis",
+      "st": "MN",
       "group": "cafe",
       "kind": "cafe"
     },
     {
       "name": "Acadia Cafe",
-      "st": "MN",
       "lat": 44.9703,
       "lon": -93.2471,
       "from": "Wikivoyage: South Minneapolis",
+      "st": "MN",
       "group": "cafe",
       "kind": "cafe"
     },
     {
       "name": "The Checkpoint",
-      "st": "WI",
       "lat": 42.5869,
       "lon": -87.8355,
       "from": "Wikivoyage: Kenosha",
+      "st": "WI",
       "group": "bar",
       "kind": "bar"
     },
     {
       "name": "Graystone Ale House",
-      "st": "WI",
       "lat": 44.4318,
       "lon": -88.0168,
       "from": "Wikivoyage: Ledgeview",
+      "st": "WI",
       "group": "bar",
       "kind": "bar"
     },
     {
       "name": "The Attic",
-      "st": "WI",
       "lat": 44.5144,
       "lon": -88.006,
       "from": "Wikivoyage: Green Bay",
+      "st": "WI",
       "group": "bar",
       "kind": "bar"
     },
     {
       "name": "Rascal's Bar & Grill",
-      "st": "MN",
       "lat": 44.7354,
       "lon": -93.2225,
       "from": "Wikivoyage: Apple Valley (Minnesota)",
+      "st": "MN",
       "group": "bar",
       "kind": "bar"
     },
     {
       "name": "Papa Charlie's Tavern",
-      "st": "MN",
       "lat": 47.6642,
       "lon": -90.715,
       "from": "Wikivoyage: Lutsen",
+      "st": "MN",
       "group": "bar",
       "kind": "bar"
     },
     {
       "name": "Gay 90s",
-      "st": "MN",
       "lat": 44.9804,
       "lon": -93.2718,
       "from": "Wikivoyage: Downtown Minneapolis",
+      "st": "MN",
       "group": "bar",
       "kind": "bar"
     },
     {
       "name": "Hilton Madison",
-      "st": "WI",
       "lat": 43.0728,
       "lon": -89.3806,
       "from": "Wikivoyage: Madison",
+      "st": "WI",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "Capitol Manor Motel",
-      "st": "WI",
       "lat": 43.0849,
       "lon": -87.9994,
       "from": "Wikivoyage: Milwaukee",
+      "st": "WI",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "AmericInn by Wyndham Columbus Wisconsin",
-      "st": "WI",
       "lat": 43.3475,
       "lon": -89.0292,
       "from": "Wikivoyage: Columbus (Wisconsin)",
+      "st": "WI",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "Harbor Town Inn",
-      "st": "WI",
       "lat": 44.0791,
       "lon": -87.6985,
       "from": "Wikivoyage: Manitowoc-Two Rivers",
+      "st": "WI",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "Embassy Suites by Hilton Milwaukee Brookfield",
-      "st": "WI",
       "lat": 43.0205,
       "lon": -88.1051,
       "from": "Wikivoyage: Brookfield (Wisconsin)",
+      "st": "WI",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "The Suites Hotel",
-      "st": "MN",
       "lat": 46.7837,
       "lon": -92.0964,
       "from": "Wikivoyage: Duluth",
+      "st": "MN",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "Scrapbooking in the Pines Retreat Center",
-      "st": "MN",
       "lat": 45.8276,
       "lon": -92.9693,
       "from": "Wikivoyage: Pine City",
+      "st": "MN",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "Solglimt Inn Bed and Breakfast",
-      "st": "MN",
       "lat": 46.7766,
       "lon": -92.0911,
       "from": "Wikivoyage: Duluth",
+      "st": "MN",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "61 Motel",
-      "st": "MN",
       "lat": 46.1438,
       "lon": -92.866,
       "from": "Wikivoyage: Pine City",
+      "st": "MN",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "Courtyard Rochester St. Mary",
-      "st": "MN",
       "lat": 44.0219,
       "lon": -92.4837,
       "from": "Wikivoyage: Rochester (Minnesota)",
+      "st": "MN",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "Wisconsin National Guard Museum",
-      "st": "WI",
       "lat": 43.927,
       "lon": -90.263,
       "from": "Wikivoyage: Camp Douglas",
+      "st": "WI",
       "group": "museum",
       "kind": "museum"
     },
     {
       "name": "South Wood County Historical Museum",
-      "st": "WI",
       "lat": 44.3876,
       "lon": -89.8288,
       "from": "Wikivoyage: Wisconsin Rapids",
+      "st": "WI",
       "group": "museum",
       "kind": "museum"
     },
     {
       "name": "Kenosha Public Museum",
-      "st": "WI",
       "lat": 42.5862,
       "lon": -87.8131,
       "from": "Wikivoyage: Kenosha",
+      "st": "WI",
       "group": "museum",
       "kind": "museum"
     },
     {
       "name": "Fond du Lac Children's Museum",
-      "st": "WI",
       "lat": 43.7922,
       "lon": -88.4484,
       "from": "Wikivoyage: Fond du Lac",
+      "st": "WI",
       "group": "museum",
       "kind": "museum"
     },
     {
       "name": "Hinkly House Museum",
-      "st": "MN",
       "lat": 43.656,
       "lon": -96.2099,
       "from": "Wikivoyage: Luverne",
+      "st": "MN",
       "group": "museum",
       "kind": "museum"
     },
     {
       "name": "Firefighters Hall and Museum",
-      "st": "MN",
       "lat": 45.0098,
       "lon": -93.2545,
       "from": "Wikivoyage: Northeast Minneapolis",
+      "st": "MN",
       "group": "museum",
       "kind": "museum"
     },
     {
       "name": "Pavek Museum of Broadcasting",
-      "st": "MN",
       "lat": 44.9392,
       "lon": -93.3436,
       "from": "Wikivoyage: St. Louis Park",
+      "st": "MN",
       "group": "museum",
       "kind": "museum"
     },
     {
       "name": "Minnesota Children's Museum Rochester",
-      "st": "MN",
       "lat": 44.0401,
       "lon": -92.4625,
       "from": "Wikivoyage: Rochester (Minnesota)",
+      "st": "MN",
       "group": "museum",
       "kind": "museum"
     }
   ],
   "test": [
     {
-      "name": "Escanaba Secondary Trailhead",
+      "trailhead": 281,
       "st": "WI",
-      "lat": 46.0576,
-      "lon": -89.6003,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
-      "name": "AINL SOUTH TWIN ISLAND TRAILHEAD",
+      "trailhead": 1042,
       "st": "WI",
-      "lat": 47.0337,
-      "lon": -90.6509,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
-      "name": "LINCOLN COMMUNITY FOREST WOODS ROAD TRAILHEAD",
+      "trailhead": 1031,
       "st": "WI",
-      "lat": 46.3631,
-      "lon": -91.0071,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
-      "name": "DELTA DRUMMOND RD TRAILHEAD",
+      "trailhead": 1064,
       "st": "WI",
-      "lat": 46.3766,
-      "lon": -91.2718,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
-      "name": "East River Trailhead",
+      "trailhead": 1225,
       "st": "WI",
-      "lat": 44.484,
-      "lon": -88.0043,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
-      "name": "Patsy Lake Trailhead",
+      "trailhead": 12,
       "st": "WI",
-      "lat": 46.166,
-      "lon": -91.1005,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
-      "name": "ROCK LAKE NATIONAL RECREATION TRAILHEAD",
+      "trailhead": 1028,
       "st": "WI",
-      "lat": 46.1977,
-      "lon": -91.1352,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
-      "name": "Van Vliet Hemlocks East Trailhead",
+      "trailhead": 292,
       "st": "WI",
-      "lat": 46.1987,
-      "lon": -89.7512,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
-      "name": "St Peters Dome / Morgan Falls Trailhead",
+      "trailhead": 17,
       "st": "WI",
-      "lat": 46.3523,
-      "lon": -90.9231,
-      "from": "Wisconsin trailheads",
       "group": "trailhead",
       "kind": "hike"
     },
     {
       "name": "Beaver Island Trailhead",
-      "st": "MN",
       "lat": 45.5434,
       "lon": -94.1493,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "trailhead",
       "kind": "hike"
     },
     {
       "name": "Willard Munger Trail Head",
-      "st": "MN",
       "lat": 46.6629,
       "lon": -92.4237,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "trailhead",
       "kind": "hike"
     },
     {
       "name": "Juno Trailway Trailhead",
-      "st": "MN",
       "lat": 44.6543,
       "lon": -93.2774,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "trailhead",
       "kind": "hike"
     },
     {
       "name": "East Bank River Trail",
-      "st": "WI",
       "lat": 43.0612,
       "lon": -87.8936,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Old Abe State Trail",
-      "st": "WI",
       "lat": 45.0659,
       "lon": -91.2511,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Wolf River Sturgeon Trail",
-      "st": "WI",
       "lat": 44.3987,
       "lon": -88.7756,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Capital City Trail",
-      "st": "WI",
       "lat": 43.0754,
       "lon": -89.3562,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Cedar Side Trail",
-      "st": "WI",
       "lat": 45.468,
       "lon": -91.7435,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Rice Creek North Regional Trail",
-      "st": "MN",
       "lat": 45.1148,
       "lon": -93.1745,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Marshland Trail",
-      "st": "MN",
       "lat": 45.1923,
       "lon": -93.3398,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Sherwood Bike Trail",
-      "st": "MN",
       "lat": 44.8305,
       "lon": -93.4028,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Big Rivers Regional Trail",
-      "st": "MN",
       "lat": 44.8952,
       "lon": -93.1508,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Graco Trail",
-      "st": "MN",
       "lat": 44.9972,
       "lon": -93.2735,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "trail",
       "kind": "hike"
     },
     {
       "name": "Cadiz Springs State Recreation Area",
-      "st": "WI",
       "lat": 42.5826,
       "lon": -89.7695,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "Adeline Jay Geo-Karis Illinois Beach State Park",
-      "st": "WI",
       "lat": 42.4927,
       "lon": -87.8054,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "Big Bay State Park",
-      "st": "WI",
       "lat": 46.7998,
       "lon": -90.6866,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "Governor Nelson State Park",
-      "st": "WI",
       "lat": 43.1359,
       "lon": -89.4362,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "Zippel Bay State Park",
-      "st": "MN",
       "lat": 48.8634,
       "lon": -94.8601,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "Wild River State Park",
-      "st": "MN",
       "lat": 45.5651,
       "lon": -92.8202,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "Tettegouche State Park",
-      "st": "MN",
       "lat": 47.3416,
       "lon": -91.2561,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "Split Rock Creek State Park",
-      "st": "MN",
       "lat": 43.8887,
       "lon": -96.3715,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "state park",
       "kind": "hike"
     },
     {
       "name": "Olson Oak Woods State Natural Area",
-      "st": "WI",
       "lat": 42.9532,
       "lon": -89.5873,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Lunch Creek Wetlands State Natural Area",
-      "st": "WI",
       "lat": 44.0248,
       "lon": -89.3118,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Waubesa Wetlands State Natural Area",
-      "st": "WI",
       "lat": 42.9858,
       "lon": -89.3528,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Holland Sand Prairie State Natural Area",
-      "st": "WI",
       "lat": 43.9673,
       "lon": -91.2946,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Lower Chippewa River State Natural Area",
-      "st": "WI",
       "lat": 44.7336,
       "lon": -91.7799,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Karner Blue Meadow State Natural Area",
-      "st": "WI",
       "lat": 44.1758,
       "lon": -89.1914,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Mississippi River Islands Scientific and Natural Area",
-      "st": "MN",
       "lat": 45.2962,
       "lon": -93.6421,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Izaak Walton Scientific and Natural Area",
-      "st": "MN",
       "lat": 44.3433,
       "lon": -93.2451,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Crookston Scientific and Natural Area",
-      "st": "MN",
       "lat": 47.714,
       "lon": -96.35,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Pine & Curry Island Scientific and Natural Area",
-      "st": "MN",
       "lat": 48.8666,
       "lon": -94.7232,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Kellogg-Weaver Dunes Scientific and Natural Area",
-      "st": "MN",
       "lat": 44.2762,
       "lon": -91.9341,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Hemlock Ravine Scientific and Natural Area",
-      "st": "MN",
       "lat": 46.6686,
       "lon": -92.3511,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Twin Lakes Scientific and Natural Area",
-      "st": "MN",
       "lat": 45.454,
       "lon": -93.0479,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "natural area",
       "kind": "hike"
     },
     {
       "name": "Leicht Memorial Park",
-      "st": "WI",
       "lat": 44.5197,
       "lon": -88.0159,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Phillips Park",
-      "st": "WI",
       "lat": 45.3125,
       "lon": -91.6419,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Atwater Park",
-      "st": "WI",
       "lat": 43.0901,
       "lon": -87.8736,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Noyes Park",
-      "st": "WI",
       "lat": 43.1469,
       "lon": -88.0124,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Van Zeeland Park",
-      "st": "WI",
       "lat": 44.2698,
       "lon": -88.3218,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Spassland Park",
-      "st": "WI",
       "lat": 43.2001,
       "lon": -88.1105,
       "from": "PAD-US 4.1",
+      "st": "WI",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Riverview Reservoir Park",
-      "st": "MN",
       "lat": 45.1623,
       "lon": -93.3257,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Laketown Park",
-      "st": "MN",
       "lat": 44.8351,
       "lon": -93.6601,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Plaza Park",
-      "st": "MN",
       "lat": 45.0924,
       "lon": -93.2691,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Blackhawk Park",
-      "st": "MN",
       "lat": 44.8174,
       "lon": -93.1816,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Water Tower Park",
-      "st": "MN",
       "lat": 45.3783,
       "lon": -92.8852,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Farquar Park",
-      "st": "MN",
       "lat": 44.7561,
       "lon": -93.1685,
       "from": "PAD-US 4.1",
+      "st": "MN",
       "group": "local park",
       "kind": "park"
     },
     {
       "name": "Kelli's Kitchen",
-      "st": "WI",
       "lat": 45.1411,
       "lon": -90.3338,
       "from": "Wikivoyage: Medford (Wisconsin)",
+      "st": "WI",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Suster's Arcade",
-      "st": "WI",
       "lat": 44.3486,
       "lon": -87.8269,
       "from": "Wikivoyage: Denmark (Wisconsin)",
+      "st": "WI",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Mo's A Place for Steaks",
-      "st": "WI",
       "lat": 43.0392,
       "lon": -87.9115,
       "from": "Wikivoyage: Milwaukee",
+      "st": "WI",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "2nd Street Bistro",
-      "st": "WI",
       "lat": 46.5923,
       "lon": -90.8818,
       "from": "Wikivoyage: Ashland (Wisconsin)",
+      "st": "WI",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Bleu Restaurant & Lounge",
-      "st": "WI",
       "lat": 44.4339,
       "lon": -88.0219,
       "from": "Wikivoyage: Ledgeview",
+      "st": "WI",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Drag's Restaurant and Roman Lounge",
-      "st": "WI",
       "lat": 45.4943,
       "lon": -91.7331,
       "from": "Wikivoyage: Rice Lake",
+      "st": "WI",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "La Michoacana/Chicken Palace",
-      "st": "WI",
       "lat": 42.5877,
       "lon": -87.8561,
       "from": "Wikivoyage: Kenosha",
+      "st": "WI",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Egg Roll King",
-      "st": "MN",
       "lat": 44.7305,
       "lon": -93.217,
       "from": "Wikivoyage: Apple Valley (Minnesota)",
+      "st": "MN",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Casa Rio",
-      "st": "MN",
       "lat": 45.1988,
       "lon": -93.3889,
       "from": "Wikivoyage: Anoka",
+      "st": "MN",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Norman Quacks",
-      "st": "MN",
       "lat": 45.2798,
       "lon": -92.9947,
       "from": "Wikivoyage: Forest Lake",
+      "st": "MN",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Barrio",
-      "st": "MN",
       "lat": 44.9742,
       "lon": -93.2743,
       "from": "Wikivoyage: Downtown Minneapolis",
+      "st": "MN",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Mad Rabbits Feast Kitchen & Cocktail Emporium",
-      "st": "MN",
       "lat": 46.6712,
       "lon": -94.1042,
       "from": "Wikivoyage: Crosslake",
+      "st": "MN",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Two Scoops",
-      "st": "MN",
       "lat": 45.1975,
       "lon": -93.3892,
       "from": "Wikivoyage: Anoka",
+      "st": "MN",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Hoagies Restaurant",
-      "st": "MN",
       "lat": 44.9242,
       "lon": -93.4113,
       "from": "Wikivoyage: Hopkins (Minnesota)",
+      "st": "MN",
       "group": "restaurant",
       "kind": "restaurant"
     },
     {
       "name": "Bendtsen's Bakery",
-      "st": "WI",
       "lat": 42.7189,
       "lon": -87.8176,
       "from": "Wikivoyage: Racine",
+      "st": "WI",
       "group": "cafe",
       "kind": "cafe"
     },
     {
       "name": "Soon's Sushi Cafe",
-      "st": "WI",
       "lat": 42.5863,
       "lon": -87.8348,
       "from": "Wikivoyage: Kenosha",
+      "st": "WI",
       "group": "cafe",
       "kind": "cafe"
     },
     {
       "name": "Bremen Cafe",
-      "st": "WI",
       "lat": 43.0656,
       "lon": -87.9002,
       "from": "Wikivoyage: Milwaukee",
+      "st": "WI",
       "group": "cafe",
       "kind": "cafe"
     },
     {
       "name": "Fine Line Music Cafe",
-      "st": "MN",
       "lat": 44.9818,
       "lon": -93.2722,
       "from": "Wikivoyage: Downtown Minneapolis",
+      "st": "MN",
       "group": "cafe",
       "kind": "cafe"
     },
     {
       "name": "Seward Cafe",
-      "st": "MN",
       "lat": 44.9626,
       "lon": -93.2412,
       "from": "Wikivoyage: South Minneapolis",
+      "st": "MN",
       "group": "cafe",
       "kind": "cafe"
     },
     {
       "name": "Wildflyer Coffee",
-      "st": "MN",
       "lat": 44.9431,
       "lon": -93.2308,
       "from": "Wikivoyage: South Minneapolis",
+      "st": "MN",
       "group": "cafe",
       "kind": "cafe"
     },
     {
       "name": "Milda's Cafe",
-      "st": "MN",
       "lat": 44.981,
       "lon": -93.303,
       "from": "Wikivoyage: North Minneapolis",
+      "st": "MN",
       "group": "cafe",
       "kind": "cafe"
     },
     {
       "name": "Art Bar",
-      "st": "WI",
       "lat": 43.0749,
       "lon": -87.9019,
       "from": "Wikivoyage: Milwaukee",
+      "st": "WI",
       "group": "bar",
       "kind": "bar"
     },
     {
       "name": "The Yard Brewing & Distilling Co.",
-      "st": "WI",
       "lat": 44.8878,
       "lon": -87.8706,
       "from": "Wikivoyage: Oconto",
+      "st": "WI",
       "group": "bar",
       "kind": "bar"
     },
     {
       "name": "Showboat Saloon",
-      "st": "WI",
       "lat": 43.6276,
       "lon": -89.7776,
       "from": "Wikivoyage: Wisconsin Dells",
+      "st": "WI",
       "group": "bar",
       "kind": "bar"
     },
     {
       "name": "Bob's Java Hut",
-      "st": "MN",
       "lat": 44.9539,
       "lon": -93.2878,
       "from": "Wikivoyage: Southwest Minneapolis",
+      "st": "MN",
       "group": "bar",
       "kind": "bar"
     },
     {
       "name": "Chester's Kitchen and Bar",
-      "st": "MN",
       "lat": 44.0225,
       "lon": -92.4637,
       "from": "Wikivoyage: Rochester (Minnesota)",
+      "st": "MN",
       "group": "bar",
       "kind": "bar"
     },
     {
       "name": "Fitger's Brewhouse",
-      "st": "MN",
       "lat": 46.7928,
       "lon": -92.0904,
       "from": "Wikivoyage: Duluth",
+      "st": "MN",
       "group": "bar",
       "kind": "bar"
     },
     {
       "name": "Bay Shore Inn",
-      "st": "WI",
       "lat": 44.8738,
       "lon": -87.3847,
       "from": "Wikivoyage: Sturgeon Bay",
+      "st": "WI",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "Ho-Chunk Casino Hotel",
-      "st": "WI",
       "lat": 43.5288,
       "lon": -89.7747,
       "from": "Wikivoyage: Baraboo",
+      "st": "WI",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "Stone Harbor Resort",
-      "st": "WI",
       "lat": 44.8344,
       "lon": -87.3797,
       "from": "Wikivoyage: Sturgeon Bay",
+      "st": "WI",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "American Inn Motel",
-      "st": "WI",
       "lat": 43.0817,
       "lon": -87.9969,
       "from": "Wikivoyage: Milwaukee",
+      "st": "WI",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "Days Inn & Suites by Wyndham Milwaukee",
-      "st": "WI",
       "lat": 43.0548,
       "lon": -87.9182,
       "from": "Wikivoyage: Milwaukee",
+      "st": "WI",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "Jake's Northwest Angle",
-      "st": "MN",
       "lat": 49.3468,
       "lon": -95.0587,
       "from": "Wikivoyage: Angle Inlet",
+      "st": "MN",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "Holiday Inn Downtown",
-      "st": "MN",
       "lat": 44.9446,
       "lon": -93.1033,
       "from": "Wikivoyage: Saint Paul",
+      "st": "MN",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "Mooselake Lodge",
-      "st": "MN",
       "lat": 46.4354,
       "lon": -92.7492,
       "from": "Wikivoyage: Moose Lake (Minnesota)",
+      "st": "MN",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "St. James Hotel",
-      "st": "MN",
       "lat": 44.566,
       "lon": -92.5357,
       "from": "Wikivoyage: Red Wing",
+      "st": "MN",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "AmericInn by Wyndham St. Cloud MN Shopping Area",
-      "st": "MN",
       "lat": 45.5493,
       "lon": -94.2098,
       "from": "Wikivoyage: Saint Cloud (Minnesota)",
+      "st": "MN",
       "group": "lodging",
       "kind": "lodging"
     },
     {
       "name": "Leigh Yawkey Woodson Art Museum",
-      "st": "WI",
       "lat": 44.962,
       "lon": -89.613,
       "from": "Wikivoyage: Wausau",
+      "st": "WI",
       "group": "museum",
       "kind": "museum"
     },
     {
       "name": "Shawano County Historical Society",
-      "st": "WI",
       "lat": 44.7867,
       "lon": -88.6118,
       "from": "Wikivoyage: Shawano",
+      "st": "WI",
       "group": "museum",
       "kind": "museum"
     },
     {
       "name": "Wisconsin Veterans Museum",
-      "st": "WI",
       "lat": 43.075,
       "lon": -89.3867,
       "from": "Wikivoyage: Madison",
+      "st": "WI",
       "group": "museum",
       "kind": "museum"
     },
     {
       "name": "Door County Historical Museum",
-      "st": "WI",
       "lat": 44.8352,
       "lon": -87.3752,
       "from": "Wikivoyage: Sturgeon Bay",
+      "st": "WI",
       "group": "museum",
       "kind": "museum"
     },
     {
       "name": "S.S. William A. Irvin Boat Museum",
-      "st": "MN",
       "lat": 46.7833,
       "lon": -92.0974,
       "from": "Wikivoyage: Duluth",
+      "st": "MN",
       "group": "museum",
       "kind": "museum"
     },
     {
       "name": "Lake Superior Railroad Museum",
-      "st": "MN",
       "lat": 46.7814,
       "lon": -92.1041,
       "from": "Wikivoyage: Duluth",
+      "st": "MN",
       "group": "museum",
       "kind": "museum"
     },
     {
       "name": "Depot Diner...a Museum",
-      "st": "MN",
       "lat": 44.4575,
       "lon": -93.1616,
       "from": "Wikivoyage: Northfield (Minnesota)",
+      "st": "MN",
       "group": "museum",
       "kind": "museum"
     },
     {
       "name": "Rourke Art Museum",
-      "st": "MN",
       "lat": 46.8733,
       "lon": -96.7708,
       "from": "Wikivoyage: Moorhead",
+      "st": "MN",
       "group": "museum",
       "kind": "museum"
     }

@@ -228,7 +228,7 @@ Measured with one record per name, kinds and place: name, kinds as a bit set, po
 
 The app is 35.3 MB today (`android-latest`), so this adds about 7%.
 
-**The whole US, calculated: about 70 MB compressed.** The 48 contiguous states have 29 times the business records (7,041,669 to 244,126) and 15 times the named outdoor places (258,614 to 16,819) of these two: 2.29 × 29 + 0.29 × 15. That is too much for the app and fine as one file per state of 1 to 2 MB on average, the largest probably several times that.
+**The whole US, calculated: about 70 MB compressed.** The 48 contiguous states have 29 times the business records (7,041,669 to 245,940) and 15 times the named outdoor places (258,614 to 16,819) of these two: 2.29 × 29 + 0.29 × 15. That is too much for the app and fine as one file per state of 1 to 2 MB on average, the largest probably several times that.
 
 | Way | Who learns what | Limits | Verdict |
 |---|---|---|---|
@@ -262,25 +262,26 @@ About 3% of the places in the two states have a nonsense hint and will be called
 
 ## How to repeat it
 
-The reference lists are in `scripts/research/place-data-reference.json`, drawn by `place-data-reference.mjs`. Everything else is made anew, in an empty directory outside the repository:
+The reference lists are in `scripts/research/place-data-reference.json`, drawn by `place-data-reference.mjs`. **Wisconsin's inventory of trailheads is not in them:** its terms are a disclaimer and give no permission to pass it on, so its 17 places are listed by number, and `place-data-trailheads.mjs` fetches their names and positions. The figures above include them. PAD-US is in the public domain (ADR-1008). Wikivoyage is under CC BY-SA 4.0; its 90 entries stay under that licence, with the credit in the file. Everything else is made anew, in an empty directory outside the repository:
 
 ```
 duckdb -f scripts/research/place-data-extract.sql          # DuckDB 2.0.1
 node scripts/research/place-id-position.mjs ids.ndjson DUMPS errors.json
-bzcat DUMP | node scripts/research/place-data-reference.mjs states.ndjson out.json large.json
+node scripts/research/place-data-trailheads.mjs trailheads.json
+bzcat DUMP | node scripts/research/place-data-reference.mjs states.ndjson trailheads.json out.json large.json
 node scripts/research/place-data-match.mjs DATA scripts/research/place-data-reference.json test
 node scripts/research/place-data-size.mjs DATA
 ```
 
-`routes.json` is the answer of Overpass to one query: `relation[type=route][route~"^(hiking|foot|walking)$"][name]` in the two states, `out tags center`. The parts of `place-data-extract.sql` were run one after the other, not as one file, and the two states were counted by the address of the records in Overture. It is research, not a test.
+`routes.json` is the answer of Overpass to one query: `relation[type=route][route~"^(hiking|foot|walking)$"][name]` in the two states, `out tags center`. All steps were repeated on the same day, with `place-data-extract.sql` as one file. The lists, the errors of the hints and the figures for the name alone were the same. Those with a hint differed, by one or two of the 100 places and at most five of the 1,393, because the hints were drawn anew: both sources gave 48, 7, 5, 3, 6 and 31. The draw no longer depends on the order of the rows, so a repetition with the same data gives these. It is research, not a test.
 
-Services asked: the files of Overture and OpenStreetMap US (parts of them), dumps of Wikimedia, PAD-US and the trailhead inventory (about 35 requests), one query to Overpass. Two refused and were not asked again: the API of the English Wikipedia answered 429 after a few requests, and the one of the National Park Service 403, so neither is in the figures.
+Services asked: the files of Overture and OpenStreetMap US (parts of them), dumps of Wikimedia, PAD-US and the trailhead inventory (about 45 requests), one query to Overpass. Two refused and were not asked again: the API of the English Wikipedia answered 429 after a few requests, and the one of the National Park Service 403, so neither is in the figures.
 
 ## What remains unknown
 
 - The match rate on a real list. The first import on a phone will show it; only counts leave the phone, if anything does.
 - Whether Foursquare's own data is better than its part in Overture.
 - Whether **PAD-US** would close the gap for natural areas. It is in the public domain and the app uses it already, but it was the reference here and could not be tested. Mixed with OpenStreetMap's parks it would have to be published under the ODbL, which is possible.
-- A source for trailheads in Minnesota, and the terms of Wisconsin's inventory: its service states none.
+- A source for trailheads in Minnesota, and whether Wisconsin's Office of Outdoor Recreation would permit the use of its inventory.
 - Time and memory of a lookup on a phone.
 - The text of Foursquare's notice, which has to go with its records, was not found at the address tried.
