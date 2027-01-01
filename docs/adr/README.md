@@ -55,4 +55,5 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1173](1173-damaged-database.md) | Accepted | A damaged database is put aside, never deleted |
 | [1174](1174-about-screen.md) | Accepted | The About screen is opened from the list of recordings and repeats no list of its own |
 | [1178](1178-no-reliable-route.md) | Accepted | Without a reliable route a recording is shown as received, and says why |
+| [1207](1207-saved-lists-from-takeout.md) | Accepted | Lists from Google Takeout are read with a small reader of our own, and a guess is marked as one |
 <!-- adr-index:end -->

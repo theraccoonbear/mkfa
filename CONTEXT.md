@@ -9,6 +9,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `packages/core` | Route logic shared by app and backend; no I/O |
 | `packages/core/src/land` | Adapters of the land sources and the lookup, for backend and browser, with `fetch` passed in (ADR-1058) |
 | `packages/core/src/terrain` | Height of the ground from terrain tiles (ADR-1110) |
+| `packages/core/src/saved-places` | Reads the lists of saved places from a Google Takeout export (ADR-1207) |
 | `apps/mobile` | The app: Expo, React Native, MapLibre (ADR-1004), and its browser build (ADR-1010) |
 | `apps/mobile/modules/recorder` | The recorder: Kotlin module (ADR-1005) with its events (ADR-1159), the one for the browser (ADR-1059), their TypeScript interface and the stand-in for platforms without one |
 | `apps/mobile/src/land` | First screen in the browser and on Android: the map, and whether a place is public land and who owns it (ADR-1058, ADR-1094); the parcel around the position while recording (ADR-1083) |
@@ -57,6 +58,9 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Outline**: where a parcel ends, as parts with holes, generalised by the source to about a metre (ADR-1078).
 - **Withheld**: an owner name that the source says it holds back, such as Wisconsin's "NOT AVAILABLE"; shown as not published by the county. A blank name, or a placeholder such as "UNKNOWN OWNER", is not known, not withheld (ADR-1135).
 - **Source**: an outside GIS service, reached only through its adapter in `packages/core/src/land`: PAD-US, the parcels of Wisconsin, of the seven Minnesota metro counties, and of 31 more Minnesota counties from MnGeo's compilation (ADR-0002, ADR-1008, ADR-1019, ADR-1133). The browser build and the Android app ask them directly while the backend is not online (ADR-1058, ADR-1094).
+- **Saved list**: a list of a Google Maps user, as one CSV file of a Google Takeout export. Personal data: real ones are never in issues, tests or logs (#206).
+- **Entry**: one row of a saved list. It is a **saved place**, something else such as a web page, or cannot be told, and is then shown as such (ADR-1207).
+- **Position hint**: a position near a saved place, decoded from the id in its address. Undocumented, and can be wrong; it narrows a search and is never shown or stored as the position (ADR-1207).
 
 ## Milestones
 
@@ -66,3 +70,4 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **M4** backend as a container image with a compose stack (ADR-0004), accounts, offline-first sync
 - **M5** land and owner lookup, map overlay
 - **M6** iOS on devices, offline maps
+- **M7** saved places from Google Maps, crossed with kinds of places (#206)

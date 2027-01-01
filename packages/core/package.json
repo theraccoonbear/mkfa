@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./land": "./src/land/index.ts",
+    "./saved-places": "./src/saved-places/index.ts",
     "./terrain": "./src/terrain/index.ts"
   },
   "dependencies": {
