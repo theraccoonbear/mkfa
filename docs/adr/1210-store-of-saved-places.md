@@ -1,4 +1,4 @@
-# ADR-1210: Saved places are in a database file of their own, with room for what comes next
+# ADR-1210: Saved places are in a database file of their own, and an export is shown before it is stored
 
 - **Status:** Accepted
 - **Date:** 2027-01-01
@@ -34,8 +34,34 @@ Lists from a Google Takeout export are to be kept on the phone (#210). Later, pl
 
 **Migrations** are appended to `PLACE_MIGRATIONS` and never changed.
 
+**The way in.** An export comes through the file picker, "Share" or "Open with". Android now offers the app for `application/zip` and CSV too. The first bytes, the name and the type decide whether a file goes to this import or to that of GPX files (ADR-1042); what cannot be told is refused there.
+
+**Archives are read from start to end** and never written to the device. Only files ending in `.csv` are kept, in memory.
+
+| Limit | Value |
+|---|---|
+| Files in the archive | 20,000 |
+| Unpacked size of all of them | 1 GiB |
+| CSV files together | 32 MiB |
+
+An export of everything in an account is over this, and the refusal says to choose only "Saved". An archive without its end record is damaged: otherwise one that was cut off between two files would look like a whole one, with lists missing.
+
+**Which CSV files are lists** is told by what is in them, because the names of folders are in the language of the account: known column names, or at least one place. Others are counted.
+
+**Before storing** a screen shows each list with the number of places, what is left out, and each row that cannot be read with its line and reason. Entries that are web pages, products or images are left out and counted. Those that cannot be told are stored and marked. A list with the name of a stored one is replaced only when that is chosen.
+
+**When the export was made** is the time of the file in the archive, which archives keep without a time zone. For a CSV file on its own it is not known.
+
+**A second kind of file,** such as the JSON files of other products that hold exact positions, would be one more ending in `ExportReader`, one more reader in `packages/core`, and one more source in `fact`.
+
+**Other threads.** Reading and storing do not run on the thread that the app's native modules share, so the recorder goes on answering.
+
+**The way to the lists** is one link on the map, beside the one to the offline maps. Opening a place in Google Maps is the only thing that leaves the app, and only on a tap.
+
 ## Consequences
 
+- The name of a list is the name of its file. Google may shorten or change it for that.
+- Android offers the app for every zip file, and mkfa refuses most of them.
 - Two places can turn out to be the same, such as one that was shared without an id. Joining them is for #214.
 - The ids of Google in two lists lead to one place, so a correction counts in both.
 - Android's "keep app data" when uninstalling covers this file too.

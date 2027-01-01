@@ -7,6 +7,10 @@ export type Screen =
   | { readonly name: 'record' }
   /** The maps kept for use without a signal, on Android only (ADR-1114). */
   | { readonly name: 'kept' }
+  /** The lists from Google Maps, one of them, and an export before it is stored: on Android only. */
+  | { readonly name: 'places' }
+  | { readonly name: 'placeList'; readonly id: number }
+  | { readonly name: 'placesImport' }
   | { readonly name: 'recordings' }
   | { readonly name: 'recording'; readonly id: number }
   /** The made-up recordings, apart from the real ones. */
@@ -35,6 +39,7 @@ export function parentOf(screen: Screen): Screen | undefined {
     case 'record':
       return HOME.name === 'record' ? undefined : HOME;
     case 'kept':
+    case 'places':
     case 'recordings':
       return HOME;
     case 'recording':
@@ -42,6 +47,9 @@ export function parentOf(screen: Screen): Screen | undefined {
     case 'import':
     case 'about':
       return { name: 'recordings' };
+    case 'placeList':
+    case 'placesImport':
+      return { name: 'places' };
     case 'example':
       return { name: 'examples' };
   }
@@ -61,6 +69,12 @@ export function pathOf(screen: Screen): string {
       return HOME.name === 'record' ? '' : 'record';
     case 'kept':
       return 'offline-maps';
+    case 'places':
+      return 'saved-places';
+    case 'placeList':
+      return `saved-places/${screen.id}`;
+    case 'placesImport':
+      return 'saved-places/import';
     case 'recordings':
       return 'recordings';
     case 'recording':
