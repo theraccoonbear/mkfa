@@ -11,7 +11,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `packages/core/src/terrain` | Height of the ground from terrain tiles (ADR-1110) |
 | `packages/core/src/saved-places` | Reads the lists of saved places from a Google Takeout export (ADR-1207) |
 | `apps/mobile` | The app: Expo, React Native, MapLibre (ADR-1004), and its browser build (ADR-1010) |
-| `apps/mobile/modules/recorder` | The recorder: Kotlin module (ADR-1005) with its events (ADR-1159), the one for the browser (ADR-1059), their TypeScript interface and the stand-in for platforms without one |
+| `apps/mobile/modules/recorder` | The recorder: Kotlin module (ADR-1005) with its events (ADR-1159) and the store of saved places (ADR-1210), the one for the browser (ADR-1059), their TypeScript interface and the stand-in for platforms without one |
 | `apps/mobile/src/land` | First screen in the browser and on Android: the map, and whether a place is public land and who owns it (ADR-1058, ADR-1094); the parcel around the position while recording (ADR-1083) |
 | `apps/mobile/src/kept` | Maps kept for use without a signal, on Android: the screen, the limits and the download (ADR-1114) |
 | `apps/mobile/modules/kept-map` | Kotlin module that puts the style of a kept map into MapLibre's store (ADR-1114) |
@@ -60,6 +60,8 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 - **Source**: an outside GIS service, reached only through its adapter in `packages/core/src/land`: PAD-US, the parcels of Wisconsin, of the seven Minnesota metro counties, and of 31 more Minnesota counties from MnGeo's compilation (ADR-0002, ADR-1008, ADR-1019, ADR-1133). The browser build and the Android app ask them directly while the backend is not online (ADR-1058, ADR-1094).
 - **Saved list**: a list of a Google Maps user, as one CSV file of a Google Takeout export. Personal data: real ones are never in issues, tests or logs (#206).
 - **Entry**: one row of a saved list. It is a **saved place**, something else such as a web page, or cannot be told, and is then shown as such (ADR-1207).
+- **Membership**: a saved place in one list, with its note and where it came from: an export now, later sharing or mkfa itself. A later export removes only what came from one (ADR-1210).
+- **Fact**: what one source knows about a saved place, such as its exact position. What the user says is a **correction**, kept apart (ADR-1210).
 - **Position hint**: a position near a saved place, decoded from the id in its address. Undocumented, and can be wrong; it narrows a search and is never shown or stored as the position (ADR-1207).
 
 ## Milestones
