@@ -60,7 +60,7 @@ An export of everything in an account is over this, and the refusal says to choo
 
 ## Consequences
 
-- The name of a list is the name of its file. Google may shorten or change it for that.
+- The name of a list is the name of its file. Whether Google changes a name for that is not known.
 - Android offers the app for every zip file, and mkfa refuses most of them.
 - Two places can turn out to be the same, such as one that was shared without an id. Joining them is for #214.
 - The ids of Google in two lists lead to one place, so a correction counts in both.
