@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { readRow } from '../src/saved-places/csv.ts';
 import {
+  draftSavedList,
   MAX_SAVED_LIST_LENGTH,
   MAX_SAVED_LIST_ROWS,
   readSavedAddress,
@@ -210,6 +211,73 @@ describe('the list', () => {
       }
       expect(() => readSavedList(text), JSON.stringify(text)).not.toThrow();
     }
+  });
+});
+
+describe('what a list would add', () => {
+  const HEADER = 'Title,Note,URL,Tags,Comment';
+  const draft = (...rows: string[]) => {
+    const made = draftSavedList([HEADER, ...rows].join('\n'));
+    if (typeof made === 'string') throw new Error(`not read: ${made}`);
+    return made;
+  };
+
+  test('has the places, and counts the other entries', () => {
+    const list = draft(
+      `Wrigley Field,,${WRIGLEY_FIELD},,`,
+      `Chess,,${PRODUCT},,`,
+      'Somewhere,,,,',
+      'A"b,,,,,,x',
+    );
+    expect(list).toEqual({
+      places: [
+        {
+          title: 'Wrigley Field',
+          url: WRIGLEY_FIELD,
+          tags: [],
+          name: 'Wrigley Field',
+          cellId: '880fd3b2e59adf21',
+          cid: '1cea3ee176ddd646',
+        },
+        { title: 'Somewhere', tags: [] },
+      ],
+      unclear: 1,
+      others: 1,
+      repeated: 0,
+      unread: [{ line: 5, fault: 'fields' }],
+      guessed: false,
+    });
+  });
+
+  test('has a place once, with all that is said about it', () => {
+    const other = 'https://maps.google.com/?cid=2083546915695089222';
+    const list = draft(
+      `Wrigley Field,Tour,${WRIGLEY_FIELD},a;b,`,
+      `Ballpark,Ivy,${other},b;c,Good`,
+      'Lake,,,,',
+      'Lake,,,,',
+    );
+    expect(list.repeated).toBe(2);
+    expect(list.unclear).toBe(1);
+    expect(list.places).toMatchObject([
+      { title: 'Wrigley Field', note: 'Tour\nIvy', url: WRIGLEY_FIELD, tags: ['a', 'b', 'c'], comment: 'Good' }, // prettier-ignore
+      { title: 'Lake' },
+    ]);
+  });
+
+  test('has the position of a dropped pin, and none from an id', () => {
+    const pin = 'https://www.google.com/maps/search/47.5951518,-122.3316393';
+    const [first, second] = draft(`Pin,,"${pin}",,`, `W,,${WRIGLEY_FIELD},,`).places;
+    expect(first?.position).toEqual({ lat: 47.5951518, lon: -122.3316393 });
+    expect(second?.position).toBeUndefined();
+  });
+
+  test('is refused for the CSV of another product', () => {
+    const channel =
+      'Channel Id,Channel Url,Channel Title\nx,http://www.youtube.com/channel/x,Made up';
+    expect(draftSavedList(channel)).toBe('foreign');
+    expect(draftSavedList(`Titel,Notiz,URL\nA,,${WRIGLEY_FIELD}`)).toMatchObject({ guessed: true });
+    expect(draftSavedList(HEADER)).toMatchObject({ places: [] });
   });
 });
 

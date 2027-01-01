@@ -70,6 +70,7 @@ export function createExport(startedAt: number, format: Format): FileExport {
 
 export function fileAt(uri: string): GpxFile {
   return {
+    uri,
     read: async () => {
       if (Platform.OS === 'android') {
         if (!readForeignText) throw new Error('no reader');
