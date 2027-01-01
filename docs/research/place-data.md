@@ -1,6 +1,6 @@
 # Where the kind and position of a saved place come from
 
-Measured on 2027-01-01 for #208. The area is Wisconsin and Minnesota; for the whole US there is only a calculated size. The design that follows from the figures is proposed in [ADR-1208](../adr/1208-place-data.md).
+Measured on 2027-01-01 for #208. The area is Wisconsin and Minnesota; for the whole US there is only a calculated size. The design that follows from the figures is in [ADR-1208](../adr/1208-place-data.md).
 
 **Measured** means counted in data that was read or from answers of a service. **Calculated** means worked out from those figures and a stated assumption. **Read** means stated by the publisher.
 
