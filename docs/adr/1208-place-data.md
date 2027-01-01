@@ -1,6 +1,6 @@
 # ADR-1208: Kind and position of a saved place come from a file in the app, made from Overture Maps and OpenStreetMap
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2027-01-01
 
 ## Context
@@ -11,13 +11,11 @@ The figures are in [docs/research/place-data.md](../research/place-data.md). Of 
 
 ## Decision
 
-Proposed; nothing is built yet.
-
 **Each kind has one source.** Places outdoors (to hike, park, water, camping) come from OpenStreetMap, which has almost eight times as many records of nature reserves. All other kinds come from Overture Maps, which has four times as many records of restaurants. Because no kind is mixed, the share-alike rule of the ODbL applies to the outdoor file only.
 
 **Two files in the app**, about 2.6 MB compressed for both states. Nobody learns which places are saved, and the lookup works without a signal. More states come as one file each, downloaded by the user, when there is a need: the whole US would be about 70 MB (calculated).
 
-**Matching** is by the words of the name within 12 km of the hint, with a similarity of at least 0.75. Records of the same name that lie apart give the kind they share and no position.
+**Matching** is by the words of the name within 12 km of the hint. Records of the same name that lie apart give the kind they share and no position. ADR-1209 says what counts as sure and what is only suggested, and replaces the rates above.
 
 **The name speaks too.** Words such as "State Park", "Trailhead" or "Natural Area" give the kind "place to hike" whatever the category says, and also without a match.
 
@@ -35,7 +33,7 @@ Rejected: a service asked per place (it would receive the list, and the public o
 
 - About a third of the places has to be set by hand, or stays "not known". #213 is needed together with #209.
 - Trailheads are mostly missing (81 of 100). The name often gives the kind, but not the position.
-- A match is never shown as certain: its name and source are visible, and it can be changed.
+- A match is not shown as certain: its name and source are visible, and it can be changed.
 - The data is as old as the app, and the app grows by about 7%.
 - Two more sources to credit, and a breaking change of Overture's categories is possible every quarter.
 - If the first real import has clearly more wrong answers than measured, the threshold and this decision are looked at again before #211 is released.
