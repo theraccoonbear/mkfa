@@ -33,6 +33,7 @@ const mockStore: jest.Mocked<SavedPlaces> = {
         comment: place.comment ?? null,
         lookup: null,
         facts: [],
+        text: null,
       }));
       mockLists = mockLists.filter((list) => list.id !== id);
       mockLists.push({
@@ -48,6 +49,8 @@ const mockStore: jest.Mocked<SavedPlaces> = {
   ),
   remove: jest.fn(async (id) => void (mockLists = mockLists.filter((list) => list.id !== id))),
   removeImported: jest.fn(async () => void (mockLists = [])),
+  areShareTargets: jest.fn(async () => true),
+  setShareTargets: jest.fn<Promise<void>, [boolean]>(async () => undefined),
 };
 jest.mock('../src/places/store', () => ({
   get savedPlaces() {
@@ -203,4 +206,45 @@ test('files of several archives are taken together, and equal names are told apa
     'The names of the columns are not known, so they were guessed. The first place is “A”.',
   ]);
   expect(await preview(mockStore, ['content:zip'], () => true)).toBeUndefined();
+});
+
+test('a shared place says that its position is not known, unless its link had one', async () => {
+  const shared = {
+    ...{ note: null, tags: [], comment: null, lookup: null, facts: [] },
+    url: 'https://maps.app.goo.gl/AbCdEf123456',
+  };
+  mockLists = [
+    {
+      ...{ id: 1, name: 'Want to go', description: null, exportedAt: null, places: 3 },
+      found: [
+        { ...shared, id: 1, title: 'Example Bakery', text: 'Example Bakery\nlink' },
+        { ...shared, id: 2, title: null, text: '(608) 555-0100' },
+        {
+          ...{ ...shared, id: 3, title: 'Dropped pin', text: 'Dropped pin' },
+          facts: [{ source: 'address', lat: 43.418, lon: -89.745, address: null, kinds: null }],
+        },
+      ],
+    },
+  ];
+  await start();
+  await press('to the places');
+  await press('Want to go');
+  expect(screen.getByText('Example Bakery')).toBeTruthy();
+  expect(screen.getByText('(608) 555-0100')).toBeTruthy();
+  const unknown = 'Shared from Google Maps. Its position is not known yet.';
+  expect(screen.getAllByText(unknown)).toHaveLength(2);
+  expect(screen.getByText('Shared from Google Maps.')).toBeTruthy();
+  expect(screen.getAllByText('Open in Google Maps')).toHaveLength(3);
+  expect(screen.queryByText('May not be a place')).toBeNull();
+});
+
+test('the lists can be taken out of the share sheet', async () => {
+  await start();
+  await press('to the places');
+  // React Native's own name of the value on Android.
+  const box = () => screen.getByLabelText('Show my lists in Android\u{2019}s share sheet');
+  await fireEvent(box(), 'valueChange', false);
+  await wait();
+  expect(mockStore.setShareTargets).toHaveBeenCalledWith(false);
+  expect(box().props['on']).toBe(false);
 });

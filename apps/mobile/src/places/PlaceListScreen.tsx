@@ -1,4 +1,4 @@
-import { isWebAddress, readSavedAddress } from '@mkfa/core/saved-places';
+import { isGoogleMaps, isWebAddress, readSavedAddress } from '@mkfa/core/saved-places';
 import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -78,8 +78,12 @@ export function PlaceListScreen({
   );
 }
 
-function Row({ place: { title, note, url, tags, comment } }: { place: StoredPlace }) {
-  const isPlace = url !== null && readSavedAddress(url).kind === 'place';
+function Row({ place }: { place: StoredPlace }) {
+  const { title, note, url, tags, comment, text: shared, facts } = place;
+  const kind = url === null ? 'unknown' : readSavedAddress(url).kind;
+  // What a short link leads to cannot be told, but it was shared as a place.
+  const isPlace = kind === 'place' || (kind === 'unknown' && shared !== null);
+  const isLocated = facts.some(({ lat }) => lat !== null);
   return (
     <View style={styles.row}>
       <Text style={styles.name}>{title ?? 'Place without a name'}</Text>
@@ -91,11 +95,17 @@ function Row({ place: { title, note, url, tags, comment } }: { place: StoredPlac
             </Text>
           ),
       )}
+      {title === null && shared !== null && <Text style={styles.text}>{shared}</Text>}
+      {shared !== null && (
+        <Text style={styles.small}>
+          Shared from Google Maps.{!isLocated && ' Its position is not known yet.'}
+        </Text>
+      )}
       {!isPlace && <Text style={styles.small}>May not be a place</Text>}
       {/* The address comes from a file: nothing but a web page is opened. */}
       {url !== null && isWebAddress(url) && (
         <ExternalLink
-          label={isPlace ? 'Open in Google Maps' : 'Open link'}
+          label={isGoogleMaps(url) ? 'Open in Google Maps' : 'Open link'}
           url={url}
           style={styles.link}
         />
