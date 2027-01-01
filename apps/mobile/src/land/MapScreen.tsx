@@ -6,6 +6,7 @@ import { Attribution } from '../Attribution';
 import { Button } from '../Button';
 import { formatRadius } from '../format';
 import { KeptLink } from '../kept/KeptLink';
+import { PlacesLink } from '../places/PlacesLink';
 import { useUnits, type Units } from '../units';
 import { LandPanel } from './LandPanel';
 import { outlinesOf } from './parcelView';
@@ -37,12 +38,15 @@ export function MapScreen({
   openRecord,
   openRecordings,
   openKept,
+  openPlaces,
 }: {
   /** Absent where nothing can be recorded. */
   openRecord?: (() => void) | undefined;
   openRecordings: () => void;
   /** Absent where no maps can be kept. */
   openKept?: (() => void) | undefined;
+  /** Absent where there are no saved places. */
+  openPlaces?: (() => void) | undefined;
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -85,9 +89,10 @@ export function MapScreen({
         <View style={styles.attribution}>
           <Attribution />
         </View>
-        {openKept && (
-          <View style={[styles.kept, { top: insets.top + 12 }]}>
-            <KeptLink open={openKept} />
+        {(openKept || openPlaces) && (
+          <View style={[styles.links, { top: insets.top + 12 }]} pointerEvents="box-none">
+            {openPlaces && <PlacesLink open={openPlaces} />}
+            {openKept && <KeptLink open={openKept} />}
           </View>
         )}
       </View>
@@ -146,7 +151,16 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   map: { flex: 1 },
   attribution: { position: 'absolute', right: 0, bottom: 0 },
-  kept: { position: 'absolute', right: 12 },
+  // Beside each other, so that little of the map is covered; large letters wrap.
+  links: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: 8,
+  },
   side: { width: '42%', maxWidth: 400 },
   // Of a fixed height, so that the map does not move under a finger when an answer comes, and
   // with the buttons at the bottom, where a thumb reaches them and they do not hide the answer.

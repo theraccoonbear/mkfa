@@ -1,6 +1,9 @@
 {
   "platforms": ["android"],
   "android": {
-    "modules": ["io.github.theraccoonbear.mkfa.recorder.RecorderModule"]
+    "modules": [
+      "io.github.theraccoonbear.mkfa.recorder.RecorderModule",
+      "io.github.theraccoonbear.mkfa.recorder.SavedPlacesModule"
+    ]
   }
 }

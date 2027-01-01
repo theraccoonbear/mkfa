@@ -46,6 +46,18 @@
             {
               "scheme": "content",
               "mimeType": "application/octet-stream"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "application/zip"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "text/csv"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "text/comma-separated-values"
             }
           ]
         }
@@ -91,7 +103,10 @@
               "application/gpx",
               "application/xml",
               "text/xml",
-              "application/octet-stream"
+              "application/octet-stream",
+              "application/zip",
+              "text/csv",
+              "text/comma-separated-values"
             ]
           }
         }

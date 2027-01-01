@@ -16,6 +16,11 @@ import { KeptScreen } from './kept/KeptScreen';
 import { MapScreen } from './land/MapScreen';
 import { HOME, lineage, parentOf, pathOf, type Screen } from './navigation';
 import { RecordScreen } from './record/RecordScreen';
+import { pickExports } from './places/files';
+import { PlaceListScreen } from './places/PlaceListScreen';
+import { PlacesImportScreen } from './places/PlacesImportScreen';
+import { PlacesScreen } from './places/PlacesScreen';
+import { savedPlaces } from './places/store';
 import { useNavigation } from './useNavigation';
 import { colours } from './colours';
 
@@ -31,7 +36,21 @@ export function App() {
     },
     [open],
   );
-  useIncomingFile(openGpx);
+  const [exported, setExported] = useState<readonly string[]>([]);
+  const openExport = (uris: readonly string[]) => {
+    // Another array each time, which is read anew.
+    setExported(uris);
+    open({ name: 'placesImport' });
+  };
+  // Android offers the app for archives and CSV files too. What cannot be told is for GPX to refuse.
+  const openIncoming = async (file: GpxFile) => {
+    const { uri } = file;
+    const isExport =
+      uri !== undefined && savedPlaces && (await savedPlaces.isExport(uri).catch(() => false));
+    if (isExport) openExport([uri]);
+    else openGpx(file);
+  };
+  useIncomingFile((file) => void openIncoming(file));
   const ready = useUnfinished(screen, open);
   useEffect(removeOldExports, []);
   useEffect(kept.start, []);
@@ -49,11 +68,43 @@ export function App() {
           <MapScreen
             openRecord={recorder.available ? () => open({ name: 'record' }) : undefined}
             openRecordings={() => open({ name: 'recordings' })}
+            openPlaces={savedPlaces && (() => open({ name: 'places' }))}
             openKept={kept.available ? () => open({ name: 'kept' }) : undefined}
           />
         );
       case 'kept':
         return <KeptScreen back={back} />;
+      case 'places':
+        return (
+          savedPlaces && (
+            <PlacesScreen
+              store={savedPlaces}
+              covered={covered}
+              open={(id) => open({ name: 'placeList', id })}
+              openFiles={() =>
+                void pickExports().then(
+                  (uris) => uris.length > 0 && openExport(uris),
+                  // The error is dropped: it can name the file. The screen says that it is not read.
+                  () => openExport(['']),
+                )
+              }
+              back={back}
+            />
+          )
+        );
+      case 'placeList':
+        return savedPlaces && <PlaceListScreen store={savedPlaces} id={layer.id} back={back} />;
+      case 'placesImport':
+        return (
+          savedPlaces && (
+            <PlacesImportScreen
+              store={savedPlaces}
+              uris={exported}
+              added={() => replace({ name: 'places' })}
+              back={back}
+            />
+          )
+        );
       case 'record':
         return (
           <RecordScreen

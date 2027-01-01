@@ -7,6 +7,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.database.Cursor
+import android.database.MatrixCursor
 import android.graphics.Rect
 import android.location.Location
 import android.location.LocationManager
@@ -15,6 +16,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.provider.OpenableColumns
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.fail
@@ -72,14 +74,16 @@ class Feed {
   }
 }
 
+private const val GPX = "application/gpx+xml"
+
 /** Offers one file to the app as other apps do, as a stream without a size. */
 class OfferedFile : ContentProvider(), ContentProvider.PipeDataWriter<String> {
   override fun onCreate() = true
 
-  override fun getType(uri: Uri) = "application/gpx+xml"
+  override fun getType(uri: Uri) = type
 
   override fun openFile(uri: Uri, mode: String) =
-    openPipeHelper(uri, "application/gpx+xml", null, path, this)
+    openPipeHelper(uri, type, null, path, this)
 
   override fun writeDataToPipe(
     output: ParcelFileDescriptor, uri: Uri, mimeType: String, opts: Bundle?, args: String?,
@@ -90,7 +94,7 @@ class OfferedFile : ContentProvider(), ContentProvider.PipeDataWriter<String> {
 
   override fun query(
     uri: Uri, projection: Array<String>?, selection: String?, selectionArgs: Array<String>?, sortOrder: String?,
-  ): Cursor? = null
+  ): Cursor = MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply { addRow(arrayOf(path?.let { File(it).name })) }
 
   override fun insert(uri: Uri, values: ContentValues?): Uri? = null
 
@@ -102,6 +106,7 @@ class OfferedFile : ContentProvider(), ContentProvider.PipeDataWriter<String> {
 
   companion object {
     @Volatile var path: String? = null
+    @Volatile var type = GPX
   }
 }
 
@@ -127,10 +132,11 @@ class Offer {
   fun offer() {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     OfferedFile.path = arguments.getString("file")!!
+    OfferedFile.type = arguments.getString("type") ?: GPX
     val uri = Uri.parse("content://${instrumentation.context.packageName}.offered/1")
     val intent = when (arguments.getString("share")) {
-      null -> Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/gpx+xml")
-      else -> Intent(Intent.ACTION_SEND).setType("application/gpx+xml")
+      null -> Intent(Intent.ACTION_VIEW).setDataAndType(uri, OfferedFile.type)
+      else -> Intent(Intent.ACTION_SEND).setType(OfferedFile.type)
         .putExtra(Intent.EXTRA_STREAM, uri)
         .apply { clipData = ClipData.newRawUri(null, uri) }
     }
