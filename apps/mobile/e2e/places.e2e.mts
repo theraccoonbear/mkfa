@@ -65,7 +65,7 @@ test('an archive that is shared is shown, stored when asked to, and there after 
       share: '1',
       text: '2 places',
       tap: 'Store 1 list',
-      then: 'Open export',
+      then: 'Want to go, 2 places',
     });
   } finally {
     await screenshot('places');
@@ -85,11 +85,12 @@ test('a CSV file that is opened has the name of the file, and cancelling stores 
     file: await put('Lakes.csv', LAKES),
     type: 'text/csv',
     text: 'Lakes',
-    then: 'Open export',
   };
-  await instrument('Offer', { ...offer, tap: 'Cancel' });
+  await instrument('Offer', { ...offer, tap: 'Cancel', then: 'Open export' });
   assert.deepEqual(await stored(), before);
-  await instrument('Offer', { ...offer, tap: 'Store 1 list' });
+  // This text is there only once the list is stored. The tree of views can still have the button
+  // "Open export" from before the file was offered.
+  await instrument('Offer', { ...offer, tap: 'Store 1 list', then: 'Lakes, 1 place' });
   const after = await stored();
   assert.deepEqual(after.slice(0, 2), before);
   assert.deepEqual(after.slice(2), [{ list: 'Lakes', place: before[0]?.place, note: null }]);
