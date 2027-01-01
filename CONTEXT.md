@@ -9,6 +9,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `packages/core` | Route logic shared by app and backend; no I/O |
 | `packages/core/src/land` | Adapters of the land sources and the lookup, for backend and browser, with `fetch` passed in (ADR-1058) |
 | `packages/core/src/terrain` | Height of the ground from terrain tiles (ADR-1110) |
+| `packages/core/tools/places` | Makes the files of places in `apps/mobile/assets/places` from Overture Maps and OpenStreetMap (ADR-1208) |
 | `packages/core/src/saved-places` | Reads the lists of saved places from a Google Takeout export (ADR-1207), and finds the kind and position of a place by its name in data passed in (ADR-1208, ADR-1209) |
 | `apps/mobile` | The app: Expo, React Native, MapLibre (ADR-1004), and its browser build (ADR-1010) |
 | `apps/mobile/modules/recorder` | The recorder: Kotlin module (ADR-1005) with its events (ADR-1159), the one for the browser (ADR-1059), their TypeScript interface and the stand-in for platforms without one |
@@ -28,7 +29,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `docker/emulator` | The same with an emulator |
 | `tools/ios` | Versions of the iOS toolchain (ADR-1006) |
 | `tools/brand` | Renders the app's PNG icons and launch image from the brand SVGs (ADR-1138) |
-| `apps/mobile/assets` | Those PNGs, committed |
+| `apps/mobile/assets` | Those PNGs, committed; `places` has the files of places with their licences (ADR-1208) |
 | `scripts` | Container engine (ADR-1128), image pulls, dev and Android containers, iOS build and simulator check, compose, stack test, merge, CI gate, web test, Pages site and comments, ADR index, worktree cleanup |
 | `docs/adr` | Decisions |
 | `assets/brand` | The brand kit's SVG sources, colours and spec, origin and licence (#138) |

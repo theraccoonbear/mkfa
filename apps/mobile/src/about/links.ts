@@ -15,6 +15,19 @@ export const APP_LINKS: readonly Link[] = [
   { label: 'MIT licence', url: fileOf('LICENSE') },
 ];
 
+/** The credits that the files of places ask for (ADR-1208). */
+export const PLACE_CREDITS: readonly Link[] = [
+  { label: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' },
+  {
+    label: 'Overture Maps Foundation and its sources',
+    url: 'https://docs.overturemaps.org/attribution/',
+  },
+  {
+    label: 'Notice of Foursquare',
+    url: fileOf('apps/mobile/assets/places/FOURSQUARE-NOTICE.txt'),
+  },
+];
+
 /** Where the project has written down what each source allows and asks for. */
 export const TERMS: readonly Link[] = [
   {
@@ -36,5 +49,9 @@ export const TERMS: readonly Link[] = [
   {
     label: 'Terms of the heights',
     url: fileOf('docs/adr/1110-climb-from-the-ground.md'),
+  },
+  {
+    label: 'Terms of the kinds of saved places',
+    url: fileOf('apps/mobile/assets/places/README.md'),
   },
 ];

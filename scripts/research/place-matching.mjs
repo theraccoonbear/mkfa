@@ -3,6 +3,7 @@
 // a rough position, with an exact one and with none. The lists are those of #208.
 //
 // Usage: node scripts/research/place-matching.mjs DATA_DIRECTORY REFERENCE.json [MODE]
+//   PLACE_FILES=DIRECTORY in the environment measures the files of the app, apps/mobile/assets/places.
 //   DATA_DIRECTORY  as for place-data-match.mjs, with states.ndjson
 //   MODE            classes: right answers by likeness of the names, for setting the confidence, on
 //                   every other place of the large list. results (default): what the app would say, on
@@ -14,7 +15,12 @@
 import { createReadStream, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { matchPlace, placeDataOf } from '../../packages/core/src/saved-places/index.ts';
+import {
+  joinPlaceData,
+  matchPlace,
+  placeDataOf,
+  readPlaceFile,
+} from '../../packages/core/src/saved-places/index.ts';
 import { kindsByName } from '../../packages/core/src/saved-places/kinds.ts';
 import { wordsOf } from '../../packages/core/src/saved-places/names.ts';
 import { distance } from '../../packages/core/src/distance.ts';
@@ -55,8 +61,14 @@ for await (const { g } of lines('states.ndjson')) {
   const { type, coordinates } = typeof g === 'string' ? JSON.parse(g) : g;
   outlines.push(type === 'Polygon' ? [coordinates] : coordinates);
 }
-const placeData = placeDataOf(places, outlines, 'research');
-if (mode !== 'extract') console.log('places in the data', places.length);
+const placeData = process.env.PLACE_FILES
+  ? joinPlaceData(
+      ['businesses', 'outdoors'].map((name) =>
+        readPlaceFile(readFileSync(join(process.env.PLACE_FILES, name + '.places'))),
+      ),
+    )
+  : placeDataOf(places, outlines, 'research');
+if (mode !== 'extract') console.log('places in the data', placeData.names);
 
 const reference = JSON.parse(readFileSync(referenceFile, 'utf8'));
 const trailheads = new Map(json('trailheads.json').map((t) => [t.trailhead, t]));
@@ -218,8 +230,8 @@ if (mode === 'missing')
       const gone = Math.max(1000, TOLERANCE_M[place.group] ?? 0);
       const without = {
         ...placeData,
-        *withWords(words, near) {
-          for (const found of placeData.withWords(words, near))
+        *near(at, metres, words) {
+          for (const found of placeData.near(at, metres, words))
             if (distance(found, place) > gone) yield found;
         },
       };
@@ -233,7 +245,7 @@ if (mode === 'radius')
   for (const metres of [250, 500, 1000, 2000, 4000]) {
     const within = {
       ...placeData,
-      withWords: (words, near) => placeData.withWords(words, { ...near, metres }),
+      near: (at, _, words) => placeData.near(at, metres, words),
     };
     const counts = { right: 0, 'next kind': 0, 'wrong place': 0, 'wrong kind': 0 };
     for (const place of half(0)) {

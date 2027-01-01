@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import app from '../app.json';
 import { AboutScreen } from '../src/about/AboutScreen';
-import { APP_LINKS, TERMS } from '../src/about/links';
+import { APP_LINKS, PLACE_CREDITS, TERMS } from '../src/about/links';
 import { LOCKUP, LOCKUP_VIEW_BOX } from '../src/about/lockup';
 import { MAP_CREDITS } from '../src/Attribution';
 import { colours } from '../src/colours';
@@ -48,16 +48,17 @@ test('has the notice, every source and every credit', () => {
     /Parcels of the seven Twin Cities metro counties, Minnesota/,
     /Parcels of Minnesota counties outside the metro, compiled by MnGeo/,
     /Terrain Tiles.*courtesy of the U\.S\. Geological Survey/,
+    /^Kinds and positions of saved places.*Open Database License.*CDLA Permissive 2\.0, Apache 2\.0/,
   ]) {
     expect(screen.getByText(name)).toBeTruthy();
   }
-  for (const { label } of MAP_CREDITS)
+  for (const { label } of [...MAP_CREDITS, ...PLACE_CREDITS])
     expect(screen.getByRole('link', { name: label })).toBeTruthy();
 });
 
 test('a link opens a fixed address, and nothing is asked for before', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
-  for (const { label, url } of [...MAP_CREDITS, ...TERMS, ...APP_LINKS]) {
+  for (const { label, url } of [...MAP_CREDITS, ...PLACE_CREDITS, ...TERMS, ...APP_LINKS]) {
     await fireEvent.press(screen.getByRole('link', { name: label }));
     expect(open).toHaveBeenLastCalledWith(url);
     expect(url).toMatch(/^https:\/\/[^?#]+$/);
@@ -66,8 +67,10 @@ test('a link opens a fixed address, and nothing is asked for before', async () =
 });
 
 test('the files that it links to are in the repository', () => {
-  const files = [...TERMS, ...APP_LINKS].flatMap(({ url }) => url.split('/blob/main/')[1] ?? []);
-  expect(files).toHaveLength(6);
+  const files = [...PLACE_CREDITS, ...TERMS, ...APP_LINKS].flatMap(
+    ({ url }) => url.split('/blob/main/')[1] ?? [],
+  );
+  expect(files).toHaveLength(8);
   expect(files.filter((file) => !existsSync(`${ROOT}/${file}`))).toEqual([]);
 });
 
