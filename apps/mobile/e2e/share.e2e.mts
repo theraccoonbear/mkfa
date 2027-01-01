@@ -45,7 +45,7 @@ async function countRequests() {
   const names = 'maps.app.goo.gl goo.gl maps.google.com www.google.com google.com';
   await shell(`echo '127.0.0.1 localhost ${names}' > ${hosts}; chmod 644 ${hosts}`);
   await shell(`chcon u:object_r:system_file:s0 ${hosts}; mount --bind ${hosts} /system/etc/hosts`);
-  const uid = /userId=(\d+)/.exec(await shell(`dumpsys package ${APP}`))?.[1] ?? '';
+  const uid = await shell(`stat -c %u /data/data/${APP}`);
   const rule = `OUTPUT -m owner --uid-owner ${uid}`;
   await shell(`iptables -I ${rule}`);
   return {

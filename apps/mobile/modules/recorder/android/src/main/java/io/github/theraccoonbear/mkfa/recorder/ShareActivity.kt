@@ -33,8 +33,22 @@ class ShareActivity : Activity() {
 
   override fun onCreate(state: Bundle?) {
     super.onCreate(state)
-    // Made again after Android has ended the app: the place is stored already.
-    if (state != null) return finish()
+    if (state == null) {
+      take(intent)
+    } else {
+      // Made again after Android has ended the app: the place is stored already. Not closed at
+      // once, because another share can be what has brought it back, and comes right after this.
+      main.post(close)
+    }
+  }
+
+  /** Another place was shared while the panel of the last one is open. */
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    take(intent)
+  }
+
+  private fun take(intent: Intent) {
     val text = runCatching {
       sharedText(
         intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString(),
