@@ -21,6 +21,16 @@ test('the offline maps lie on the first screen', () => {
   expect(lineage({ name: 'kept' })).toEqual([HOME, { name: 'kept' }]);
 });
 
+test('the lists of saved places lie on the first screen, and their export on them', () => {
+  const places: Screen = { name: 'places' };
+  expect(lineage({ name: 'placeList', id: 3 })).toEqual([
+    HOME,
+    places,
+    { name: 'placeList', id: 3 },
+  ]);
+  expect(lineage({ name: 'placesImport' })).toEqual([HOME, places, { name: 'placesImport' }]);
+});
+
 test('the screen about the app lies on the list', () => {
   expect(lineage(about)).toEqual([...screens.slice(0, 2), about]);
 });
