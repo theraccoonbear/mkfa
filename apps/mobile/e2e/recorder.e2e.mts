@@ -226,6 +226,7 @@ test('the store on the SQLite of the device', async () => {
   await instrument('RecordingStoreTest');
   await instrument('DamageTest');
   await instrument('EventStoreTest');
+  await instrument('SavedPlaceStoreTest');
 });
 
 test('only the permissions that the app uses are requested', async () => {
