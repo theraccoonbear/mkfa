@@ -308,11 +308,11 @@ async function serveTiles(directory: string, week?: Week): Promise<() => void> {
   return () => void server.kill();
 }
 
-/** Lines of the log with a position of the walks. */
-export async function positionsInLog(): Promise<string[]> {
+/** Lines of the log with a position of the walks, or with what else is looked for. */
+export async function positionsInLog(isLeak = hasPosition): Promise<string[]> {
   const log = await adb('logcat', '-d', '-b', 'main,system,crash,events');
   if (!log.includes(APP)) throw new Error('the log does not cover the app');
-  return log.split('\n').filter(hasPosition);
+  return log.split('\n').filter((line) => isLeak(line));
 }
 
 export const notifications = () => shell('dumpsys notification --noredact');

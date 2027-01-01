@@ -5,6 +5,8 @@ export const MAX_FILE_BYTES = 32 * 1024 * 1024;
 export interface GpxFile {
   /** The text, or null when the file is larger than MAX_FILE_BYTES. */
   readonly read: () => Promise<string | null>;
+  /** Where it is, if another app on Android has it. */
+  readonly uri?: string;
 }
 
 /** What a recording can be written as: for other apps, or everything that is stored (ADR-1076). */
