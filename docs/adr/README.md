@@ -58,5 +58,6 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1207](1207-saved-lists-from-takeout.md) | Accepted | Lists from Google Takeout are read with a small reader of our own, and a guess is marked as one |
 | [1208](1208-place-data.md) | Accepted | Kind and position of a saved place come from a file in the app, made from Overture Maps and OpenStreetMap |
 | [1209](1209-matching-saved-places.md) | Accepted | A saved place is matched without asking only when nine in ten such matches are right |
+| [1210](1210-store-of-saved-places.md) | Accepted | Saved places are in a database file of their own, with room for what comes next |
 | [1216](1216-saved-places-keep-themselves-up-to-date.md) | Proposed | New saved places come in at once by sharing or saving in mkfa, and Google's scheduled export is the safety net |
 <!-- adr-index:end -->
