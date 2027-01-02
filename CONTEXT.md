@@ -22,7 +22,7 @@ A route tracker for iOS and Android that also answers "is this public land?" and
 | `apps/mobile/src/history` | List of recordings, their summaries, the statistics of one (ADR-1041), and made-up examples (ADR-1040, ADR-1059) |
 | `apps/mobile/src/follow` | Following the route of a recording while another one is made (ADR-1119) |
 | `apps/mobile/src/gpx` | Sharing a recording as a GPX file or as raw data (ADR-1076), and opening a GPX file (ADR-1042) |
-| `apps/mobile/src/places` | Saved places from Google Maps, on Android: the lists, opening an export (ADR-1210), and looking up the kinds (ADR-1211) |
+| `apps/mobile/src/places` | Saved places from Google Maps, on Android: the lists, opening an export (ADR-1210), looking up the kinds, and crossing lists with them (ADR-1211) |
 | `apps/mobile/e2e` | Tests of the recorder, the history, GPX files, the map, the land lookup, the climb, the offline maps, the saved places and sharing on an emulator, and the stand-ins for the tile servers and the land services that the tests of all platforms use |
 | `server` | Fastify backend, its image and SQL migrations (ADR-1007) |
 | `compose.yaml` | The backend with PostGIS, for development and as the reference deployment |

@@ -28,6 +28,7 @@ test('the lists of saved places lie on the first screen, and their export on the
     places,
     { name: 'placeList', id: 3 },
   ]);
+  expect(lineage({ name: 'placesCross' })).toEqual([HOME, places, { name: 'placesCross' }]);
   expect(lineage({ name: 'placesImport' })).toEqual([HOME, places, { name: 'placesImport' }]);
 });
 

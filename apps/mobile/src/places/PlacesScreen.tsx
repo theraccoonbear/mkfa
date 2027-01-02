@@ -16,12 +16,14 @@ export function PlacesScreen({
   store,
   covered,
   open,
+  openCross,
   openFiles,
   back,
 }: {
   store: SavedPlaces;
   covered: boolean;
   open: (list: number) => void;
+  openCross: () => void;
   openFiles: () => void;
   back: () => void;
 }) {
@@ -75,6 +77,11 @@ export function PlacesScreen({
           </Text>
         )}
         <LookupNotice />
+        {lists.length > 0 && (
+          <View style={[styles.panel, styles.buttons]}>
+            <Button label="Cross lists with kinds" onPress={openCross} />
+          </View>
+        )}
         {lists.map(({ id, name, places }) => (
           <Pressable
             key={id}

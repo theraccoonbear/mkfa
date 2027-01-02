@@ -11,6 +11,8 @@ export type Screen =
   | { readonly name: 'places' }
   | { readonly name: 'placeList'; readonly id: number }
   | { readonly name: 'placesImport' }
+  /** The places of some lists that are of some kinds. */
+  | { readonly name: 'placesCross' }
   | { readonly name: 'recordings' }
   | { readonly name: 'recording'; readonly id: number }
   /** The made-up recordings, apart from the real ones. */
@@ -49,6 +51,7 @@ export function parentOf(screen: Screen): Screen | undefined {
       return { name: 'recordings' };
     case 'placeList':
     case 'placesImport':
+    case 'placesCross':
       return { name: 'places' };
     case 'example':
       return { name: 'examples' };
@@ -75,6 +78,8 @@ export function pathOf(screen: Screen): string {
       return `saved-places/${screen.id}`;
     case 'placesImport':
       return 'saved-places/import';
+    case 'placesCross':
+      return 'saved-places/kinds';
     case 'recordings':
       return 'recordings';
     case 'recording':

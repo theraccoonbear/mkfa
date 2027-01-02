@@ -12,7 +12,7 @@ import { useLookup } from './lookup';
 import { LookupNotice } from './LookupNotice';
 import type { SavedPlaces, StoredList, StoredPlace } from './store';
 
-/** The places of one list, each with its link to Google Maps. #211 replaces this screen. */
+/** The places of one list, each with its link to Google Maps. */
 export function PlaceListScreen({
   store,
   id,

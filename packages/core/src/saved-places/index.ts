@@ -14,3 +14,4 @@ export { joinPlaceData, placeDataOf, type KnownPlace, type PlaceData } from './p
 export { placeFileVersion, readPlaceFile, readPlaceFileInSteps } from './place-file.ts';
 export * from './import.ts';
 export * from './share.ts';
+export * from './cross.ts';

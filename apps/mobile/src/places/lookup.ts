@@ -1,7 +1,8 @@
-import type { LatLon, Steps } from '@mkfa/core';
+import type { Steps } from '@mkfa/core';
 import {
   hintOf,
   joinPlaceData,
+  knownPosition,
   MATCHING_VERSION,
   matchPlace,
   placeFileVersion,
@@ -13,7 +14,7 @@ import {
 } from '@mkfa/core/saved-places';
 import { useSyncExternalStore } from 'react';
 import { readPlaceFiles } from './data';
-import { lookups, type Fact, type Lookup, type LookupStore, type PlaceToLookUp } from './store';
+import { lookups, type Lookup, type LookupStore, type PlaceToLookUp } from './store';
 
 /** What the lookup is doing. `left`: places it has yet to look up. */
 export type LookupState =
@@ -29,18 +30,10 @@ const SQUARE = 0.25;
 /** Facts that only a lookup writes: they must not decide the next one. */
 const FOUND: readonly string[] = ['data', 'name'];
 
-function exactPosition(facts: readonly Fact[]): LatLon | undefined {
-  const located = facts.flatMap(({ source, lat, lon }) =>
-    FOUND.includes(source) || lat === null || lon === null ? [] : { source, lat, lon },
-  );
-  const best = located.find(({ source }) => source === 'user') ?? located[0];
-  return best && { lat: best.lat, lon: best.lon };
-}
-
 function toMatch({ name, cellId, facts }: PlaceToLookUp): PlaceToMatch {
   return {
     name: name ?? '',
-    position: exactPosition(facts),
+    position: knownPosition(facts.filter(({ source }) => !FOUND.includes(source))),
     hint: cellId === null ? undefined : hintOf(cellId),
   };
 }
