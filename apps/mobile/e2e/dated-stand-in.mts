@@ -78,16 +78,23 @@ const zigzag = (value: number) => (value < 0 ? -2 * value - 1 : 2 * value);
 
 const EXTENT = 4096;
 const [MOVE, LINES, CLOSE] = [1 + 8, 2 + 3 * 8, 7 + 8];
-/** With one feature, whose first value belongs to the first key and so on. */
-const layer = (name: string, type: number, geometry: number[], values: Record<string, string>) =>
+/** With a feature for each geometry. Their first value belongs to the first key and so on. */
+const layer = (
+  name: string,
+  type: number,
+  geometries: number[][],
+  values: Record<string, string>,
+) =>
   bytes(
     3,
     bytes(1, name),
-    bytes(
-      2,
-      bytes(2, Buffer.from(Object.keys(values).flatMap((_, i) => [i, i]))),
-      number(3, type),
-      bytes(4, ...geometry.map(varint)),
+    ...geometries.map((geometry) =>
+      bytes(
+        2,
+        bytes(2, Buffer.from(Object.keys(values).flatMap((_, i) => [i, i]))),
+        number(3, type),
+        bytes(4, ...geometry.map(varint)),
+      ),
     ),
     ...Object.keys(values).map((key) => bytes(3, key)),
     ...Object.values(values).map((value) => bytes(4, bytes(1, value))),
@@ -102,13 +109,27 @@ function points(side: number): number[] {
   );
   return [1 + moves.length * 8, ...moves.flat().map(zigzag)];
 }
+/** One point, as shares of the tile's side. */
+const at = (...shares: number[]) => [MOVE, ...shares.map((share) => zigzag(share * EXTENT))];
 /** The specification of vector tiles 2.1: a square over the tile, and two grids of points. */
 const tile = Buffer.concat([
-  layer('land', 3, [MOVE, 0, 0, LINES, ...[EXTENT, 0, 0, EXTENT, -EXTENT, 0].map(zigzag), CLOSE], {
-    name: 'A',
-  }),
-  layer('place', 1, points(8), { name: 'A' }),
-  layer('poi', 1, points(NAMED_AT.length), named),
+  layer(
+    'land',
+    3,
+    [[MOVE, 0, 0, LINES, ...[EXTENT, 0, 0, EXTENT, -EXTENT, 0].map(zigzag), CLOSE]],
+    {
+      name: 'A',
+    },
+  ),
+  layer('place', 1, [points(8)], { name: 'A' }),
+  // A feature for each place, as in the tiles of OpenFreeMap: of a feature with many points MapLibre
+  // Native gives only the first.
+  layer(
+    'poi',
+    1,
+    NAMED_AT.flatMap((y) => NAMED_AT.map((x) => at(x, y))),
+    named,
+  ),
 ]);
 
 /** The letter "A" as an empty square of 24 pixels with a border of 3, and nothing else. */

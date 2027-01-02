@@ -242,14 +242,16 @@ test('a place is taken out of its list and put back, also after a restart', asyn
   const there = () => members('removed_at IS NULL');
   await tap('Saved places');
   await tap('Trips, 2 places');
-  await tap(`Take out of the list: ${named.name}`);
+  // The first one, which was saved first.
+  await tap('Take out of the list');
   await see(`Taken out of this list: ${named.name}\\.`);
   assert.equal((await there()).length, 1);
   await tap('Undo');
   await see('Put back\\.');
   assert.equal((await there()).length, 2);
   await screenshot('save-list');
-  await tap(`Take out of the list: ${named.name}`);
+  await tap('Take out of the list');
+  await see(`Taken out of this list: ${named.name}\\.`);
   await see('Undo');
   await kill();
   await open();
