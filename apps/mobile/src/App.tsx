@@ -17,6 +17,7 @@ import { MapScreen } from './land/MapScreen';
 import { HOME, lineage, parentOf, pathOf, type Screen } from './navigation';
 import { RecordScreen } from './record/RecordScreen';
 import { CrossScreen } from './places/CrossScreen';
+import { startPlacing, type Placing } from './places/corrections';
 import { pickExports } from './places/files';
 import { PlaceListScreen } from './places/PlaceListScreen';
 import { PlacesImportScreen } from './places/PlacesImportScreen';
@@ -62,6 +63,11 @@ export function App() {
       () => openGpx({ read: () => Promise.reject(new Error('not picked')) }),
     );
 
+  /** Opens the map to look for the position of a place, which then leads back to `from`. */
+  const locateFrom = (from: Screen) => (placing: Omit<Placing, 'back'>) => {
+    startPlacing({ ...placing, back: () => open(from) });
+    open({ name: 'map' });
+  };
   const show = (layer: Screen, covered: boolean) => {
     switch (layer.name) {
       case 'map':
@@ -97,11 +103,25 @@ export function App() {
           )
         );
       case 'placeList':
-        return savedPlaces && <PlaceListScreen store={savedPlaces} id={layer.id} back={back} />;
+        return (
+          savedPlaces && (
+            <PlaceListScreen
+              store={savedPlaces}
+              id={layer.id}
+              locate={locateFrom(layer)}
+              back={back}
+            />
+          )
+        );
       case 'placesCross':
         return (
           savedPlaces && (
-            <CrossScreen store={savedPlaces} back={back} openMap={() => open({ name: 'map' })} />
+            <CrossScreen
+              store={savedPlaces}
+              back={back}
+              openMap={() => open({ name: 'map' })}
+              locate={locateFrom(layer)}
+            />
           )
         );
       case 'placesImport':

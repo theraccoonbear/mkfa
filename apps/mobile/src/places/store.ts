@@ -1,5 +1,8 @@
 import type { LatLon } from '@mkfa/core';
 import {
+  applyCorrections,
+  type Corrections,
+  type FoundPlace,
   mapsAddressOf,
   type MatchResult,
   type PlaceDraft,
@@ -14,6 +17,7 @@ export interface Fact {
    * `address`: the address in Google Maps itself, as of a dropped pin. `map`: the map of mkfa.
    * `user`: a point that was held on that map, and what was said about it. `data`: the match in the
    * data of the app. `name`: the words of the name. Only a lookup writes the last two (ADR-1211).
+   * `correction`: what the user said instead (ADR-1213).
    */
   readonly source: string;
   readonly lat: number | null;
@@ -44,9 +48,21 @@ export interface StoredPlace {
   readonly lookup: string | null;
   /** What it may be, the best first; with `matched`, the first is the place. */
   readonly candidates: readonly StoredCandidate[];
+  /** All of these are with the corrections. */
   readonly facts: readonly Fact[];
   /** What was shared from Google Maps, as it came. */
   readonly text: string | null;
+  readonly corrections: Corrections;
+  /** What the lookup found, whatever was said about it. */
+  readonly offered: readonly StoredCandidate[];
+}
+
+/** One thing that the user says, or takes back. */
+export interface Correction {
+  readonly place: number;
+  readonly field: keyof Corrections;
+  /** Undefined brings back what was found. */
+  readonly value: Corrections[keyof Corrections] | undefined;
 }
 
 /** A place on the map of mkfa. */
@@ -58,12 +74,7 @@ export interface Spot {
   readonly position: LatLon;
 }
 
-export interface StoredCandidate extends LatLon {
-  readonly name: string;
-  readonly kinds: readonly string[];
-  /** Whose data it is. */
-  readonly source: string;
-}
+export type StoredCandidate = FoundPlace;
 
 /** What a place is looked up by. */
 export interface PlaceToLookUp {
@@ -129,6 +140,8 @@ export interface SavedPlaces {
   save(list: number, place: number | null, spot: Spot): Promise<number>;
   /** Says anew what a saved one is. */
   correct(place: number, spot: Spot): Promise<void>;
+  /** All of them or none. Nothing else about the places changes. */
+  setCorrections(corrections: readonly Correction[]): Promise<void>;
   takeOut(list: number, place: number): Promise<void>;
   /** Takes that back. */
   putBack(list: number, place: number): Promise<void>;
@@ -148,8 +161,24 @@ export interface LookupStore {
 type Text<T, K extends keyof T> = Omit<T, K> & { readonly [key in K]: string | null };
 type WithText<T> = Omit<T, 'facts'> & { readonly facts: readonly Text<Fact, 'kinds'>[] };
 /** Lists within a row are JSON. */
-type Native = Omit<SavedPlaces, 'places' | 'add' | 'savedAt' | 'save' | 'correct'> & {
-  places(list: number): Promise<readonly WithText<Text<StoredPlace, 'tags' | 'candidates'>>[]>;
+type Native = Omit<
+  SavedPlaces,
+  'places' | 'add' | 'savedAt' | 'save' | 'correct' | 'setCorrections'
+> & {
+  places(
+    list: number,
+  ): Promise<
+    readonly (WithText<
+      Text<Omit<StoredPlace, 'corrections' | 'offered'>, 'tags' | 'candidates'>
+    > & { readonly corrections: Readonly<Record<string, string>> })[]
+  >;
+  correct(
+    corrections: readonly {
+      readonly place: number;
+      readonly field: string;
+      readonly value: string | null;
+    }[],
+  ): Promise<void>;
   toLookUp(): Promise<readonly WithText<PlaceToLookUp>[]>;
   storeLookups(lookups: readonly WithText<Text<Lookup, 'candidates'>>[]): Promise<void>;
   add(lists: readonly object[]): Promise<readonly number[]>;
@@ -194,12 +223,17 @@ export const savedPlaces: SavedPlaces | undefined = native
       readExport: (uri) => native.readExport(uri),
       lists: () => native.lists(),
       places: async (list) =>
-        (await readShared(native).then(() => native.places(list))).map((place) => ({
-          ...place,
-          tags: strings(place.tags) ?? [],
-          candidates: JSON.parse(place.candidates ?? '[]') as StoredCandidate[],
-          facts: readFacts(place.facts),
-        })),
+        (await readShared(native).then(() => native.places(list))).map((place) => {
+          const offered = JSON.parse(place.candidates ?? '[]') as StoredCandidate[];
+          const corrections = Object.fromEntries(
+            Object.entries(place.corrections).map(([field, value]) => [field, JSON.parse(value)]),
+          ) as Corrections;
+          const found = { ...place, candidates: offered, facts: readFacts(place.facts) };
+          return {
+            ...{ ...place, tags: strings(place.tags) ?? [], corrections, offered },
+            ...applyCorrections(found, corrections),
+          };
+        }),
       add: (lists) =>
         native.add(
           lists.map((list) => ({
@@ -220,6 +254,12 @@ export const savedPlaces: SavedPlaces | undefined = native
       listsWith: (place) => native.listsWith(place),
       save: (list, id, spot) => native.save(list, id, placeOf(spot)),
       correct: (place, spot) => native.describe(place, placeOf(spot)),
+      setCorrections: (corrections) =>
+        native.correct(
+          corrections.map(({ value, ...rest }) => ({
+            ...{ ...rest, value: value === undefined ? null : JSON.stringify(value) },
+          })),
+        ),
       takeOut: (list, place) => native.takeOut(list, place),
       putBack: (list, place) => native.putBack(list, place),
       areShareTargets: () => native.areShareTargets(),

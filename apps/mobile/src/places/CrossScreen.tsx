@@ -11,6 +11,9 @@ import { askPosition } from '../land/position';
 import { useUnits } from '../units';
 import type { ListedPlace } from './allPlaces';
 import { Chip, Choices } from './Choices';
+import { CorrectionNotice } from './CorrectionNotice';
+import type { Placing } from './corrections';
+import { CorrectSheet } from './CorrectSheet';
 import { KINDS_IN_PLURAL } from './kindNames';
 import { describeKinds } from './kindText';
 import { LookupNotice } from './LookupNotice';
@@ -23,10 +26,13 @@ export function CrossScreen({
   store,
   back,
   openMap,
+  locate,
 }: {
   store: SavedPlaces;
   back: () => void;
   openMap: () => void;
+  /** Opens the map to look for the position of a place. */
+  locate: (placing: Omit<Placing, 'back'>) => void;
 }) {
   const insets = useSafeAreaInsets();
   const { choice, shown, onlyArea } = useSelection();
@@ -54,6 +60,17 @@ export function CrossScreen({
     const position = await askPosition();
     setAsking(typeof position === 'string' ? 'failed' : undefined);
     setFrom(typeof position === 'string' ? undefined : position);
+  };
+  /** While several are being chosen, to set their kind together. */
+  const [picked, setPicked] = useState<ReadonlySet<number>>();
+  const [correcting, setCorrecting] = useState(false);
+  const listed = sections.flatMap(({ data }) => data.map(({ place }) => place));
+  // What no longer fits the choice is not in view, and is not changed either.
+  const marked = listed.filter(({ id }) => picked?.has(id));
+  const mark = (id: number) => {
+    const next = new Set(picked);
+    if (!next.delete(id)) next.add(id);
+    setPicked(next);
   };
   const isCrossed = choice.kinds.size > 0;
   return (
@@ -90,11 +107,48 @@ export function CrossScreen({
           )}
         </View>
       )}
+      <CorrectionNotice store={store} />
+      {picked && (
+        <View style={styles.result}>
+          <Text style={styles.name}>{count(marked.length, 'place')} chosen</Text>
+          <View style={styles.options}>
+            {marked.length > 0 && (
+              <Button label="Set the kind" onPress={() => setCorrecting(true)} narrow />
+            )}
+            <Button
+              label="Choose all"
+              onPress={() => setPicked(new Set(listed.map(({ id }) => id)))}
+              plain
+              narrow
+            />
+            <Button label="Done" onPress={() => setPicked(undefined)} plain narrow />
+          </View>
+        </View>
+      )}
+      {correcting && (
+        <CorrectSheet places={marked} store={store} close={() => setCorrecting(false)} />
+      )}
       {all && (
         <SectionList
           sections={sections}
           keyExtractor={({ place }) => String(place.id)}
-          renderItem={({ item }) => <Row {...item} />}
+          extraData={picked}
+          renderItem={({ item }) =>
+            picked ? (
+              <View style={styles.pick}>
+                <Chip
+                  role="checkbox"
+                  label={[nameOf(item.place), describeKinds(item.place).kinds]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  checked={picked.has(item.place.id)}
+                  press={() => mark(item.place.id)}
+                />
+              </View>
+            ) : (
+              <Row {...item} store={store} locate={locate} />
+            )
+          }
           renderSectionHeader={({ section: { title } }) =>
             title === '' ? null : (
               <Text role="heading" aria-level={2} style={styles.section}>
@@ -195,6 +249,15 @@ export function CrossScreen({
                     press={() => void sortByDistance()}
                   />
                 </View>
+                {!picked && listed.length > 1 && (
+                  <View style={styles.options}>
+                    <Button
+                      label="Set the kind of several"
+                      onPress={() => setPicked(new Set())}
+                      plain
+                    />
+                  </View>
+                )}
                 <View role="status" accessibilityLiveRegion="polite">
                   {asking === 'asking' && (
                     <Text style={styles.small}>Waiting for the position.</Text>
@@ -222,7 +285,15 @@ export function CrossScreen({
 }
 
 /** A place, and everything about it once it is tapped. */
-function Row({ place, metres }: Located<ListedPlace>) {
+function Row({
+  place,
+  metres,
+  store,
+  locate,
+}: Located<ListedPlace> & {
+  readonly store: SavedPlaces;
+  readonly locate: (placing: Omit<Placing, 'back'>) => void;
+}) {
   const [open, setOpen] = useState(false);
   const units = useUnits();
   const { kinds } = describeKinds(place);
@@ -243,7 +314,7 @@ function Row({ place, metres }: Located<ListedPlace>) {
       </Pressable>
       {open && (
         <View style={styles.details}>
-          <PlaceDetails place={place} />
+          <PlaceDetails place={place} store={store} locate={locate} />
         </View>
       )}
     </View>
@@ -282,6 +353,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   pressed: { backgroundColor: colours.topoPaper },
+  pick: { paddingHorizontal: 16, paddingVertical: 4 },
   details: { gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
   name: { color: colours.nearBlack, fontSize: 16, fontWeight: '600' },
   text: { color: colours.nearBlack, fontSize: 16 },

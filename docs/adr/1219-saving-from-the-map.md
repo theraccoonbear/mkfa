@@ -48,6 +48,6 @@ The membership has the origin `mkfa`. The kinds are those of ADR-1208. What fits
 
 - Where names stand close together, a tap meets one easily. The land is then one tap further.
 - The tiles lack small places, and names show only when zoomed in. Holding a point is the way for those.
-- A name that is wrong in OpenStreetMap is saved like that until it can be corrected (#213).
+- A name that is wrong in OpenStreetMap is saved like that, and cannot be changed in mkfa.
 - The position in the tiles of a low zoom can be some metres off.
 - Places that were taken out stay in the file until their list is deleted.

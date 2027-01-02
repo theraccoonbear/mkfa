@@ -1,7 +1,14 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Linking, Platform, Text as MockText } from 'react-native';
 import { notesOf, preview } from '../src/places/preview';
-import type { NewList, SavedPlaces, Spot, StoredList, StoredPlace } from '../src/places/store';
+import type {
+  Correction,
+  NewList,
+  SavedPlaces,
+  Spot,
+  StoredList,
+  StoredPlace,
+} from '../src/places/store';
 
 // Wrigley Field is Google's own example of an address; everything else is made up.
 const FIELD =
@@ -39,6 +46,8 @@ const mockStore: jest.Mocked<SavedPlaces> = {
         candidates: [],
         facts: [],
         text: null,
+        corrections: {},
+        offered: [],
       }));
       mockLists = mockLists.filter((list) => list.id !== id);
       mockLists.push({
@@ -68,6 +77,7 @@ const mockStore: jest.Mocked<SavedPlaces> = {
   listsWith: jest.fn<Promise<number[]>, [number]>(async () => []),
   save: jest.fn<Promise<number>, [number, number | null, Spot]>(async () => 1),
   correct: jest.fn<Promise<void>, [number, Spot]>(async () => undefined),
+  setCorrections: jest.fn<Promise<void>, [readonly Correction[]]>(async () => undefined),
   takeOut: jest.fn<Promise<void>, [number, number]>(async () => {
     mockLists = mockLists.map((list) => ({ ...list, found: [] }));
   }),
@@ -233,6 +243,7 @@ test('files of several archives are taken together, and equal names are told apa
 test('a shared place says that its position is not known, unless its link had one', async () => {
   const shared = {
     ...{ note: null, tags: [], comment: null, lookup: null, candidates: [], facts: [] },
+    ...{ corrections: {}, offered: [] },
     url: 'https://maps.app.goo.gl/AbCdEf123456',
   };
   mockLists = [
@@ -296,7 +307,7 @@ test('a list is made and renamed, and a place taken out of it and put back', asy
 
   const found: StoredPlace = {
     ...{ id: 7, title: null, note: null, tags: [], comment: null, lookup: null, text: null },
-    candidates: [],
+    ...{ candidates: [], corrections: {}, offered: [] },
     url: 'https://www.google.com/maps/search/?api=1&query=43.418000%2C-89.745000',
     facts: [{ source: 'user', lat: 43.418, lon: -89.745, address: null, kinds: ['water', 'new'] }],
   };

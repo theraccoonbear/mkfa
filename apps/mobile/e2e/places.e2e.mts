@@ -208,6 +208,89 @@ test('a list is crossed with a kind, without a connection', async () => {
   await see('Open export');
 });
 
+test('a suggestion is confirmed with one tap, and kind and position are set by hand', async () => {
+  // Without an address, as a place that was shared: a name alone is never more than a guess.
+  await instrument('Offer', {
+    file: await put('Later.csv', `${HEADER}\nSeward Cafe,,,,\nZyzzyva Qwertz,,,,\n`),
+    type: 'text/csv',
+    text: 'Later',
+    tap: 'Store 1 list',
+    then: 'Later, 2 places',
+  });
+  const said = async () =>
+    (
+      await query<{ title: string; field: string; value: string }>(
+        `SELECT title, field, value FROM correction
+          JOIN membership ON membership.place_id = correction.place_id
+          JOIN list ON list.id = list_id WHERE list.name = 'Later' ORDER BY membership.id, field`,
+        PLACES,
+      )
+    ).map(({ title, field, value }) => [title, field, JSON.parse(value) as unknown] as const);
+  await until(
+    'the lookup',
+    async () =>
+      (
+        await query(
+          `SELECT state FROM lookup JOIN membership ON membership.place_id = lookup.place_id
+            JOIN list ON list.id = list_id WHERE list.name = 'Later'`,
+          PLACES,
+        )
+      ).length === 2,
+    120,
+  );
+  await tap('Later, 2 places');
+  try {
+    await tap('Yes, it is “Seward Cafe”');
+    await see('You confirmed that it is “Seward Cafe” in the data of .*');
+    const [match] = await said();
+    assert.deepEqual(match?.slice(0, 2), ['Seward Cafe', 'match']);
+    // The position in Wikivoyage, to about 500 m.
+    const { lat, lon } = match?.[2] as { lat: number; lon: number };
+    assert(Math.abs(lat - 44.9626) < 0.005 && Math.abs(lon + 93.2412) < 0.005);
+    await screenshot('place-confirmed');
+    await tap('Undo the correction');
+    await see('It is as it was before\\.');
+    assert.deepEqual(await said(), []);
+    await tap('Yes, it is “Seward Cafe”');
+    await see('You confirmed that it is .*');
+
+    await tap('Correct: Zyzzyva Qwertz');
+    await tap('Place to hike');
+    await see('✓ Place to hike');
+    await screenshot('place-correct');
+    await tap('Save the kind');
+    await see('The kind is the one you chose\\.');
+    await tap('Correct: Zyzzyva Qwertz');
+    await tap('Set it on the map');
+    await see('Where is “Zyzzyva Qwertz”\\?');
+    await shell('input tap 360 400');
+    await screenshot('place-placing');
+    await tap('It is here');
+    await see('Zyzzyva Qwertz: position set\\.');
+  } finally {
+    await screenshot('place-corrected');
+  }
+  const before = await said();
+  assert.deepEqual(
+    before.map(([title, field]) => [title, field]),
+    [
+      ['Seward Cafe', 'match'],
+      ['Zyzzyva Qwertz', 'kinds'],
+      ['Zyzzyva Qwertz', 'position'],
+    ],
+  );
+  assert.deepEqual(before[1]?.[2], ['hike']);
+  await kill();
+  await open();
+  await tap('Saved places');
+  await tap('Later, 2 places');
+  await see('The kind is the one you chose\\. You set the position\\.');
+  await see('You confirmed that it is “Seward Cafe” in the data of .*');
+  assert.deepEqual(await said(), before);
+  await back();
+  await see('Open export');
+});
+
 /** Raspberry, which fills the symbols of saved places. */
 const SYMBOL = [0xa6, 0x1e, 0x4d];
 /**
@@ -296,7 +379,7 @@ test('many places are grouped on the map, and the list has those of its area', a
 
 test('no name, note or address of a place is in the log', async () => {
   const isLeak = (line: string) =>
-    /Hidden.Grove|Small.Cafe|Seward.Cafe|Wrigley|Quiet bench|Cloud.Gate|Go early|abc123def|abc123fed/i.test(
+    /Hidden.Grove|Small.Cafe|Seward.Cafe|Wrigley|Quiet bench|Cloud.Gate|Go early|Zyzzyva|abc123def|abc123fed/i.test(
       line,
     );
   assert.deepEqual(await positionsInLog(isLeak), []);

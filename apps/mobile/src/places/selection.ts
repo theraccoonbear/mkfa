@@ -5,9 +5,11 @@ import {
   type Choice,
   type Crossed,
 } from '@mkfa/core/saved-places';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { readAll, type ListedPlace } from './allPlaces';
+import { useCorrected } from './corrections';
 import { useLookup } from './lookup';
+import { shared } from './shared';
 import type { SavedPlaces } from './store';
 
 export type Unsure = Exclude<keyof Crossed<unknown>, 'found'>;
@@ -28,23 +30,6 @@ interface Selection {
 }
 
 /** Kept until the app ends, and nowhere else. */
-function shared<T>(value: T) {
-  const listeners = new Set<() => void>();
-  const subscribe = (listener: () => void) => {
-    listeners.add(listener);
-    return () => void listeners.delete(listener);
-  };
-  const get = () => value;
-  return {
-    get,
-    set(next: T) {
-      value = next;
-      for (const listener of listeners) listener();
-    },
-    use: () => useSyncExternalStore(subscribe, get),
-  };
-}
-
 const selection = shared<Selection>({
   choice: { lists: new Set(), listMode: 'any', kinds: new Set(), kindMode: 'any' },
   shown: new Set(),
@@ -63,7 +48,8 @@ export const useArea = area.use;
 
 /**
  * The saved places that fit the choice, with `within` only those there. `unplaced` is how many of
- * those to be shown have no exact position. Read again when a lookup ends, and for another `again`.
+ * those to be shown have no exact position. Read again when a lookup ends, after
+ * a correction, and for another `again`.
  */
 export function useResult(
   store: SavedPlaces | undefined,
@@ -75,6 +61,7 @@ export function useResult(
   const [failed, setFailed] = useState(false);
   const { choice, shown } = useSelection();
   const lookup = useLookup().state;
+  const corrected = useCorrected().times;
   useEffect(() => {
     if (!store || !wanted) return;
     let left = false;
@@ -94,7 +81,7 @@ export function useResult(
     return () => {
       left = true;
     };
-  }, [store, wanted, lookup, again]);
+  }, [store, wanted, lookup, corrected, again]);
   return useMemo(() => {
     const everywhere = crossPlaces(all?.places ?? [], choice);
     const groups = (['found', 'suggested', 'unknown', 'outside'] as const).map((group) => {

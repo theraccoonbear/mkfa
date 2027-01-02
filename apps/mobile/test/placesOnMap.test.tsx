@@ -70,7 +70,12 @@ const fact = (source: string, kinds: string[] | null, lat?: number): Fact => ({
 const place = (id: number, title: string, facts: Fact[], note: string | null = null) =>
   ({
     ...{ id, title, note, facts, tags: [], comment: null, text: null, candidates: [] },
-    ...{ lookup: 'none', url: `https://www.google.com/maps/place/${id}` },
+    ...{
+      lookup: 'none',
+      url: `https://www.google.com/maps/place/${id}`,
+      corrections: {},
+      offered: [],
+    },
   }) satisfies StoredPlace;
 const PLACES = [
   place(1, 'Zoo Diner', [fact('map', ['cafe'], 45.1)], 'Good pie'),
@@ -106,7 +111,9 @@ const showMap = async () => {
   await wait();
 };
 const showList = async () => {
-  await render(<CrossScreen store={store} back={() => undefined} openMap={openMap} />);
+  await render(
+    <CrossScreen store={store} back={() => undefined} openMap={openMap} locate={() => undefined} />,
+  );
   await wait();
 };
 /** The map stops with this area on the screen. */

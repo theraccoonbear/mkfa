@@ -204,6 +204,6 @@ describe('the kinds in words', () => {
     ['position unknown', [], [], '', 'Kind not known, because its position is not.'],
     [null, [], [], '', 'Kind not looked up yet.'],
   ])('%s', (lookup, facts, candidates, kinds, note) => {
-    expect(describeKinds({ lookup, facts, candidates })).toEqual({ kinds, note });
+    expect(describeKinds({ lookup, facts, candidates, corrections: {} })).toEqual({ kinds, note });
   });
 });

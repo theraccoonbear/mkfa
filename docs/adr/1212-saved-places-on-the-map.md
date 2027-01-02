@@ -42,5 +42,5 @@ Rejected: marking approximate positions, which needs a second symbol that has to
 - No position of a place is in a request before somebody asks about its land. Moving the map to the places loads tiles of that area, as every move of the map does.
 - They also show on a kept map and when no map is there at all.
 - After a start of the app they have to be put on the map again.
-- A place whose position is wrong is drawn there until it can be corrected (#213).
+- A place whose position is wrong is drawn there until it is corrected (ADR-1213).
 - The browser build and iOS do not have this.

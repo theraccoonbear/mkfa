@@ -61,6 +61,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1210](1210-store-of-saved-places.md) | Accepted | Saved places are in a database file of their own, and an export is shown before it is stored |
 | [1211](1211-kinds-looked-up-on-the-phone.md) | Accepted | Saved places are looked up on the phone in short steps, and the filter by kind counts what it does not know |
 | [1212](1212-saved-places-on-the-map.md) | Accepted | The saved places on the map are those of the list, and only exact positions are drawn |
+| [1213](1213-correcting-saved-places.md) | Accepted | What the user says about a saved place is kept apart, and laid over what was found only when it is read |
 | [1215](1215-sharing-from-google-maps.md) | Accepted | A place shared from Google Maps is stored by Kotlin alone, and read when its list is opened |
 | [1216](1216-saved-places-keep-themselves-up-to-date.md) | Proposed; points 1 (#215) and 7 (#210) are built, and point 2 for the map (#219) | New saved places come in at once by sharing or saving in mkfa, and Google's scheduled export is the safety net |
 | [1219](1219-saving-from-the-map.md) | Accepted | A place is saved from the map that is drawn, and a tap on its name does not ask about the land |

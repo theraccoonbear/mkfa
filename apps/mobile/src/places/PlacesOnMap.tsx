@@ -4,9 +4,11 @@ import { Button } from '../Button';
 import { colours } from '../colours';
 import { count } from '../format';
 import type { ListedPlace } from './allPlaces';
+import type { Placing } from './corrections';
 import { describeKinds } from './kindText';
 import { nameOf, PlaceDetails } from './PlaceDetails';
 import { useArea } from './selection';
+import type { SavedPlaces } from './store';
 
 /** On the map while saved places are: how many there are, how many are not, and the way out. */
 export function PlacesBar({
@@ -52,7 +54,17 @@ const Act = ({ label, press }: { label: string; press: () => void }) => (
 );
 
 /** A saved place whose symbol was tapped. Nothing is asked of anybody before `askLand`. */
-export function PlacePanel({ place, askLand }: { place: ListedPlace; askLand: () => void }) {
+export function PlacePanel({
+  place,
+  store,
+  locate,
+  askLand,
+}: {
+  place: ListedPlace;
+  store: SavedPlaces;
+  locate: (placing: Omit<Placing, 'back'>) => void;
+  askLand: () => void;
+}) {
   const { kinds } = describeKinds(place);
   return (
     <View style={styles.panel}>
@@ -60,7 +72,7 @@ export function PlacePanel({ place, askLand }: { place: ListedPlace; askLand: ()
         {nameOf(place)}
       </Text>
       {kinds !== '' && <Text style={styles.text}>{kinds}</Text>}
-      <PlaceDetails place={place} />
+      <PlaceDetails place={place} store={store} locate={locate} />
       {knownPosition(place.facts) && <Button label="Whose land is this?" onPress={askLand} plain />}
     </View>
   );

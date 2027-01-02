@@ -7,6 +7,9 @@ import { Button } from '../Button';
 import { ExternalLink } from '../ExternalLink';
 import { count } from '../format';
 import { Header } from '../Header';
+import { CorrectActions } from './CorrectActions';
+import { CorrectionNotice } from './CorrectionNotice';
+import { useCorrected, type Placing } from './corrections';
 import { DeletePanel } from './DeletePanel';
 import { describeKinds } from './kindText';
 import { useLookup } from './lookup';
@@ -20,10 +23,13 @@ import { useKeyboard } from './useKeyboard';
 export function PlaceListScreen({
   store,
   id,
+  locate,
   back,
 }: {
   store: SavedPlaces;
   id: number;
+  /** Opens the map to look for the position of a place. */
+  locate: (placing: Omit<Placing, 'back'>) => void;
   back: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -49,6 +55,7 @@ export function PlaceListScreen({
     setChanges((before) => before + 1);
   };
   const lookup = useLookup().state;
+  const corrected = useCorrected().times;
   useEffect(() => {
     let left = false;
     Promise.all([store.lists(), store.places(id)]).then(
@@ -63,8 +70,8 @@ export function PlaceListScreen({
     return () => {
       left = true;
     };
-    // Read again when the lookup is done.
-  }, [store, id, lookup, changes]);
+    // Read again when the lookup is done, and after a correction.
+  }, [store, id, lookup, corrected, changes]);
   return (
     <View style={[styles.screen, { paddingBottom: keyboard }]}>
       <Header title={list?.name ?? 'List'} back={back} />
@@ -73,6 +80,7 @@ export function PlaceListScreen({
       <View role="status" accessibilityLiveRegion="polite">
         {message !== undefined && <Text style={styles.message}>{message}</Text>}
       </View>
+      <CorrectionNotice store={store} />
       {out !== undefined && (
         <View style={styles.undo}>
           <Button label="Undo" onPress={() => change(store.putBack(id, out), 'Put back.')} plain />
@@ -86,6 +94,8 @@ export function PlaceListScreen({
           renderItem={({ item }) => (
             <Row
               place={item}
+              store={store}
+              locate={locate}
               takeOut={() =>
                 void change(
                   store.takeOut(id, item.id),
@@ -124,7 +134,7 @@ export function PlaceListScreen({
             list && (
               <DeletePanel
                 label="Delete this list"
-                question="Delete this list, with the places that are in no other? At Google it stays as it is."
+                question="Delete this list, with the places that are in no other and what you have corrected about them? At Google it stays as it is."
                 remove={async () => {
                   await store.remove(id);
                   back();
@@ -143,7 +153,17 @@ export function PlaceListScreen({
   );
 }
 
-function Row({ place, takeOut }: { place: StoredPlace; takeOut: () => void }) {
+function Row({
+  place,
+  store,
+  locate,
+  takeOut,
+}: {
+  place: StoredPlace;
+  store: SavedPlaces;
+  locate: (placing: Omit<Placing, 'back'>) => void;
+  takeOut: () => void;
+}) {
   const { title, note, url, tags, comment, text: shared, facts } = place;
   const kind = url === null ? 'unknown' : readSavedAddress(url).kind;
   // What a short link leads to cannot be told, but it was shared as a place.
@@ -177,6 +197,7 @@ function Row({ place, takeOut }: { place: StoredPlace; takeOut: () => void }) {
           style={styles.link}
         />
       )}
+      <CorrectActions place={place} store={store} locate={locate} />
       {/* Android does not tell its accessibility services that a text can be tapped. */}
       <Pressable
         accessibilityRole="button"
