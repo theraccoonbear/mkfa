@@ -71,7 +71,7 @@ class SavedPlacesModule : Module() {
         val lists = store.lists().map {
           mapOf(
             "id" to it.id, "name" to it.name, "description" to it.description,
-            "exportedAt" to it.exportedAt, "places" to it.places,
+            "exportedAt" to it.exportedAt, "places" to it.places, "origin" to it.origin,
           )
         }
         ShareTargets.publish(context, store)
@@ -117,6 +117,42 @@ class SavedPlacesModule : Module() {
         store.removeImported()
         ShareTargets.publish(context, store)
       }
+    }
+
+    AsyncFunction("make") Coroutine { name: String ->
+      withContext(Dispatchers.IO) {
+        store.make(name, System.currentTimeMillis()).also { ShareTargets.publish(context, store) }
+      }
+    }
+
+    AsyncFunction("rename") Coroutine { list: Long, name: String ->
+      withContext(Dispatchers.IO) {
+        store.rename(list, name)
+        ShareTargets.publish(context, store)
+      }
+    }
+
+    AsyncFunction("savedAt") Coroutine { name: String, lat: Double, lon: Double ->
+      withContext(Dispatchers.IO) { store.savedAt(name, lat, lon) }
+    }
+
+    AsyncFunction("listsWith") Coroutine { place: Long ->
+      withContext(Dispatchers.IO) { store.listsWith(place) }
+    }
+
+    AsyncFunction("save") Coroutine { list: Long, id: Long?, place: PlaceRecord ->
+      withContext(Dispatchers.IO) {
+        store.save(list, id, toNewPlace(place), System.currentTimeMillis())
+          .also { ShareTargets.publish(context, store) }
+      }
+    }
+
+    AsyncFunction("takeOut") Coroutine { list: Long, place: Long ->
+      withContext(Dispatchers.IO) { store.takeOut(list, place, System.currentTimeMillis()) }
+    }
+
+    AsyncFunction("putBack") Coroutine { list: Long, place: Long ->
+      withContext(Dispatchers.IO) { store.putBack(list, place) }
     }
 
     AsyncFunction("unread") Coroutine { ->

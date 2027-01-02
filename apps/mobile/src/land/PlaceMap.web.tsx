@@ -31,6 +31,9 @@ export function PlaceMap({
   position: Position | undefined;
   parcels: readonly Outline[];
   choose: (place: LatLon) => void;
+  /** Places are saved on Android only. */
+  chooseNamed?: unknown;
+  hold?: unknown;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<Map>(null);

@@ -198,7 +198,7 @@ class SavedPlaceStoreTest {
   @Test
   fun theFirstSharedPlaceMakesAListAndUndoTakesItAway() {
     val shared = share(null, 1000)
-    assertEquals(listOf(SavedList(shared.list.id, "Want to go", null, null, 1)), store.lists())
+    assertEquals(listOf(SavedList(shared.list.id, "Want to go", null, null, 1, "share")), store.lists())
     store.undo(shared)
     assertEquals(listOf(0, 0, 0), listOf("list", "place", "membership").map(::count))
   }
@@ -228,5 +228,59 @@ class SavedPlaceStoreTest {
     assertEquals(listOf("Example Bakery"), titles(id))
     store.describe(99, NewPlace(name = "x", facts = pin.facts), 5000)
     assertEquals(1, count("fact"))
+  }
+
+  private val cafe = NewPlace(
+    url = "https://www.google.com/maps/search/?api=1&query=43.418000%2C-89.745000", name = "Example Cafe",
+    facts = listOf(Fact("map", 43.418, -89.745, kinds = """["cafe"]""")),
+  )
+
+  @Test
+  fun aPlaceFromTheMapIsOnePlaceInSeveralLists() {
+    val (one, two) = listOf("One", "Two").map { store.make(it, 1000) }
+    val place = store.save(one, null, cafe, 2000)
+    assertEquals(place, store.save(two, place, cafe, 3000))
+    store.close()
+    store = SavedPlaceStore(context, database.path)
+    assertEquals(setOf(one, two), store.listsWith(place).toSet())
+    val saved = store.places(one).single()
+    assertEquals(listOf("Example Cafe", cafe.url, cafe.facts), listOf(saved.title, saved.url, saved.facts))
+    assertEquals(listOf("Two", "One"), store.listsByUse().map { it.name })
+    // 0.0001 degrees of latitude are 11 m; the same name 111 m away is another place.
+    assertEquals(place, store.savedAt("Example Cafe", 43.4181, -89.745))
+    assertEquals(null, store.savedAt("Example Cafe", 43.419, -89.745))
+    assertEquals(null, store.savedAt("Other", 43.418, -89.745))
+    store.describe(place, NewPlace(name = "Better name", facts = listOf(Fact("user", 43.418, -89.745))), 4000)
+    assertEquals("Better name", store.places(two).single().title)
+  }
+
+  @Test
+  fun aPlaceThatIsTakenOutStaysOutAlsoAfterAnExportAndCanBePutBack() {
+    val list = store.import(listOf(list("One", field)), 1000).single()
+    val imported = store.places(list).single()
+    val own = store.save(list, null, cafe, 2000)
+    store.takeOut(list, imported.id, 3000)
+    store.takeOut(list, own, 3000)
+    store.close()
+    store = SavedPlaceStore(context, database.path)
+    assertEquals(emptyList<SavedPlace>(), store.places(list))
+    assertEquals(0, store.lists().single().places)
+    store.import(listOf(list("One", field, replaces = list)), 4000)
+    assertEquals(emptyList<SavedPlace>(), store.places(list))
+    store.putBack(list, imported.id)
+    assertEquals(listOf(imported), store.places(list))
+    assertEquals(own, store.save(list, own, cafe, 5000))
+    // What was saved here stays when an export lacks it.
+    store.import(listOf(list("One", replaces = list)), 6000)
+    assertEquals(listOf("Example Cafe"), titles(list))
+  }
+
+  @Test
+  fun onlyAListOfMkfasOwnIsRenamed() {
+    val exported = store.import(listOf(list("One", field)), 1000).single()
+    val own = store.make("Two", 2000)
+    store.rename(exported, "x")
+    store.rename(own, "Three")
+    assertEquals(listOf("One" to "export", "Three" to "mkfa"), store.lists().map { it.name to it.origin })
   }
 }

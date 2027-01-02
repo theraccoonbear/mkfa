@@ -69,6 +69,7 @@ export function App() {
             openRecord={recorder.available ? () => open({ name: 'record' }) : undefined}
             openRecordings={() => open({ name: 'recordings' })}
             openPlaces={savedPlaces && (() => open({ name: 'places' }))}
+            places={savedPlaces}
             openKept={kept.available ? () => open({ name: 'kept' }) : undefined}
           />
         );

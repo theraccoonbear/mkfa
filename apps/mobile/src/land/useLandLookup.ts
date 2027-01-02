@@ -47,5 +47,9 @@ export function useLandLookup() {
       });
     }
   }, []);
-  return { land, ask };
+  const clear = useCallback(() => {
+    newest.current++;
+    setLand({ status: 'none' });
+  }, []);
+  return { land, ask, clear };
 }
