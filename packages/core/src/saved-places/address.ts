@@ -108,15 +108,21 @@ function place(
   const name = position ? '' : text.trim();
   const cellId = withoutZeros(cell);
   const cid = withoutZeros(second);
-  const centre = cellId ? s2CellCentre(cellId) : undefined;
+  const hint = hintOf(cellId);
   return {
     kind: 'place',
     ...(name && { name }),
     ...(cellId && { cellId }),
     ...(cid && { cid }),
     ...(position && { position }),
-    ...(centre && { hint: { nearLat: centre.lat, nearLon: centre.lon } }),
+    ...(hint && { hint }),
   };
+}
+
+/** The hint in the first id of an address. */
+export function hintOf(cellId: string): PositionHint | undefined {
+  const centre = s2CellCentre(cellId);
+  return centre && { nearLat: centre.lat, nearLon: centre.lon };
 }
 
 function readPosition(text: string): LatLon | undefined {

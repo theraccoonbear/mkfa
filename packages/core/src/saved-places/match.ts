@@ -1,9 +1,10 @@
 import { distance } from '../distance.ts';
 import type { LatLon } from '../latlon.ts';
+import type { Steps } from '../steps.ts';
 import type { PositionHint } from './address.ts';
 import { kindsByName, type PlaceKind } from './kinds.ts';
 import { similarity, wordsOf } from './names.ts';
-import type { KnownPlace, PlaceData } from './place-data.ts';
+import type { Circle, KnownPlace, PlaceData } from './place-data.ts';
 
 /** Goes up with every change that can give another result for the same place and data. */
 export const MATCHING_VERSION = 1;
@@ -69,6 +70,19 @@ const MOST_CANDIDATES = 5;
 /** Words in fewer names than this all weigh the same. */
 const RARE = 5;
 
+/** Where to look for a place: nowhere known, or around its position or its hint. */
+function circleOf({ position, hint }: PlaceToMatch): Circle | undefined {
+  if (position) return { at: position, metres: POSITION_RADIUS };
+  return hint && { at: { lat: hint.nearLat, lon: hint.nearLon }, metres: HINT_RADIUS };
+}
+
+/** Does the slow part of `matchPlace` ahead, in steps. */
+export function* prepareMatch(saved: PlaceToMatch, data: PlaceData): Steps<void> {
+  const near = circleOf(saved);
+  if (near && data.metresToArea(near.at) > near.metres) return;
+  yield* data.prepare?.(wordsOf(saved.name), near) ?? [];
+}
+
 /** Looks a saved place up by its name, near its position or its hint. */
 export function matchPlace(saved: PlaceToMatch, data: PlaceData): PlaceMatch {
   const madeWith = { matching: MATCHING_VERSION, data: data.version };
@@ -82,15 +96,14 @@ export function matchPlace(saved: PlaceToMatch, data: PlaceData): PlaceMatch {
     madeWith,
   });
 
-  const at = saved.position ?? (saved.hint && { lat: saved.hint.nearLat, lon: saved.hint.nearLon });
-  if (!at) {
+  const near = circleOf(saved);
+  if (!near) {
     const same = alike(saved, byName, data).filter(({ likeness }) => likeness > SAME_WORDS);
     return unmatched('position unknown', same);
   }
-  const metres = saved.position ? POSITION_RADIUS : HINT_RADIUS;
-  const away = data.metresToArea(at);
-  if (away > metres) return unmatched('outside');
-  const found = alike(saved, byName, data, { at, metres });
+  const away = data.metresToArea(near.at);
+  if (away > near.metres) return unmatched('outside');
+  const found = alike(saved, byName, data, near);
   const best = found[0];
   if (!best) return unmatched(away > 0 ? 'outside' : 'none');
 
@@ -123,7 +136,7 @@ function alike(
   saved: PlaceToMatch,
   byName: readonly PlaceKind[],
   data: PlaceData,
-  near?: { readonly at: LatLon; readonly metres: number },
+  near?: Circle,
 ): Alike[] {
   const words = wordsOf(saved.name);
   const weightOf = (word: string) =>

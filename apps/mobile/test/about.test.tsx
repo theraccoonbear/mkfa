@@ -1,12 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import app from '../app.json';
 import { AboutScreen } from '../src/about/AboutScreen';
-import { APP_LINKS, PLACE_CREDITS, TERMS } from '../src/about/links';
+import { APP_LINKS, PLACE_CREDITS, PLACE_LICENCES, TERMS } from '../src/about/links';
 import { LOCKUP, LOCKUP_VIEW_BOX } from '../src/about/lockup';
 import { MAP_CREDITS } from '../src/Attribution';
 import { colours } from '../src/colours';
 import { BOUNDARIES_NOTE } from '../src/land/describe';
+import { readLicence } from '../src/places/data';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -20,10 +21,16 @@ const { existsSync, readFileSync } = jest.requireActual<{
 /** Jest runs in the directory of the app. */
 const ROOT = '../..';
 
+jest.replaceProperty(Platform, 'OS', 'android');
+jest.mock('../src/places/data', () => ({ readLicence: jest.fn() }));
+
 const back = jest.fn();
 const fetcher = jest.spyOn(globalThis, 'fetch');
 beforeEach(async () => {
   jest.clearAllMocks();
+  jest
+    .mocked(readLicence)
+    .mockImplementation(async (file) => String(readFileSync(`assets/places/${file}`)));
   await render(<AboutScreen back={back} />);
 });
 
@@ -72,6 +79,25 @@ test('the files that it links to are in the repository', () => {
   );
   expect(files).toHaveLength(8);
   expect(files.filter((file) => !existsSync(`${ROOT}/${file}`))).toEqual([]);
+});
+
+test('the licences of the place data are in the app, and shown when asked for', async () => {
+  const beginnings = [
+    /Open Data Commons Open Database License \(ODbL\)/,
+    /^Community Data License Agreement - Permissive - Version 2\.0/,
+    /^Apache License/,
+    /^© 2026 Foursquare Labs, Inc\. All rights reserved\./,
+    /^Creative Commons Legal Code/,
+  ];
+  expect(PLACE_LICENCES).toHaveLength(beginnings.length);
+  for (const [i, { label }] of PLACE_LICENCES.entries()) {
+    const text = beginnings[i] as RegExp;
+    expect(screen.queryByText(text)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: label }));
+    expect(await screen.findByText(text)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: label }));
+  }
+  expect(fetcher).not.toHaveBeenCalled();
 });
 
 test('the lockup has every shape of the kit, unchanged and in its order', () => {

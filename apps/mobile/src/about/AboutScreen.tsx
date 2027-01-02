@@ -9,6 +9,7 @@ import { TerrainCredit } from '../history/TerrainCredit';
 import { Drawing } from '../Illustration';
 import { BOUNDARIES_NOTE } from '../land/describe';
 import { sources } from '../land/sources';
+import { LicenceTexts } from './LicenceTexts';
 import { APP_LINKS, PLACE_CREDITS, TERMS, type Link } from './links';
 import { LOCKUP, LOCKUP_VIEW_BOX } from './lockup';
 
@@ -80,6 +81,7 @@ export function AboutScreen({ back }: { back: () => void }) {
           CDLA Permissive 2.0, Apache 2.0 (Foursquare) and CC0 (AllThePlaces).
         </Text>
         <Links links={PLACE_CREDITS} />
+        <LicenceTexts />
         <Text style={styles.text}>What is known of the terms is kept with the source code:</Text>
         <Links links={TERMS} />
 

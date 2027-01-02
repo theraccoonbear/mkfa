@@ -1,6 +1,7 @@
 import { distance } from '../distance.ts';
 import { boundaryFrom, type Outline } from '../land/outline.ts';
 import type { LatLon } from '../latlon.ts';
+import { finish, type Steps } from '../steps.ts';
 import type { PlaceKind } from './kinds.ts';
 import { wordsOf } from './names.ts';
 
@@ -25,6 +26,16 @@ export interface PlaceData {
   near(at: LatLon, metres: number, words: ReadonlySet<string>): Iterable<KnownPlace>;
   /** Places anywhere whose names have all of the words. */
   named(words: ReadonlySet<string>): Iterable<KnownPlace>;
+  /**
+   * Does the slow part of `near`, or without a position that of `named`, ahead and in steps. The
+   * next call of it with the same arguments is quick then.
+   */
+  prepare?(words: ReadonlySet<string>, near?: Circle): Iterable<void>;
+}
+
+export interface Circle {
+  readonly at: LatLon;
+  readonly metres: number;
 }
 
 const METRES_PER_DEGREE = 111_000;
@@ -57,14 +68,23 @@ export function squaresNear({ lat, lon }: LatLon, metres: number, side: number):
 /** Places by each word of their names. */
 export type ByWord = ReadonlyMap<string, readonly KnownPlace[]>;
 
-export function byWord(places: Iterable<KnownPlace>): ByWord {
+export const byWord = (places: Iterable<KnownPlace>): ByWord => finish(byWordInSteps(places));
+
+/** Names whose words are taken in one step. */
+const STEP_NAMES = 100;
+
+export function* byWordInSteps(places: Iterable<KnownPlace>): Steps<ByWord> {
   const found = new Map<string, KnownPlace[]>();
-  for (const place of places)
+  let names = 0;
+  for (const place of places) {
     for (const word of wordsOf(place.name)) {
       const sharing = found.get(word);
       if (sharing) sharing.push(place);
       else found.set(word, [place]);
     }
+    names += 1;
+    if (names % STEP_NAMES === 0) yield;
+  }
   return found;
 }
 
@@ -131,5 +151,8 @@ export function joinPlaceData(parts: readonly PlaceData[]): PlaceData {
     metresToArea: (at) => Math.min(...parts.map((part) => part.metresToArea(at))),
     near: (at, metres, words) => parts.flatMap((part) => [...part.near(at, metres, words)]),
     named: (words) => parts.flatMap((part) => [...part.named(words)]),
+    *prepare(words, near) {
+      for (const part of parts) yield* part.prepare?.(words, near) ?? [];
+    },
   };
 }

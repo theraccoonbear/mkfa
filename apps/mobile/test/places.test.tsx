@@ -32,6 +32,7 @@ const mockStore: jest.Mocked<SavedPlaces> = {
         tags: place.tags,
         comment: place.comment ?? null,
         lookup: null,
+        candidates: [],
         facts: [],
         text: null,
       }));
@@ -210,7 +211,7 @@ test('files of several archives are taken together, and equal names are told apa
 
 test('a shared place says that its position is not known, unless its link had one', async () => {
   const shared = {
-    ...{ note: null, tags: [], comment: null, lookup: null, facts: [] },
+    ...{ note: null, tags: [], comment: null, lookup: null, candidates: [], facts: [] },
     url: 'https://maps.app.goo.gl/AbCdEf123456',
   };
   mockLists = [
