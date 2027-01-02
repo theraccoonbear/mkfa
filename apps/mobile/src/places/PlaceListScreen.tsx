@@ -1,6 +1,6 @@
 import { isGoogleMaps, isWebAddress, readSavedAddress } from '@mkfa/core/saved-places';
 import { useEffect, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colours } from '../colours';
 import { Button } from '../Button';
@@ -185,14 +185,15 @@ function Row({ place, takeOut }: { place: StoredPlace; takeOut: () => void }) {
           style={styles.link}
         />
       )}
-      <Text
+      {/* Android does not tell its accessibility services that a text can be tapped. */}
+      <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Take out of the list: ${titleOf(place)}`}
-        style={[styles.link, styles.takeOut]}
+        style={styles.takeOut}
         onPress={takeOut}
       >
-        Take out of the list
-      </Text>
+        <Text style={styles.takeOutText}>Take out of the list</Text>
+      </Pressable>
     </View>
   );
 }
@@ -213,6 +214,7 @@ const styles = StyleSheet.create({
   small: { color: colours.gray, fontSize: 14 },
   buttons: { flexDirection: 'row' },
   undo: { flexDirection: 'row', paddingHorizontal: 16, paddingBottom: 12 },
-  takeOut: { color: colours.raspberry },
+  takeOut: { alignSelf: 'flex-start', paddingVertical: 14 },
+  takeOutText: { color: colours.raspberry, fontSize: 16 },
   link: { alignSelf: 'flex-start', paddingVertical: 14, color: colours.link, fontSize: 16 },
 });

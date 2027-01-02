@@ -242,15 +242,14 @@ test('a place is taken out of its list and put back, also after a restart', asyn
   const there = () => members('removed_at IS NULL');
   await tap('Saved places');
   await tap('Trips, 2 places');
-  // The first one, which was saved first.
-  await tap('Take out of the list');
+  await tap(`Take out of the list: ${named.name}`);
   await see(`Taken out of this list: ${named.name}\\.`);
   assert.equal((await there()).length, 1);
   await tap('Undo');
   await see('Put back\\.');
   assert.equal((await there()).length, 2);
   await screenshot('save-list');
-  await tap('Take out of the list');
+  await tap(`Take out of the list: ${named.name}`);
   await see(`Taken out of this list: ${named.name}\\.`);
   await see('Undo');
   await kill();
@@ -260,7 +259,8 @@ test('a place is taken out of its list and put back, also after a restart', asyn
   await see('Point at .*');
   await tap('Delete this list');
   await tap('Delete');
-  await see('New list');
+  // Only said once no list is left.
+  await see('Your lists from Google Maps can be shown here\\. .*');
   assert.equal((await members()).length, 0);
   await back();
   await see('Where am I');
