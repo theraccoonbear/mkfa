@@ -179,7 +179,8 @@ class ShareText {
 /**
  * Waits until a text is on the screen, and taps it when told to. With "readable" it also has to
  * have a size and be in view, which the tree of views does not ask of it, and its left, top, right
- * and bottom edge on the screen are reported.
+ * and bottom edge on the screen are reported. With "last" it is the last such text: the tree also
+ * has the screens that lie under the one in view, and has them first.
  */
 class Screen {
   @Test
@@ -193,10 +194,11 @@ class Screen {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val automation = instrumentation.uiAutomation
     val readable = arguments.getString("readable") != null
+    val last = arguments.getString("last") != null
     val until = SystemClock.uptimeMillis() + 30_000
     while (SystemClock.uptimeMillis() < until) {
       val root = automation.rootInActiveWindow
-      val node = root?.let { search(it, text) }
+      val node = root?.let { if (last) searchAll(it, text).lastOrNull() else search(it, text) }
       if (node != null && (!readable || isReadable(node)) && (!tap || tap(node))) {
         if (readable) {
           val bounds = Rect().also(node::getBoundsInScreen)
@@ -227,6 +229,9 @@ class Screen {
   private fun search(node: AccessibilityNodeInfo, text: Regex): AccessibilityNodeInfo? =
     if (label(node)?.let(text::matches) == true) node
     else children(node).firstNotNullOfOrNull { search(it, text) }
+
+  private fun searchAll(node: AccessibilityNodeInfo, text: Regex): List<AccessibilityNodeInfo> =
+    listOf(node).filter { label(it)?.let(text::matches) == true } + children(node).flatMap { searchAll(it, text) }
 
   private fun texts(node: AccessibilityNodeInfo): List<String> =
     listOfNotNull(label(node)) + children(node).flatMap(::texts)

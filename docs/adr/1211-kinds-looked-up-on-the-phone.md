@@ -1,4 +1,4 @@
-# ADR-1211: Saved places are looked up on the phone in short steps, and the result is stored
+# ADR-1211: Saved places are looked up on the phone in short steps, and the filter by kind counts what it does not know
 
 - **Status:** Accepted
 - **Date:** 2027-01-01
@@ -40,6 +40,16 @@ A suggestion gives no fact. The lookup writes only these two sources and the sto
 **The list says for each place** its kinds and where they are from, or why there are none: only a suggestion, not found, outside the area, position not known, or not looked up yet.
 
 **The files** are assets of the recorder's Kotlin module, so only the Android app has them; the browser build and iOS do not grow. The licence texts lie beside them, now with those of the ODbL and CC0, and the About screen shows them without a connection.
+
+**The screen that crosses lists with kinds** has one page for the choice and the result. The logic is `crossPlaces` in `packages/core`.
+
+- Nothing chosen is no condition. Whether any or all of the chosen have to fit is asked only once two are chosen.
+- With a kind chosen, the chosen lists fall into five groups: the kind fits, only a suggestion fits, the kind is not known, the place is outside the area, or the kind is known to be another one. The first is the result. The numbers of the next three stay above the list, also when they are 0, and each group can be shown below the result. Only the last is left out without a number, since nothing about it is uncertain.
+- A suggestion of another kind counts as "not known": it could be wrong.
+- A kind that is only from the name counts as known, but does not hide a suggestion, because a name does not say everything.
+- What the user says about the kind replaces what was found. What the map says, where a place was saved from, is added to it.
+- The order is by name, or the nearest first. The phone is asked for the position only for that. A place has a distance only from an exact position; the hint is not used, not even as an approximate one, because it can be 11 km off. Those without are counted and come last.
+- The choice is kept until the app ends, in memory only.
 
 ## Consequences
 

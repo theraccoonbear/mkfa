@@ -16,6 +16,20 @@ export const KIND_NAMES: Record<PlaceKind, string> = {
   sport: 'Sport',
 };
 
+/** As what is chosen from. */
+export const KINDS_IN_PLURAL: Record<PlaceKind, string> = {
+  ...KIND_NAMES,
+  restaurant: 'Restaurants',
+  cafe: 'Cafés',
+  bar: 'Bars',
+  shop: 'Shops',
+  museum: 'Museums',
+  sight: 'Sights',
+  hike: 'Places to hike',
+  park: 'Parks',
+  sport: 'Sports',
+};
+
 /** A newer version of the app may have stored a kind that this one does not know. */
 export const nameOfKind = (kind: string): string | undefined =>
   (KIND_NAMES as Partial<Record<string, string>>)[kind];

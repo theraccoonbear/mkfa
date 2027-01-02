@@ -175,6 +175,38 @@ test('kinds are looked up on the phone without a connection, and kept', async ()
   await see('Open export');
 });
 
+test('a list is crossed with a kind, without a connection', async () => {
+  const [known] = await query<{ cafes: number }>(
+    `SELECT count(DISTINCT membership.place_id) AS cafes FROM membership
+      JOIN list ON list.id = list_id JOIN fact ON fact.place_id = membership.place_id
+      WHERE list.name = 'Landmarks' AND kinds LIKE '%"cafe"%'`,
+    PLACES,
+  );
+  const cafes = known?.cafes ?? 0;
+  assert.ok(cafes > 0 && cafes < LANDMARKS.length);
+  await tap('Cross lists with kinds');
+  await see('In the lists');
+  // The screen with the lists lies under this one, and has the name too.
+  await instrument('Screen', { text: 'Landmarks', tap: '1', last: '1' });
+  await see('✓ Landmarks');
+  await tap('Cafés');
+  try {
+    await see(`${cafes} places?`);
+    await see(
+      'Only a suggestion: \\d+ · Kind not known: \\d+ · Outside Minnesota and Wisconsin: [1-9]\\d*',
+    );
+    await screenshot('places-crossed');
+    await tap('Seward Cafe');
+    await see('In Landmarks');
+    await tap('Outside Minnesota and Wisconsin: .*');
+    await see('Wrigley Field');
+  } finally {
+    await screenshot('places-crossed-open');
+  }
+  await back();
+  await see('Open export');
+});
+
 test('no name, note or address of a place is in the log', async () => {
   const isLeak = (line: string) =>
     /Hidden.Grove|Small.Cafe|Seward.Cafe|Wrigley|Quiet bench|abc123def|abc123fed/i.test(line);

@@ -1,3 +1,4 @@
+import { knownKinds } from '@mkfa/core/saved-places';
 import { nameOfKind } from './kindNames';
 import type { StoredPlace } from './store';
 
@@ -13,7 +14,7 @@ export function describeKinds({
   readonly kinds: string;
   readonly note: string;
 } {
-  const kinds = namesOf(facts.flatMap((fact) => fact.kinds ?? []));
+  const kinds = namesOf(knownKinds(facts));
   const [best] = candidates;
   const perhaps = best
     ? ` Perhaps it is “${best.name}”${best.kinds.length > 0 ? ` (${namesOf(best.kinds)})` : ''}, but that is not certain.`

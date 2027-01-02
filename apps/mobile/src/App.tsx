@@ -16,6 +16,7 @@ import { KeptScreen } from './kept/KeptScreen';
 import { MapScreen } from './land/MapScreen';
 import { HOME, lineage, parentOf, pathOf, type Screen } from './navigation';
 import { RecordScreen } from './record/RecordScreen';
+import { CrossScreen } from './places/CrossScreen';
 import { pickExports } from './places/files';
 import { PlaceListScreen } from './places/PlaceListScreen';
 import { PlacesImportScreen } from './places/PlacesImportScreen';
@@ -81,6 +82,7 @@ export function App() {
               store={savedPlaces}
               covered={covered}
               open={(id) => open({ name: 'placeList', id })}
+              openCross={() => open({ name: 'placesCross' })}
               openFiles={() =>
                 void pickExports().then(
                   (uris) => uris.length > 0 && openExport(uris),
@@ -94,6 +96,8 @@ export function App() {
         );
       case 'placeList':
         return savedPlaces && <PlaceListScreen store={savedPlaces} id={layer.id} back={back} />;
+      case 'placesCross':
+        return savedPlaces && <CrossScreen store={savedPlaces} back={back} />;
       case 'placesImport':
         return (
           savedPlaces && (
