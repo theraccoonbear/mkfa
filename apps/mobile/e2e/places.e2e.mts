@@ -185,7 +185,10 @@ test('a list is crossed with a kind, without a connection', async () => {
   const cafes = known?.cafes ?? 0;
   assert.ok(cafes > 0 && cafes < LANDMARKS.length);
   await tap('Cross lists with kinds');
-  await tap('Landmarks');
+  await see('In the lists');
+  // The screen with the lists lies under this one, and has the name too.
+  await instrument('Screen', { text: 'Landmarks', tap: '1', last: '1' });
+  await see('✓ Landmarks');
   await tap('Cafés');
   try {
     await see(`${cafes} places?`);
