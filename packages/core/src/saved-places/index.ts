@@ -1,4 +1,5 @@
 export {
+  isGoogleMaps,
   isWebAddress,
   readSavedAddress,
   type PlaceAddress,
@@ -7,3 +8,4 @@ export {
 } from './address.ts';
 export * from './list.ts';
 export * from './import.ts';
+export * from './share.ts';

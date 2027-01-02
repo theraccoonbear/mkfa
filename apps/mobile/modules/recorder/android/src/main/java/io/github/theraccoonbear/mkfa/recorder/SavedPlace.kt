@@ -4,6 +4,9 @@ package io.github.theraccoonbear.mkfa.recorder
 enum class Origin(val key: String) {
   /** A Google Takeout export. Only what comes from here may be removed by a later one. */
   EXPORT("export"),
+
+  /** Shared from Google Maps, or a list made for that. */
+  SHARE("share"),
 }
 
 /** One entry of a list in an export, with what its address says. */
@@ -64,4 +67,17 @@ data class SavedPlace(
   /** What became of looking for its kind and position, by the key; null before that was tried. */
   val lookup: String?,
   val facts: List<Fact>,
+  /** What was shared, as it came. */
+  val text: String? = null,
+)
+
+/** Where a shared place is now, and what it takes to undo that. */
+data class SharedPlace(
+  val list: SavedList,
+  val place: Long,
+  /** False when the place was in the list already: then nothing has changed. */
+  val isNew: Boolean,
+  /** When the user had taken it out of the list before. */
+  val removedAt: Long?,
+  val isNewList: Boolean,
 )

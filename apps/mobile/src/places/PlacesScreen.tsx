@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../Button';
 import { colours } from '../colours';
@@ -26,6 +26,7 @@ export function PlacesScreen({
   const insets = useSafeAreaInsets();
   const [found, setFound] = useState<Awaited<ReturnType<SavedPlaces['lists']>>>();
   const [failed, setFailed] = useState(false);
+  const [areTargets, setAreTargets] = useState<boolean | null>(null);
   const [changes, setChanges] = useState(0);
   useEffect(() => {
     if (covered) return;
@@ -38,11 +39,20 @@ export function PlacesScreen({
       },
       () => !left && setFailed(true),
     );
+    store.areShareTargets().then(
+      (are) => !left && setAreTargets(are),
+      // Without an answer there is no switch.
+      () => undefined,
+    );
     return () => {
       left = true;
     };
   }, [store, covered, changes]);
   const lists = found?.lists ?? [];
+  const changeTargets = (on: boolean) => {
+    setAreTargets(on);
+    store.setShareTargets(on).catch(() => setAreTargets(!on));
+  };
   return (
     <View style={styles.screen}>
       <Header title="Saved places" back={back} />
@@ -75,6 +85,26 @@ export function PlacesScreen({
         ))}
         <View style={styles.panel}>
           <Text style={styles.text}>
+            To add a place, share it from Google Maps to mkfa, or to one of your lists. It is stored
+            at once, also without a signal.
+          </Text>
+          {areTargets !== null && (
+            <View style={styles.option}>
+              <Text style={[styles.text, styles.optionText]}>
+                Show my lists in Android’s share sheet
+              </Text>
+              <Switch
+                accessibilityLabel="Show my lists in Android’s share sheet"
+                value={areTargets}
+                onValueChange={changeTargets}
+                trackColor={{ false: colours.switchOff, true: colours.raspberry }}
+                thumbColor="white"
+              />
+            </View>
+          )}
+        </View>
+        <View style={styles.panel}>
+          <Text style={styles.text}>
             {lists.length === 0 && 'Your lists from Google Maps can be shown here. '}
             Get them from Google Takeout: deselect all products, then choose only “Saved”, which has
             your lists. Google sends a message when the export is ready. Download it, and open the
@@ -95,7 +125,7 @@ export function PlacesScreen({
         {lists.length > 0 && (
           <DeletePanel
             label="Delete all lists"
-            question="Delete all lists from exports, with their places? At Google they stay as they are."
+            question="Delete all lists from exports, with their places? What you have shared stays, and so does everything at Google."
             remove={async () => {
               await store.removeImported();
               setChanges((before) => before + 1);
@@ -125,6 +155,8 @@ const styles = StyleSheet.create({
   text: { color: colours.nearBlack, fontSize: 16 },
   small: { color: colours.gray, fontSize: 14 },
   panel: { gap: 12, padding: 16 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  optionText: { flex: 1 },
   buttons: { flexDirection: 'row' },
   link: { alignSelf: 'flex-start', paddingVertical: 14, color: colours.link, fontSize: 16 },
 });
