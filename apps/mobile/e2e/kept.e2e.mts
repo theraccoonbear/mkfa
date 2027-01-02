@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { LANDMARKS } from '../../../server/test/land/landmarks.ts';
-import { icon } from './dated-stand-in.mts';
+import { icon, named, NAMED_AT } from './dated-stand-in.mts';
 import {
   adb,
   airplane,
@@ -20,7 +20,9 @@ import {
   kill,
   open,
   painted,
+  PLACES,
   positionsInLog,
+  query,
   reachTiles,
   screenshot,
   see,
@@ -167,6 +169,106 @@ test('without a connection it is drawn after a restart, with letters and icons',
   await assert.rejects(see('Parts of the map are not available\\.|The map is not available\\.'));
 });
 
+/** Web Mercator, as shares of the side of the world's map, and back. */
+const toWorld = ({ lat, lon }: { lat: number; lon: number }) => {
+  const sine = Math.sin((lat * Math.PI) / 180);
+  return [(lon + 180) / 360, 0.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI)] as const;
+};
+const latitudeAt = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+
+const members = (where = 'true') =>
+  query<{ name: string | null; source: string; lat: number; lon: number; kinds: string | null }>(
+    `SELECT place.name, source, lat, lon, kinds FROM membership
+      JOIN place ON place.id = membership.place_id JOIN fact ON fact.place_id = place.id
+      WHERE source IN ('map', 'user') AND ${where} ORDER BY membership.id`,
+    PLACES,
+  );
+
+test('without a connection a named place and a held point of the kept map are saved', async () => {
+  // The map has 666 of 1280 pixels, two for each point of MapLibre's, and tiles of 512 points.
+  const middle = [360, 333] as const;
+  const centre = toWorld(LANDMARKS.devilsLake);
+  const tiles = 2 ** 13;
+  const nearest = centre.map((at) => {
+    const within = at * tiles;
+    const all = [-1, 0, 1].flatMap((next) =>
+      NAMED_AT.map((share) => Math.floor(within) + next + share),
+    );
+    return all.reduce((best, one) =>
+      Math.abs(one - within) < Math.abs(best - within) ? one : best,
+    );
+  });
+  const [x, y] = nearest.map((at, i) =>
+    Math.round((middle[i] ?? 0) + (at - (centre[i] ?? 0) * tiles) * 1024),
+  );
+  // The emulator has a keyboard of its own, which would keep the one on the screen away.
+  await shell('settings put secure show_ime_with_hard_keyboard 1');
+  await shell(`input tap ${x} ${y}`);
+  try {
+    await see(named.name);
+    await see('Place to hike · .*');
+    await tap('New list');
+    await see('Name of the list');
+    await shell('input text Trips');
+    await screenshot('save-typing');
+    await tap('Make list');
+    await see('Saved to “Trips”\\.');
+    // Gone while something is typed.
+    await see('Where am I');
+  } finally {
+    await screenshot('save-named');
+    await shell('settings delete secure show_ime_with_hard_keyboard');
+  }
+  await shell('input swipe 300 240 300 240 1500');
+  await see('Save this point');
+  await tap('Trips');
+  await see('Saved to “Trips”\\.');
+  await screenshot('save-held');
+
+  const [ridge, point] = await members();
+  const [column = 0, row = 0] = nearest;
+  assert(ridge && point);
+  assert.deepEqual([ridge.name, ridge.source, ridge.kinds], [named.name, 'map', '["hike"]']);
+  assert(Math.abs(ridge.lon - ((column / tiles) * 360 - 180)) < 1e-5, `longitude ${ridge.lon}`);
+  assert(Math.abs(ridge.lat - latitudeAt(row / tiles)) < 1e-5, `latitude ${ridge.lat}`);
+  assert.deepEqual([point.name, point.source, point.kinds], [null, 'user', null]);
+  const [east, south] = toWorld(point);
+  // Two pixels: where a finger is, is rounded on the way.
+  assert(Math.abs((east - centre[0]) * tiles * 1024 - (300 - middle[0])) < 2, `at ${point.lon}`);
+  assert(Math.abs((south - centre[1]) * tiles * 1024 - (240 - middle[1])) < 2, `at ${point.lat}`);
+});
+
+test('a place is taken out of its list and put back, also after a restart', async () => {
+  const there = () => members('removed_at IS NULL');
+  await tap('Saved places');
+  await tap('Trips, 2 places');
+  await tap(`Take out of the list: ${named.name}`);
+  await see(`Taken out of this list: ${named.name}\\.`);
+  assert.equal((await there()).length, 1);
+  await tap('Undo');
+  await see('Put back\\.');
+  assert.equal((await there()).length, 2);
+  await see('The kind is from the map\\.');
+  await screenshot('save-list');
+  await tap(`Take out of the list: ${named.name}`);
+  await see(`Taken out of this list: ${named.name}\\.`);
+  await see('Undo');
+  await kill();
+  await open();
+  await tap('Saved places');
+  await tap('Trips, 1 place');
+  await see('Point at .*');
+  // It was looked up like the places of an export.
+  await see('Kind not known: not found in the place data\\.');
+  await tap('Delete this list');
+  await tap('Delete');
+  // Only said once no list is left.
+  await see('Your lists from Google Maps can be shown here\\. .*');
+  assert.equal((await members()).length, 0);
+  await back();
+  await see('Where am I');
+});
+
 test('the offline maps screen draws it without a connection, and deletes it', async () => {
   await tap('Offline maps');
   await see('No answer from the map server\\. Is there a connection\\?');
@@ -180,3 +282,7 @@ test('the offline maps screen draws it without a connection, and deletes it', as
 });
 
 test('no position is in the log', async () => assert.deepEqual(await positionsInLog(), []));
+
+test('no name of a saved place is in the log', async () => {
+  assert.deepEqual(await positionsInLog((line) => line.includes(named.name)), []);
+});

@@ -24,6 +24,7 @@ import { KINDS_IN_PLURAL } from './kindNames';
 import { describeKinds } from './kindText';
 import { useLookup } from './lookup';
 import { LookupNotice } from './LookupNotice';
+import { titleOf } from './titleOf';
 import type { SavedPlaces } from './store';
 
 const NOTHING: Choice = { lists: new Set(), listMode: 'any', kinds: new Set(), kindMode: 'any' };
@@ -231,7 +232,7 @@ function Row({ place, metres }: Located<ListedPlace>) {
   const { title, url, text, entries } = place;
   const { kinds, note } = describeKinds(place);
   const away = metres === undefined ? '' : formatDistance(metres, units, 1);
-  const name = title ?? text ?? 'Place without a name';
+  const name = title ?? text ?? titleOf(place);
   return (
     <View style={styles.row}>
       <Pressable

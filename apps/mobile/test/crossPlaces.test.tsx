@@ -48,8 +48,22 @@ const FAVOURITES = [{ ...pub, note: 'Good pie' }, matched(7, 'Elm Trail', 45.3, 
 const store = {
   lists: async () => ({
     lists: [
-      { id: 1, name: 'Want to go', description: null, exportedAt: null, places: GO.length },
-      { id: 2, name: 'Favorites', description: null, exportedAt: null, places: FAVOURITES.length },
+      {
+        id: 1,
+        name: 'Want to go',
+        description: null,
+        exportedAt: null,
+        origin: 'export' as const,
+        places: GO.length,
+      },
+      {
+        id: 2,
+        name: 'Favorites',
+        description: null,
+        exportedAt: null,
+        origin: 'export' as const,
+        places: FAVOURITES.length,
+      },
     ],
     damagedFiles: 0,
   }),

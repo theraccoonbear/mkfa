@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Linking, Platform, Text as MockText } from 'react-native';
 import { notesOf, preview } from '../src/places/preview';
-import type { NewList, SavedPlaces, StoredList, StoredPlace } from '../src/places/store';
+import type { NewList, SavedPlaces, Spot, StoredList, StoredPlace } from '../src/places/store';
 
 // Wrigley Field is Google's own example of an address; everything else is made up.
 const FIELD =
@@ -12,6 +12,10 @@ const GO = `${HEADER}\nWrigley Field,Tour,${FIELD},,\nSomewhere,,,,\nA page,,htt
 /** As the store on the phone, without its rules about what a later export removes. */
 let mockLists: (StoredList & { found: StoredPlace[] })[];
 let mockFiles: Record<string, Awaited<ReturnType<SavedPlaces['readExport']>>>;
+const EMPTY = {
+  ...{ description: null, exportedAt: null, origin: 'mkfa' as const, places: 0 },
+  found: [] as StoredPlace[],
+};
 const mockStore: jest.Mocked<SavedPlaces> = {
   isExport: jest.fn(async (uri) => uri in mockFiles),
   readExport: jest.fn(async (uri) => {
@@ -42,6 +46,7 @@ const mockStore: jest.Mocked<SavedPlaces> = {
         name,
         description: null,
         exportedAt: null,
+        origin: 'export',
         places: found.length,
         found,
       });
@@ -51,6 +56,22 @@ const mockStore: jest.Mocked<SavedPlaces> = {
   remove: jest.fn(async (id) => void (mockLists = mockLists.filter((list) => list.id !== id))),
   removeImported: jest.fn(async () => void (mockLists = [])),
   areShareTargets: jest.fn(async () => true),
+  make: jest.fn(async (name) => {
+    const id = mockLists.length + 1;
+    mockLists.push({ ...EMPTY, id, name });
+    return id;
+  }),
+  rename: jest.fn(async (id, name) => {
+    mockLists = mockLists.map((list) => (list.id === id ? { ...list, name } : list));
+  }),
+  savedAt: jest.fn<Promise<null>, [Spot]>(async () => null),
+  listsWith: jest.fn<Promise<number[]>, [number]>(async () => []),
+  save: jest.fn<Promise<number>, [number, number | null, Spot]>(async () => 1),
+  correct: jest.fn<Promise<void>, [number, Spot]>(async () => undefined),
+  takeOut: jest.fn<Promise<void>, [number, number]>(async () => {
+    mockLists = mockLists.map((list) => ({ ...list, found: [] }));
+  }),
+  putBack: jest.fn<Promise<void>, [number, number]>(async () => undefined),
   setShareTargets: jest.fn<Promise<void>, [boolean]>(async () => undefined),
 };
 jest.mock('../src/places/store', () => ({
@@ -216,7 +237,14 @@ test('a shared place says that its position is not known, unless its link had on
   };
   mockLists = [
     {
-      ...{ id: 1, name: 'Want to go', description: null, exportedAt: null, places: 3 },
+      ...{
+        id: 1,
+        name: 'Want to go',
+        description: null,
+        exportedAt: null,
+        origin: 'export',
+        places: 3,
+      },
       found: [
         { ...shared, id: 1, title: 'Example Bakery', text: 'Example Bakery\nlink' },
         { ...shared, id: 2, title: null, text: '(608) 555-0100' },
@@ -248,4 +276,55 @@ test('the lists can be taken out of the share sheet', async () => {
   await wait();
   expect(mockStore.setShareTargets).toHaveBeenCalledWith(false);
   expect(box().props['on']).toBe(false);
+});
+
+test('a list is made and renamed, and a place taken out of it and put back', async () => {
+  await start();
+  await press('to the places');
+  await press('New list');
+  await press('Make list');
+  expect(screen.getByText('Type a name first.')).toBeTruthy();
+  const field = () => screen.getByLabelText('Name of the list');
+  await fireEvent.changeText(field(), ' Swims ');
+  await press('Make list');
+  expect(mockStore.make).toHaveBeenCalledWith('Swims');
+  await press('New list');
+  await fireEvent.changeText(field(), 'Swims');
+  await press('Make list');
+  expect(screen.getByText('There is a list with this name already.')).toBeTruthy();
+  await press('Cancel');
+
+  const found: StoredPlace = {
+    ...{ id: 7, title: null, note: null, tags: [], comment: null, lookup: null, text: null },
+    candidates: [],
+    url: 'https://www.google.com/maps/search/?api=1&query=43.418000%2C-89.745000',
+    facts: [{ source: 'user', lat: 43.418, lon: -89.745, address: null, kinds: ['water', 'new'] }],
+  };
+  mockLists = mockLists.map((list) => ({ ...list, found: [found] }));
+  await press('Swims');
+  expect(screen.getByText('Point at 43.41800, -89.74500')).toBeTruthy();
+  expect(screen.getByText('Water')).toBeTruthy();
+  expect(screen.getByText('1 place')).toBeTruthy();
+  expect(screen.getByText('Open in Google Maps')).toBeTruthy();
+  await press('Take out of the list');
+  expect(mockStore.takeOut).toHaveBeenCalledWith(1, 7);
+  expect(screen.getByText('Taken out of this list: Point at 43.41800, -89.74500.')).toBeTruthy();
+  expect(screen.queryByText('Water')).toBeNull();
+  await press('Undo');
+  expect(mockStore.putBack).toHaveBeenCalledWith(1, 7);
+  expect(screen.queryByText('Undo')).toBeNull();
+
+  await press('Rename list');
+  await fireEvent.changeText(field(), 'Lakes');
+  await press('Rename');
+  expect(mockStore.rename).toHaveBeenCalledWith(1, 'Lakes');
+  expect(screen.getByText('Lakes')).toBeTruthy();
+});
+
+test('a list of an export keeps its name, by which the next export finds it', async () => {
+  await start();
+  await offer('content:zip');
+  await press('Store 1 list');
+  await press('Want to go');
+  expect(screen.queryByText('Rename list')).toBeNull();
 });

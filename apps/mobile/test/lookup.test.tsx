@@ -1,3 +1,4 @@
+import { knownKinds } from '@mkfa/core/saved-places';
 import { act, render, screen } from '@testing-library/react-native';
 import { describeKinds } from '../src/places/kindText';
 import { startLookup, useLookup, type LookupState } from '../src/places/lookup';
@@ -91,6 +92,22 @@ test('an exact position is used and never replaced', async () => {
   expect(results.get(2)).toMatchObject({ state: 'outside', facts: [] });
 });
 
+test('a place saved from the map is looked up too, and what the map or the user says stays', async () => {
+  const { lat, lon } = CAFE;
+  const bar = { ...at('map', lat, lon), kinds: ['bar'] };
+  const { store, results } = storeOf(
+    saved(1, 'Seward Cafe', { facts: [bar] }),
+    // A point that was held, without a name.
+    { ...saved(2, '', { facts: [at('user', lat, lon)] }), name: null },
+  );
+  await startLookup(store);
+  expect(results.get(1)).toMatchObject({ state: 'matched', facts: [{ source: 'data' }] });
+  expect(results.get(2)).toMatchObject({ state: 'none', facts: [], candidates: [] });
+  const [place] = await store.toLookUp();
+  expect(place?.facts[0]).toEqual(bar);
+  expect(knownKinds(place?.facts ?? [])).toEqual(['bar', 'cafe']);
+});
+
 test('only what is new or has changed is looked up again', async () => {
   const { store, places, write } = storeOf(
     saved(1, 'Seward Cafe', { cellId: CAFE.cellId }),
@@ -168,7 +185,21 @@ describe('the kinds in words', () => {
     ],
     ['none', [], [], '', 'Kind not known: not found in the place data.'],
     ['none', [fact('name', 'hike')], [], 'Place to hike', 'The kind is only from the name.'],
-    ['none', [fact('map', 'bar', 'new kind')], [], 'Bar', ''],
+    ['none', [fact('map', 'bar', 'new kind')], [], 'Bar', 'The kind is from the map.'],
+    [
+      'none',
+      [fact('map', 'park'), fact('name', 'hike')],
+      [],
+      'Park, Place to hike',
+      'The kind is from the map.',
+    ],
+    [
+      'none',
+      [fact('name', 'hike'), fact('user', 'water')],
+      [],
+      'Water',
+      'The kind is the one you chose.',
+    ],
     ['outside', [], [], '', 'Kind not known: it seems to be outside Minnesota and Wisconsin.'],
     ['position unknown', [], [], '', 'Kind not known, because its position is not.'],
     [null, [], [], '', 'Kind not looked up yet.'],

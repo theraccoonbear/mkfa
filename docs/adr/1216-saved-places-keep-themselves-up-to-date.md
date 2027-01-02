@@ -1,6 +1,6 @@
 # ADR-1216: New saved places come in at once by sharing or saving in mkfa, and Google's scheduled export is the safety net
 
-- **Status:** Proposed
+- **Status:** Proposed; points 1 (#215) and 7 (#210) are built, and point 2 for the map (#219)
 - **Date:** 2027-01-01
 
 ## Context
@@ -8,8 +8,6 @@
 Saved places (#206) have to keep up to date without regular work, first of all on Android. Google gives accounts in the United States no direct access to the lists. What comes by itself is an export every two months, for a year, into Google Drive. That is too old to be the main way. The findings, with their sources and what is not known, are in [docs/research/saved-places-updates.md](../research/saved-places-updates.md).
 
 ## Decision
-
-Proposed; nothing is built yet.
 
 **1. Sharing from Google Maps is the main way for places found there** (#215). Each list is a target of its own in Android's share sheet. The place is stored before anything is drawn, without a request and without a signal. A small panel says where it went, with "Undo" and "Other list". mkfa's plain entry does the same with the list used last, since Android decides which targets are shown. The shared text is kept whole, because its form is not documented.
 

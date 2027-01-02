@@ -6,6 +6,10 @@ import { ground, land, png, SERVICE, STYLE_URL, type Answer } from './stand-in.m
 
 export const icon = [200, 40, 200] as const;
 
+/** A named place of the map, and where it is in every tile, as shares of its side. */
+export const named = { name: 'Example Ridge', class: 'park', subclass: 'nature_reserve' };
+export const NAMED_AT = [1, 3, 5, 7].map((eighth) => eighth / 8);
+
 /** What the server does: which week it has, and what it answers no more. */
 export interface Week {
   readonly week: number;
@@ -49,6 +53,13 @@ const style = {
       // (maplibre-native#3648).
       paint: { 'icon-opacity': ['case', ['has', 'name'], 1, 0] },
     },
+    {
+      id: 'named',
+      type: 'circle',
+      source: 'map',
+      'source-layer': 'poi',
+      paint: { 'circle-radius': 8, 'circle-color': `rgb(${icon.join()})` },
+    },
   ],
 };
 
@@ -67,29 +78,58 @@ const zigzag = (value: number) => (value < 0 ? -2 * value - 1 : 2 * value);
 
 const EXTENT = 4096;
 const [MOVE, LINES, CLOSE] = [1 + 8, 2 + 3 * 8, 7 + 8];
-const layer = (name: string, type: number, geometry: number[], ...more: Buffer[]) =>
+/** With a feature for each geometry. Their first value belongs to the first key and so on. */
+const layer = (
+  name: string,
+  type: number,
+  geometries: number[][],
+  values: Record<string, string>,
+) =>
   bytes(
     3,
     bytes(1, name),
-    bytes(2, bytes(2, Buffer.from([0, 0])), number(3, type), bytes(4, ...geometry.map(varint))),
-    ...more,
+    ...geometries.map((geometry) =>
+      bytes(
+        2,
+        bytes(2, Buffer.from(Object.keys(values).flatMap((_, i) => [i, i]))),
+        number(3, type),
+        bytes(4, ...geometry.map(varint)),
+      ),
+    ),
+    ...Object.keys(values).map((key) => bytes(3, key)),
+    ...Object.values(values).map((value) => bytes(4, bytes(1, value))),
     number(5, EXTENT),
     number(15, 2),
   );
-/** Each from the one before. */
-const POINTS = Array.from({ length: 64 }, (_, i) =>
-  i === 0 ? [256, 256] : i % 8 === 0 ? [-7 * 512, 512] : [512, 0],
-);
-const named = [bytes(3, 'name'), bytes(4, bytes(1, 'A'))];
-/** The specification of vector tiles 2.1: a square over the tile, and eight by eight points. */
+/** Points in rows and columns, each from the one before. */
+function points(side: number): number[] {
+  const step = EXTENT / side;
+  const moves = Array.from({ length: side * side }, (_, i) =>
+    i === 0 ? [step / 2, step / 2] : i % side === 0 ? [(1 - side) * step, step] : [step, 0],
+  );
+  return [1 + moves.length * 8, ...moves.flat().map(zigzag)];
+}
+/** One point, as shares of the tile's side. */
+const at = (...shares: number[]) => [MOVE, ...shares.map((share) => zigzag(share * EXTENT))];
+/** The specification of vector tiles 2.1: a square over the tile, and two grids of points. */
 const tile = Buffer.concat([
   layer(
     'land',
     3,
-    [MOVE, 0, 0, LINES, ...[EXTENT, 0, 0, EXTENT, -EXTENT, 0].map(zigzag), CLOSE],
-    ...named,
+    [[MOVE, 0, 0, LINES, ...[EXTENT, 0, 0, EXTENT, -EXTENT, 0].map(zigzag), CLOSE]],
+    {
+      name: 'A',
+    },
   ),
-  layer('place', 1, [1 + POINTS.length * 8, ...POINTS.flat().map(zigzag)], ...named),
+  layer('place', 1, [points(8)], { name: 'A' }),
+  // A feature for each place, as in the tiles of OpenFreeMap: of a feature with many points MapLibre
+  // Native gives only the first.
+  layer(
+    'poi',
+    1,
+    NAMED_AT.flatMap((y) => NAMED_AT.map((x) => at(x, y))),
+    named,
+  ),
 ]);
 
 /** The letter "A" as an empty square of 24 pixels with a border of 3, and nothing else. */

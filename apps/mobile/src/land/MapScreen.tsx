@@ -7,6 +7,9 @@ import { Button } from '../Button';
 import { formatRadius } from '../format';
 import { KeptLink } from '../kept/KeptLink';
 import { PlacesLink } from '../places/PlacesLink';
+import { SavePanel } from '../places/SavePanel';
+import type { SavedPlaces, Spot } from '../places/store';
+import { useKeyboard } from '../places/useKeyboard';
 import { useUnits, type Units } from '../units';
 import { LandPanel } from './LandPanel';
 import { outlinesOf } from './parcelView';
@@ -39,6 +42,7 @@ export function MapScreen({
   openRecordings,
   openKept,
   openPlaces,
+  places,
 }: {
   /** Absent where nothing can be recorded. */
   openRecord?: (() => void) | undefined;
@@ -47,14 +51,19 @@ export function MapScreen({
   openKept?: (() => void) | undefined;
   /** Absent where there are no saved places. */
   openPlaces?: (() => void) | undefined;
+  /** Where places are saved. Without it every tap asks about the land. */
+  places?: SavedPlaces | undefined;
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const beside = width > height;
   const units = useUnits();
-  const { land, ask } = useLandLookup();
+  const { land, ask, clear } = useLandLookup();
+  const keyboard = useKeyboard();
   const parcels = useMemo(() => outlinesOf(land), [land]);
   const [place, setPlace] = useState<LatLon>();
+  /** What is to be saved. Nothing about it is asked of anybody. */
+  const [spot, setSpot] = useState<Spot>();
   const [position, setPosition] = useState<Position>();
   const [message, setMessage] = useState<string>();
   const left = useRef(false);
@@ -67,15 +76,26 @@ export function MapScreen({
 
   const choose = useCallback(
     (next: LatLon) => {
+      setSpot(undefined);
       setPlace(next);
       ask(next);
     },
     [ask],
   );
+  const saving = useRef(0);
+  const save = (next: Spot) => {
+    saving.current++;
+    clear();
+    setMessage(undefined);
+    setSpot(next);
+    setPlace(next.position);
+  };
   const locate = async () => {
     setMessage(ASKING);
+    const before = saving.current;
     const answer = await askPosition();
-    if (left.current) return;
+    // A place that is being saved meanwhile stays on the screen.
+    if (left.current || before !== saving.current) return;
     if (typeof answer === 'string') return setMessage(answer);
     setMessage(found(answer, units));
     setPosition(answer);
@@ -83,9 +103,18 @@ export function MapScreen({
   };
 
   return (
-    <View style={[styles.screen, beside && styles.row]}>
+    <View style={[styles.screen, beside && styles.row, { paddingBottom: keyboard }]}>
       <View style={styles.map}>
-        <PlaceMap place={place} position={position} parcels={parcels} choose={choose} />
+        <PlaceMap
+          place={place}
+          position={position}
+          parcels={parcels}
+          choose={choose}
+          {...(places && {
+            chooseNamed: (named) => save({ source: 'map', ...named }),
+            hold: (held) => save({ source: 'user', kinds: [], position: held }),
+          })}
+        />
         <View style={styles.attribution}>
           <Attribution />
         </View>
@@ -96,22 +125,31 @@ export function MapScreen({
           </View>
         )}
       </View>
-      <View style={beside ? styles.side : styles.below}>
-        <View
-          style={[
-            styles.buttons,
-            { paddingRight: insets.right + 12 },
-            !beside && { paddingBottom: insets.bottom + 12 },
-          ]}
-        >
-          <Button label="Where am I" icon="my_location" onPress={locate} narrow />
-          {openRecord && (
-            <Button label="Record" icon="start_recording" onPress={openRecord} plain narrow />
-          )}
-          <Button label="Recordings" icon="recordings_list" onPress={openRecordings} plain narrow />
-        </View>
+      <View style={[beside ? styles.side : styles.below, keyboard > 0 && !beside && styles.typing]}>
+        {keyboard === 0 && (
+          <View
+            style={[
+              styles.buttons,
+              { paddingRight: insets.right + 12 },
+              !beside && { paddingBottom: insets.bottom + 12 },
+            ]}
+          >
+            <Button label="Where am I" icon="my_location" onPress={locate} narrow />
+            {openRecord && (
+              <Button label="Record" icon="start_recording" onPress={openRecord} plain narrow />
+            )}
+            <Button
+              label="Recordings"
+              icon="recordings_list"
+              onPress={openRecordings}
+              plain
+              narrow
+            />
+          </View>
+        )}
         <ScrollView
           style={styles.scroll}
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             styles.panel,
             { paddingRight: insets.right + 12 },
@@ -126,11 +164,32 @@ export function MapScreen({
           <View role="status" accessibilityLiveRegion="polite">
             {message !== undefined && <Text style={styles.text}>{message}</Text>}
           </View>
-          <LandPanel land={land} retry={() => place && choose(place)} />
-          {place && (
+          {spot && places ? (
+            <SavePanel
+              key={`${spot.source} ${spot.position.lat} ${spot.position.lon}`}
+              store={places}
+              spot={spot}
+              askLand={() => choose(spot.position)}
+            />
+          ) : (
+            <LandPanel land={land} retry={() => place && choose(place)} />
+          )}
+          {!place && places && (
+            <Text style={styles.text}>
+              To save a place to a list, tap its name on the map, or hold any point.
+            </Text>
+          )}
+          {place && !spot && (
             <Text style={styles.text}>
               Place asked about: {place.lat.toFixed(5)}, {place.lon.toFixed(5)}
             </Text>
+          )}
+          {place && !spot && places && (
+            <Button
+              label="Save this place"
+              onPress={() => save({ source: 'user', kinds: [], position: place })}
+              plain
+            />
           )}
           <Text style={styles.small}>
             Privacy: when you tap the map or press “Where am I”, that place is sent from {sentFrom}{' '}
@@ -139,6 +198,8 @@ export function MapScreen({
             Council and of MnGeo, the state’s geospatial office, in Minnesota. Esri hosts the first
             two. The map itself comes from OpenFreeMap, which can see the area shown. {kept} only
             the area last looked at, to about a kilometre.
+            {places &&
+              ' A place that you save, or look at to save it, is not sent to anybody and stays on this phone.'}
           </Text>
         </ScrollView>
       </View>
@@ -165,6 +226,8 @@ const styles = StyleSheet.create({
   // Of a fixed height, so that the map does not move under a finger when an answer comes, and
   // with the buttons at the bottom, where a thumb reaches them and they do not hide the answer.
   below: { height: '48%', flexDirection: 'column-reverse' },
+  // The map makes way for what is typed.
+  typing: { height: '75%' },
   scroll: { flex: 1 },
   panel: { gap: 12, paddingVertical: 12, paddingLeft: 12 },
   title: { color: colours.nearBlack, fontSize: 20, fontWeight: '600' },

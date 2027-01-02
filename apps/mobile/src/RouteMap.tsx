@@ -7,10 +7,20 @@ import {
   Map,
   NetworkManager,
   type MapProps,
+  type MapRef,
 } from '@maplibre/maplibre-react-native';
 import type { LatLon } from '@mkfa/core';
 import type { Outline } from '@mkfa/core/land';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CentreButton } from './CentreButton';
@@ -290,16 +300,21 @@ export function BaseMap({
   onRegionDidChange,
   above,
   empty = false,
+  map,
   ...more
 }: {
   children: ReactNode;
+  map?: Ref<MapRef>;
   onMove?: () => void;
   noticeBottom?: number;
   noticeTop?: number | undefined;
   centre?: LatLon | undefined;
   above?: ReactNode;
   empty?: boolean;
-} & Pick<MapProps, 'onPress' | 'onRegionDidChange' | 'touchPitch' | 'touchRotate'>) {
+} & Pick<
+  MapProps,
+  'onPress' | 'onLongPress' | 'onRegionDidChange' | 'touchPitch' | 'touchRotate'
+>) {
   const shown = useRef<Shown>(undefined);
   const start = useRef(centre);
   start.current = centre;
@@ -320,6 +335,7 @@ export function BaseMap({
       <Map
         // On Android a style that replaces one that never loaded would lose the layers.
         key={givenUp}
+        {...(map && { ref: map })}
         // With the default surface, views that appear later stay hidden behind the map.
         androidView="texture"
         style={StyleSheet.absoluteFill}

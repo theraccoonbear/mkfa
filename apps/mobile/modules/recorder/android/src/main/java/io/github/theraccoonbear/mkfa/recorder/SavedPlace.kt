@@ -7,6 +7,9 @@ enum class Origin(val key: String) {
 
   /** Shared from Google Maps, or a list made for that. */
   SHARE("share"),
+
+  /** Saved or made in mkfa itself. */
+  MKFA("mkfa"),
 }
 
 /** One entry of a list in an export, with what its address says. */
@@ -53,6 +56,8 @@ data class SavedList(
   val description: String?,
   val exportedAt: Long?,
   val places: Int,
+  /** The key of what made it. Only a list of mkfa's own has a name that an export never looks for. */
+  val origin: String = Origin.EXPORT.key,
 )
 
 /** A place as it is in one list. */

@@ -22,7 +22,11 @@ export function describeKinds({
   if (lookup === 'matched' && best) {
     return { kinds, note: `Found as “${best.name}” in the data of ${best.source}.` };
   }
-  if (facts.some(({ source, kinds: known }) => source === 'name' && known?.length)) {
+  const isFrom = (from: string) =>
+    facts.some(({ source, kinds: known }) => source === from && known?.length);
+  if (isFrom('user')) return { kinds, note: 'The kind is the one you chose.' };
+  if (isFrom('map')) return { kinds, note: 'The kind is from the map.' };
+  if (isFrom('name')) {
     return { kinds, note: `The kind is only from the name.${perhaps}` };
   }
   if (kinds !== '') return { kinds, note: '' };

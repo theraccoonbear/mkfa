@@ -6,6 +6,7 @@ import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.database.sqlite.SQLiteOpenHelper
+import android.location.Location
 import android.os.SystemClock
 import java.io.File
 
@@ -176,11 +177,12 @@ class SavedPlaceStore(
 
   private fun read(db: SQLiteDatabase, order: String): List<SavedList> = db.rawQuery(
     """SELECT id, name, description, exported_at,
-        (SELECT count(*) FROM membership WHERE list_id = list.id AND removed_at IS NULL)
+        (SELECT count(*) FROM membership WHERE list_id = list.id AND removed_at IS NULL),
+        origin
       FROM list ORDER BY $order""",
     null,
   ).map {
-    SavedList(it.getLong(0), it.getString(1), it.text(2), it.long(3), it.getInt(4))
+    SavedList(it.getLong(0), it.getString(1), it.text(2), it.long(3), it.getInt(4), it.getString(5))
   }
 
   /** The places of a list in the order in which they came. */
@@ -362,6 +364,78 @@ class SavedPlaceStore(
     share(db, text, url, list, shared.list.name, now)
   }
 
+  /** Makes an empty list, and returns its id. */
+  fun make(name: String, now: Long): Long = access { db ->
+    db.execSQL(
+      "INSERT INTO list (name, origin, created_at) VALUES (?, ?, ?)", arrayOf<Any>(name, Origin.MKFA.key, now),
+    )
+    db.lastId()
+  }
+
+  /** Not one of an export: the next export finds its list by the name. */
+  fun rename(list: Long, name: String): Unit = access { db ->
+    db.execSQL(
+      "UPDATE list SET name = ? WHERE id = ? AND origin <> ?", arrayOf<Any>(name, list, Origin.EXPORT.key),
+    )
+  }
+
+  /**
+   * The place with this name that was saved from the map here or next to it: the tiles of another
+   * zoom have it a little elsewhere.
+   */
+  fun savedAt(name: String, lat: Double, lon: Double): Long? = access { db ->
+    db.rawQuery(
+      """SELECT place.id, lat, lon FROM place JOIN fact ON fact.place_id = place.id
+        WHERE place.name = ? AND source = ? AND lat IS NOT NULL AND lon IS NOT NULL""",
+      arrayOf(name, MAP),
+    ).map { row ->
+      val metres = FloatArray(1)
+      Location.distanceBetween(lat, lon, row.getDouble(1), row.getDouble(2), metres)
+      row.getLong(0) to metres[0]
+    }.filter { it.second <= SAME_METRES }.minByOrNull { it.second }?.first
+  }
+
+  /** The lists that a place is in. */
+  fun listsWith(place: Long): List<Long> = access { db ->
+    db.ids("SELECT list_id FROM membership WHERE place_id = ? AND removed_at IS NULL", place)
+  }
+
+  /** Puts a place into a list, a new one without an id. Returns the id of the place. */
+  fun save(list: Long, id: Long?, place: NewPlace, now: Long): Long = access { db ->
+    val saved = id?.let { db.ids("SELECT id FROM place WHERE id = ?", it).firstOrNull() } ?: run {
+      db.execSQL(
+        "INSERT INTO place (url, name, created_at) VALUES (?, ?, ?)", arrayOf<Any?>(place.url, place.name, now),
+      )
+      db.lastId().also { addFacts(db, it, place.facts, now) }
+    }
+    db.execSQL(
+      "INSERT OR IGNORE INTO membership (list_id, place_id, origin, added_at) VALUES (?, ?, ?, ?)",
+      arrayOf<Any>(list, saved, Origin.MKFA.key, now),
+    )
+    db.execSQL(
+      """UPDATE membership SET removed_at = NULL, origin = ?
+        WHERE list_id = ? AND place_id = ? AND removed_at IS NOT NULL""",
+      arrayOf<Any>(Origin.MKFA.key, list, saved),
+    )
+    db.execSQL("UPDATE list SET used_at = ? WHERE id = ?", arrayOf<Any>(now, list))
+    saved
+  }
+
+  /** Takes a place out of a list. That it was there is kept: an export does not bring it back. */
+  fun takeOut(list: Long, place: Long, now: Long): Unit = access { db ->
+    db.execSQL(
+      "UPDATE membership SET removed_at = ? WHERE list_id = ? AND place_id = ? AND removed_at IS NULL",
+      arrayOf<Any>(now, list, place),
+    )
+  }
+
+  /** Takes that back: everything about the place in the list is as it was. */
+  fun putBack(list: Long, place: Long): Unit = access { db ->
+    db.execSQL(
+      "UPDATE membership SET removed_at = NULL WHERE list_id = ? AND place_id = ?", arrayOf<Any>(list, place),
+    )
+  }
+
   /** The texts of shared places that no name has been read from yet, by the id of the place. */
   fun unread(): Map<Long, String> = access { db ->
     db.rawQuery(
@@ -372,7 +446,7 @@ class SavedPlaceStore(
   }
 
   /**
-   * Adds what a shared text says. An id that another place has is left out: joining the two is for
+   * Adds what a shared text or the user says. An id that another place has is left out: joining the two is for
    * the next export (#214).
    */
   fun describe(place: Long, known: NewPlace, now: Long): Unit = access { db ->
@@ -444,6 +518,9 @@ class SavedPlaceStore(
   }
 
   companion object {
+    /** The source of what the map says, as in src/places/store.ts. */
+    private const val MAP = "map"
+    private const val SAME_METRES = 30f
     private const val DELETE_LEFT =
       "DELETE FROM place WHERE id = ? AND NOT EXISTS (SELECT 1 FROM membership WHERE place_id = place.id)"
 

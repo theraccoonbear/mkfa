@@ -9,6 +9,8 @@ import { Header } from '../Header';
 import { DeletePanel } from './DeletePanel';
 import { startLookup } from './lookup';
 import { LookupNotice } from './LookupNotice';
+import { ListNameField } from './NameField';
+import { useKeyboard } from './useKeyboard';
 import type { SavedPlaces } from './store';
 
 /** The lists of saved places, and how to get them. `covered`: another screen lies on this one. */
@@ -31,6 +33,8 @@ export function PlacesScreen({
   const [found, setFound] = useState<Awaited<ReturnType<SavedPlaces['lists']>>>();
   const [failed, setFailed] = useState(false);
   const [areTargets, setAreTargets] = useState<boolean | null>(null);
+  const [naming, setNaming] = useState(false);
+  const keyboard = useKeyboard();
   const [changes, setChanges] = useState(0);
   useEffect(() => {
     if (covered) return;
@@ -59,9 +63,10 @@ export function PlacesScreen({
     store.setShareTargets(on).catch(() => setAreTargets(!on));
   };
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { paddingBottom: keyboard }]}>
       <Header title="Saved places" back={back} />
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingLeft: insets.left,
           paddingRight: insets.right,
@@ -95,9 +100,26 @@ export function PlacesScreen({
           </Pressable>
         ))}
         <View style={styles.panel}>
+          {naming ? (
+            <ListNameField
+              action="Make list"
+              taken={lists.map(({ name }) => name)}
+              submit={async (name) => {
+                await store.make(name);
+                setNaming(false);
+                setChanges((before) => before + 1);
+              }}
+              cancel={() => setNaming(false)}
+            />
+          ) : (
+            <View style={styles.buttons}>
+              <Button label="New list" onPress={() => setNaming(true)} plain />
+            </View>
+          )}
           <Text style={styles.text}>
-            To add a place, share it from Google Maps to mkfa, or to one of your lists. It is stored
-            at once, also without a signal.
+            To add a place, tap its name on the map, or hold any point there. Or share it from
+            Google Maps to mkfa, or to one of your lists. It is stored at once, also without a
+            signal.
           </Text>
           {areTargets !== null && (
             <View style={styles.option}>
@@ -136,7 +158,7 @@ export function PlacesScreen({
         {lists.length > 0 && (
           <DeletePanel
             label="Delete all lists"
-            question="Delete all lists from exports, with their places? What you have shared stays, and so does everything at Google."
+            question="Delete all lists from exports, with their places? What you have shared or saved here stays, and so does everything at Google."
             remove={async () => {
               await store.removeImported();
               setChanges((before) => before + 1);

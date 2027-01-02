@@ -1,8 +1,9 @@
 import { isGoogleMaps, isWebAddress, readSavedAddress } from '@mkfa/core/saved-places';
 import { useEffect, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colours } from '../colours';
+import { Button } from '../Button';
 import { ExternalLink } from '../ExternalLink';
 import { count } from '../format';
 import { Header } from '../Header';
@@ -10,7 +11,10 @@ import { DeletePanel } from './DeletePanel';
 import { describeKinds } from './kindText';
 import { useLookup } from './lookup';
 import { LookupNotice } from './LookupNotice';
+import { ListNameField } from './NameField';
+import { titleOf } from './titleOf';
 import type { SavedPlaces, StoredList, StoredPlace } from './store';
+import { useKeyboard } from './useKeyboard';
 
 /** The places of one list, each with its link to Google Maps. */
 export function PlaceListScreen({
@@ -25,7 +29,25 @@ export function PlaceListScreen({
   const insets = useSafeAreaInsets();
   const [list, setList] = useState<StoredList>();
   const [places, setPlaces] = useState<readonly StoredPlace[]>();
+  const [names, setNames] = useState<readonly string[]>([]);
   const [failed, setFailed] = useState(false);
+  const [changes, setChanges] = useState(0);
+  const [renaming, setRenaming] = useState(false);
+  const [message, setMessage] = useState<string>();
+  /** The place that was taken out last. */
+  const [out, setOut] = useState<number>();
+  const keyboard = useKeyboard();
+  const change = async (work: Promise<void>, said: string, place?: number) => {
+    try {
+      await work;
+      setMessage(said);
+      setOut(place);
+    } catch {
+      // The error is dropped: nothing about a place belongs in a log.
+      setMessage('That did not work. Is the storage full?');
+    }
+    setChanges((before) => before + 1);
+  };
   const lookup = useLookup().state;
   useEffect(() => {
     let left = false;
@@ -33,6 +55,7 @@ export function PlaceListScreen({
       ([{ lists }, found]) => {
         if (left) return;
         setList(lists.find((one) => one.id === id));
+        setNames(lists.filter((one) => one.id !== id).map(({ name }) => name));
         setPlaces(found);
       },
       () => !left && setFailed(true),
@@ -41,21 +64,60 @@ export function PlaceListScreen({
       left = true;
     };
     // Read again when the lookup is done.
-  }, [store, id, lookup]);
+  }, [store, id, lookup, changes]);
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { paddingBottom: keyboard }]}>
       <Header title={list?.name ?? 'List'} back={back} />
       <LookupNotice />
       {failed && <Text style={styles.message}>The list cannot be read.</Text>}
+      <View role="status" accessibilityLiveRegion="polite">
+        {message !== undefined && <Text style={styles.message}>{message}</Text>}
+      </View>
+      {out !== undefined && (
+        <View style={styles.undo}>
+          <Button label="Undo" onPress={() => change(store.putBack(id, out), 'Put back.')} plain />
+        </View>
+      )}
       {places && (
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={places}
           keyExtractor={(place) => String(place.id)}
-          renderItem={({ item }) => <Row place={item} />}
+          renderItem={({ item }) => (
+            <Row
+              place={item}
+              takeOut={() =>
+                void change(
+                  store.takeOut(id, item.id),
+                  `Taken out of this list: ${titleOf(item)}.`,
+                  item.id,
+                )
+              }
+            />
+          )}
           ListHeaderComponent={
             <View style={styles.head}>
               {list?.description && <Text style={styles.text}>{list.description}</Text>}
               <Text style={styles.small}>{count(places.length, 'place')}</Text>
+              {list?.origin !== undefined &&
+                list.origin !== 'export' &&
+                (renaming ? (
+                  <ListNameField
+                    action="Rename"
+                    initial={list.name}
+                    taken={names}
+                    submit={async (name) => {
+                      await store.rename(id, name);
+                      setRenaming(false);
+                      setChanges((before) => before + 1);
+                    }}
+                    cancel={() => setRenaming(false)}
+                  />
+                ) : (
+                  <View style={styles.buttons}>
+                    <Button label="Rename list" onPress={() => setRenaming(true)} plain />
+                  </View>
+                ))}
             </View>
           }
           ListFooterComponent={
@@ -81,7 +143,7 @@ export function PlaceListScreen({
   );
 }
 
-function Row({ place }: { place: StoredPlace }) {
+function Row({ place, takeOut }: { place: StoredPlace; takeOut: () => void }) {
   const { title, note, url, tags, comment, text: shared, facts } = place;
   const kind = url === null ? 'unknown' : readSavedAddress(url).kind;
   // What a short link leads to cannot be told, but it was shared as a place.
@@ -90,7 +152,7 @@ function Row({ place }: { place: StoredPlace }) {
   const known = describeKinds(place);
   return (
     <View style={styles.row}>
-      <Text style={styles.name}>{title ?? 'Place without a name'}</Text>
+      <Text style={styles.name}>{titleOf(place)}</Text>
       {[known.kinds, note, comment, tags.join(', ')].map(
         (text, i) =>
           text && (
@@ -115,6 +177,15 @@ function Row({ place }: { place: StoredPlace }) {
           style={styles.link}
         />
       )}
+      {/* Android does not tell its accessibility services that a text can be tapped. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Take out of the list: ${titleOf(place)}`}
+        style={styles.takeOut}
+        onPress={takeOut}
+      >
+        <Text style={styles.takeOutText}>Take out of the list</Text>
+      </Pressable>
     </View>
   );
 }
@@ -133,5 +204,9 @@ const styles = StyleSheet.create({
   name: { color: colours.nearBlack, fontSize: 16, fontWeight: '600' },
   text: { color: colours.nearBlack, fontSize: 16 },
   small: { color: colours.gray, fontSize: 14 },
+  buttons: { flexDirection: 'row' },
+  undo: { flexDirection: 'row', paddingHorizontal: 16, paddingBottom: 12 },
+  takeOut: { alignSelf: 'flex-start', paddingVertical: 14 },
+  takeOutText: { color: colours.raspberry, fontSize: 16 },
   link: { alignSelf: 'flex-start', paddingVertical: 14, color: colours.link, fontSize: 16 },
 });
