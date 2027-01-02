@@ -181,6 +181,14 @@ test('the result of the list is put on the map, and says what is not on it', asy
   const below = boxOf({ lat, lon, zoom }, { width: 360, height: 333 - 2 * 144 });
   expect(below[3]).toBeGreaterThan(48);
   expect(boxOf({ lat, lon, zoom }, { width: 360, height: 333 })[1]).toBeLessThan(45.1);
+  // Lower than what covers it: still a view.
+  await fireEvent(screen.getByTestId('place-map'), 'layout', {
+    nativeEvent: { layout: { width: 360, height: 120 } },
+  });
+  await see([-93, 40, -91, 41]);
+  await fireEvent.press(screen.getByText('Show all'));
+  const last = mockMove.mock.lastCall?.[0] as { center: number[]; zoom: number };
+  expect([...last.center, last.zoom].every(Number.isFinite)).toBe(true);
   await fireEvent.press(screen.getByText('List'));
   expect(openList).toHaveBeenCalledTimes(1);
   expect(fetcher).not.toHaveBeenCalled();

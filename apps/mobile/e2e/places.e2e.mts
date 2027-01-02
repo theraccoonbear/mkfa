@@ -212,9 +212,9 @@ test('a list is crossed with a kind, without a connection', async () => {
 const SYMBOL = [0xa6, 0x1e, 0x4d];
 /**
  * Where "Show all" puts a single place, in pixels, of which the map has two for each point: in the
- * middle (as in kept.e2e.mts), and 48 points lower because of what covers the top.
+ * middle (as in kept.e2e.mts), and 36 points lower because of what covers the top.
  */
-const PLACE = [360, 333 + 96] as const;
+const PLACE = [360, 333 + 72] as const;
 const around = (reach: number): [number, number, number, number] =>
   [...[PLACE[0] - reach, PLACE[1] - reach], ...[PLACE[0] + reach, PLACE[1] + reach]] as [
     number,

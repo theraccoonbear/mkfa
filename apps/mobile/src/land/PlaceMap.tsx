@@ -27,8 +27,13 @@ const SAVED_REACH = { top: 12, right: 12, bottom: 12, left: 12 };
 const GROUP_RADIUS = 36;
 /** Further in no groups are made: what lies on the same point is opened together. */
 const GROUP_MAX_ZOOM = 16;
-/** How much of the map the buttons and the bar at its top cover, in points, less the margin. */
-const COVERED = 96;
+/**
+ * By how much less than its height the map is taken for the places shown, in points: they lie below
+ * the bar at its top, and a single one above the notice about a missing map.
+ */
+const COVERED = 72;
+/** Around them, which takes them clear of the bar. */
+const MARGIN = 80;
 /** As close as the map goes for a single place. */
 const SHOW_ZOOM = 14;
 const NONE: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -107,7 +112,9 @@ export function PlaceMap({
   useEffect(() => {
     if (!show || show.length === 0 || !size.current) return;
     const { width, height } = size.current;
-    const view = viewOf(bounds(show), { width, height: height - COVERED }, 56, SHOW_ZOOM);
+    // A map can be lower than that, as on a divided screen.
+    const free = { width, height: Math.max(height - COVERED, 2 * MARGIN + 48) };
+    const view = viewOf(bounds(show), free, MARGIN, SHOW_ZOOM);
     // Further north by half of what is covered, so that the places lie in the middle of the rest.
     const [, , , lat] = boxOf(view, { width, height: COVERED });
     const next = { ...view, lat };
