@@ -4,7 +4,7 @@ DEPS := node_modules/.package-lock.json
 # What a build is made of, for files of raw data (ADR-1076). Empty without git.
 COMMIT = EXPO_PUBLIC_MKFA_COMMIT=$(shell git describe --always --dirty --abbrev=40 --exclude='*')
 
-.PHONY: check test script-test stack-test format apk recorder-test web web-test brand icons symbols illustrations
+.PHONY: check test script-test stack-test format apk recorder-test web web-test brand icons symbols illustrations places
 check: $(DEPS)
 	$(DEV) npm run check
 
@@ -74,6 +74,10 @@ symbols: $(BRAND)/node_modules/.package-lock.json
 illustrations:
 	$(DEV) node tools/brand/illustrations.ts
 	$(DEV) npx prettier --write apps/mobile/src/illustrations/shapes.ts apps/mobile/src/about/lockup.ts
+
+# The files of places that come with the app, from pinned sources (ADR-1208).
+places: $(DEPS)
+	MKFA_DEV_NET=1 MKFA_DEV_TIMEOUT=5400 $(DEV) node packages/core/tools/places/build.ts
 
 $(DEPS): package-lock.json
 	MKFA_DEV_NET=1 $(DEV) npm ci --no-audit --no-fund

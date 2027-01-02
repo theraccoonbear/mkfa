@@ -184,7 +184,7 @@ A threshold above 0.75 loses matches and avoids no mistake here.
 
 ## Kinds
 
-Thirteen kinds, with their categories in `scripts/research/place-data-kinds.mjs`. A place can have several, or none of them (a bank).
+Thirteen kinds, with their categories in `packages/core/tools/places/kinds.ts`. A place can have several, or none of them (a bank).
 
 | Kind | Source | Holds |
 |---|---|---|
@@ -284,4 +284,3 @@ Services asked: the files of Overture and OpenStreetMap US (parts of them), dump
 - Whether **PAD-US** would close the gap for natural areas. It is in the public domain and the app uses it already, but it was the reference here and could not be tested. Mixed with OpenStreetMap's parks it would have to be published under the ODbL, which is possible.
 - A source for trailheads in Minnesota, and whether Wisconsin's Office of Outdoor Recreation would permit the use of its inventory.
 - Time and memory of a lookup on a phone.
-- The text of Foursquare's notice, which has to go with its records, was not found at the address tried.

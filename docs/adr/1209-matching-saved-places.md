@@ -56,6 +56,8 @@ Answers that are used without asking, and the rest:
 
 Of what is used, 9% (100 places) and 4% (696 places) are wrong with a hint, 5% and 2% with a position. Of the 100 places that are not matched with a hint, 32 have a kind from their name.
 
+With the files of the app (ADR-1208), which have repeats removed and other outlines, no number of right or wrong answers in the table differs by more than 4.
+
 When the place itself is taken out of the data, 5 of the 100 and 20 of the 696 are still matched, with a namesake nearby.
 
 ## Consequences

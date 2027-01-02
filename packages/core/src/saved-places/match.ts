@@ -129,7 +129,8 @@ function alike(
   const weightOf = (word: string) =>
     Math.log(1 + data.names / Math.max(RARE, data.namesWith(word)));
   const found: Alike[] = [];
-  for (const place of data.withWords(words, near)) {
+  const places = near ? data.near(near.at, near.metres, words) : data.named(words);
+  for (const place of places) {
     // "… Trailhead" is not the park of that name, though most of the words are the same
     if (byName.length > 0 && !byName.some((kind) => place.kinds.includes(kind))) continue;
     const likeness = similarity(words, wordsOf(place.name), weightOf);
