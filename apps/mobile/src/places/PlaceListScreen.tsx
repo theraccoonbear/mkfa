@@ -7,6 +7,9 @@ import { ExternalLink } from '../ExternalLink';
 import { count } from '../format';
 import { Header } from '../Header';
 import { DeletePanel } from './DeletePanel';
+import { describeKinds } from './kindText';
+import { useLookup } from './lookup';
+import { LookupNotice } from './LookupNotice';
 import type { SavedPlaces, StoredList, StoredPlace } from './store';
 
 /** The places of one list, each with its link to Google Maps. #211 replaces this screen. */
@@ -23,6 +26,7 @@ export function PlaceListScreen({
   const [list, setList] = useState<StoredList>();
   const [places, setPlaces] = useState<readonly StoredPlace[]>();
   const [failed, setFailed] = useState(false);
+  const lookup = useLookup().state;
   useEffect(() => {
     let left = false;
     Promise.all([store.lists(), store.places(id)]).then(
@@ -36,10 +40,12 @@ export function PlaceListScreen({
     return () => {
       left = true;
     };
-  }, [store, id]);
+    // Read again when the lookup is done.
+  }, [store, id, lookup]);
   return (
     <View style={styles.screen}>
       <Header title={list?.name ?? 'List'} back={back} />
+      <LookupNotice />
       {failed && <Text style={styles.message}>The list cannot be read.</Text>}
       {places && (
         <FlatList
@@ -49,10 +55,7 @@ export function PlaceListScreen({
           ListHeaderComponent={
             <View style={styles.head}>
               {list?.description && <Text style={styles.text}>{list.description}</Text>}
-              <Text style={styles.small}>
-                {count(places.length, 'place')}. What kind of place each is, and where exactly, is
-                not known yet.
-              </Text>
+              <Text style={styles.small}>{count(places.length, 'place')}</Text>
             </View>
           }
           ListFooterComponent={
@@ -84,10 +87,11 @@ function Row({ place }: { place: StoredPlace }) {
   // What a short link leads to cannot be told, but it was shared as a place.
   const isPlace = kind === 'place' || (kind === 'unknown' && shared !== null);
   const isLocated = facts.some(({ lat }) => lat !== null);
+  const known = describeKinds(place);
   return (
     <View style={styles.row}>
       <Text style={styles.name}>{title ?? 'Place without a name'}</Text>
-      {[note, comment, tags.join(', ')].map(
+      {[known.kinds, note, comment, tags.join(', ')].map(
         (text, i) =>
           text && (
             <Text key={i} style={styles.text}>
@@ -101,6 +105,7 @@ function Row({ place }: { place: StoredPlace }) {
           Shared from Google Maps.{!isLocated && ' Its position is not known yet.'}
         </Text>
       )}
+      {known.note !== '' && <Text style={styles.small}>{known.note}</Text>}
       {!isPlace && <Text style={styles.small}>May not be a place</Text>}
       {/* The address comes from a file: nothing but a web page is opened. */}
       {url !== null && isWebAddress(url) && (

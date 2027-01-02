@@ -11,6 +11,12 @@ android {
   defaultConfig {
     testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
   }
+  // The data in which saved places are looked up, with their licences (ADR-1211)
+  sourceSets {
+    main {
+      assets.srcDirs += '../../../assets/places'
+    }
+  }
   // The tests run against what is shipped, and no debug variants have to be built for them.
   testBuildType 'release'
   buildTypes {

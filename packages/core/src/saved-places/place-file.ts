@@ -1,8 +1,10 @@
-import { inflateSync, strFromU8 } from 'fflate';
+import { Inflate, strFromU8 } from 'fflate';
+import { finish, type Steps } from '../steps.ts';
 import type { Outline } from '../land/outline.ts';
+import type { LatLon } from '../latlon.ts';
 import { PLACE_KINDS, type PlaceKind } from './kinds.ts';
 import {
-  byWord,
+  byWordInSteps,
   metresToOutlines,
   pickNamed,
   pickNear,
@@ -42,17 +44,30 @@ export interface PlaceFileHead {
 /** Squares kept unpacked. A lookup touches four at most, and the next one is often nearby. */
 const KEPT = 8;
 
+/** Bytes that are unpacked, or turned into text, in one step. */
+const STEP_BYTES = 8192;
+
 /** Reads a file of places. Holds the packed file, its words, and a few squares around the last lookups. */
-export function readPlaceFile(file: Uint8Array): PlaceData {
+export const readPlaceFile = (file: Uint8Array): PlaceData => finish(readPlaceFileInSteps(file));
+
+/** The version of a file, without reading the rest of it. */
+export const placeFileVersion = (file: Uint8Array): string => finish(readHead(file)).head.version;
+
+function* readHead(file: Uint8Array): Steps<{ head: PlaceFileHead; words: number; at: number }> {
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
   if (strFromU8(file.subarray(0, MAGIC.length), true) !== MAGIC)
     throw new Error('not a place file');
-  let at = MAGIC.length + 8;
+  const start = MAGIC.length + 8;
+  const at = start + view.getUint32(MAGIC.length, true);
+  const head = JSON.parse(strFromU8(yield* unpacked(file.subarray(start, at)))) as PlaceFileHead;
+  return { head, words: view.getUint32(MAGIC.length + 4, true), at };
+}
+
+export function* readPlaceFileInSteps(file: Uint8Array): Steps<PlaceData> {
+  const { head, words: wordBytes, at: start } = yield* readHead(file);
+  let at = start;
   const next = (bytes: number) => file.subarray(at, (at += bytes));
-  const head = JSON.parse(
-    strFromU8(inflateSync(next(view.getUint32(MAGIC.length, true)))),
-  ) as PlaceFileHead;
-  const words = strFromU8(inflateSync(next(view.getUint32(MAGIC.length + 4, true))));
+  const words = yield* textOf(yield* unpacked(next(wordBytes)));
   const squares = head.squares.map(([row, column, bytes]) => ({
     row,
     column,
@@ -62,8 +77,9 @@ export function readPlaceFile(file: Uint8Array): PlaceData {
   const kindOf = head.kinds.map((name) => PLACE_KINDS.find((kind) => kind === name));
 
   const kept = new Map<number, ByWord>();
-  function square(number: number): ByWord {
-    const content = kept.get(number) ?? byWord(unpack(number));
+  const square = (number: number) => finish(squareInSteps(number));
+  function* squareInSteps(number: number): Steps<ByWord> {
+    const content = kept.get(number) ?? (yield* byWordInSteps(yield* placesOf(number)));
     kept.delete(number);
     kept.set(number, content);
     for (const oldest of kept.keys()) {
@@ -72,12 +88,13 @@ export function readPlaceFile(file: Uint8Array): PlaceData {
     }
     return content;
   }
-  function unpack(number: number): KnownPlace[] {
+  function* placesOf(number: number): Steps<KnownPlace[]> {
     const { row, column, packed } = squares[number] as (typeof squares)[number];
-    const bytes = inflateSync(packed);
+    const bytes = yield* unpacked(packed);
     const numbers = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const end = 4 + numbers.getUint32(0, true);
-    const names = strFromU8(bytes.subarray(4, end)).split('\n');
+    const names = (yield* textOf(bytes.subarray(4, end))).split('\n');
+    yield;
     const read = (which: number, i: number) =>
       numbers.getUint16(end + 2 * (which * names.length + i), true);
     return names.map((name, i) => {
@@ -103,27 +120,70 @@ export function readPlaceFile(file: Uint8Array): PlaceData {
     return line;
   }
 
+  const squaresAround = (position: LatLon, metres: number) =>
+    squaresNear(position, metres, head.side).flatMap((key) => numberOf.get(key) ?? []);
+  /** The places found by name last, so that `prepare` is of use when they are in many squares. */
+  let last: { readonly words: string; readonly places: readonly KnownPlace[] } | undefined;
+  function* namedInSteps(wanted: ReadonlySet<string>): Steps<readonly KnownPlace[]> {
+    const key = [...wanted].join(' ');
+    if (last?.words === key) return last.places;
+    const places: KnownPlace[] = [];
+    const [rarest] = [...wanted].map(lineOf).sort((a, b) => a.names - b.names);
+    let number = 0;
+    for (const step of rarest?.names ? rarest.squares.split(',') : []) {
+      number += Number(step);
+      places.push(...pickNamed(yield* squareInSteps(number), wanted));
+      yield;
+    }
+    last = { words: key, places };
+    return places;
+  }
+
   return {
     version: head.version,
     names: head.names,
     namesWith: (word) => lineOf(word).names,
     metresToArea: (position) => metresToOutlines(position, head.outlines),
-    near(position, metres, wanted) {
-      const around = squaresNear(position, metres, head.side).flatMap(
-        (key) => numberOf.get(key) ?? [],
-      );
-      return pickNear(around.map(square), position, metres, wanted);
-    },
-    named(wanted) {
-      const [rarest] = [...wanted].map(lineOf).sort((a, b) => a.names - b.names);
-      if (!rarest?.names) return [];
-      let number = 0;
-      return rarest.squares
-        .split(',')
-        .map((step) => (number += Number(step)))
-        .flatMap((each) => pickNamed(square(each), wanted));
+    near: (position, metres, wanted) =>
+      pickNear(squaresAround(position, metres).map(square), position, metres, wanted),
+    named: (wanted) => finish(namedInSteps(wanted)),
+    *prepare(wanted, near) {
+      if (!near) yield* namedInSteps(wanted);
+      else for (const number of squaresAround(near.at, near.metres)) yield* squareInSteps(number);
     },
   };
+}
+
+/** Unpacks raw deflate. */
+function* unpacked(packed: Uint8Array): Steps<Uint8Array> {
+  const parts: Uint8Array[] = [];
+  const inflate = new Inflate((part) => parts.push(part));
+  for (let at = 0; at < packed.length; at += STEP_BYTES) {
+    inflate.push(packed.subarray(at, at + STEP_BYTES), at + STEP_BYTES >= packed.length);
+    yield;
+  }
+  const all = new Uint8Array(parts.reduce((total, { length }) => total + length, 0));
+  let at = 0;
+  for (const part of parts) {
+    all.set(part, at);
+    at += part.length;
+  }
+  return all;
+}
+
+const NEWLINE = 10;
+
+/** Text in UTF-8, line by line, so that no character is cut. */
+function* textOf(bytes: Uint8Array): Steps<string> {
+  const parts: string[] = [];
+  for (let at = 0; at < bytes.length;) {
+    const newline = bytes.indexOf(NEWLINE, at + STEP_BYTES);
+    const end = newline < 0 ? bytes.length : newline + 1;
+    parts.push(strFromU8(bytes.subarray(at, end)));
+    at = end;
+    yield;
+  }
+  return parts.join('');
 }
 
 /** The line of sorted text that starts with a word, or another one when there is none. */

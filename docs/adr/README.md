@@ -59,6 +59,7 @@ An ADR for an issue is numbered 1000 + the issue number; foundation ADRs start a
 | [1208](1208-place-data.md) | Accepted | Kind and position of a saved place come from a file in the app, made from Overture Maps and OpenStreetMap |
 | [1209](1209-matching-saved-places.md) | Accepted | A saved place is matched without asking only when nine in ten such matches are right |
 | [1210](1210-store-of-saved-places.md) | Accepted | Saved places are in a database file of their own, and an export is shown before it is stored |
+| [1211](1211-kinds-looked-up-on-the-phone.md) | Accepted | Saved places are looked up on the phone in short steps, and the result is stored |
 | [1215](1215-sharing-from-google-maps.md) | Accepted | A place shared from Google Maps is stored by Kotlin alone, and read when its list is opened |
 | [1216](1216-saved-places-keep-themselves-up-to-date.md) | Proposed | New saved places come in at once by sharing or saving in mkfa, and Google's scheduled export is the safety net |
 <!-- adr-index:end -->

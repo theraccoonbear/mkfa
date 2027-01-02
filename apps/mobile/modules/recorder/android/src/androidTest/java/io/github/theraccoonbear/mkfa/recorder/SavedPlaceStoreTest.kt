@@ -229,4 +229,70 @@ class SavedPlaceStoreTest {
     store.describe(99, NewPlace(name = "x", facts = pin.facts), 5000)
     assertEquals(1, count("fact"))
   }
+
+  private fun lookup(place: Long, state: String, vararg facts: Fact) =
+    Lookup(place, state, "v1", 0.95, """[{"name":"x"}]""", facts.toList())
+
+  @Test
+  fun aLookupIsKeptAndChangesNothingElseAboutThePlace() {
+    val (one, two) = store.import(
+      listOf(list("One", pin.copy(title = null, name = "In the address")), list("Two", field, pin)), 1000,
+    )
+    val (fieldId, pinId) = store.places(two).map { it.id }
+    sql { it.execSQL("INSERT INTO correction VALUES (?, 'kinds', '[\"bar\"]', 1)", arrayOf(pinId)) }
+    assertEquals(
+      listOf(
+        PlaceToLookUp(pinId, "Dropped pin", null, pin.facts, null),
+        PlaceToLookUp(fieldId, "Wrigley Field", field.cellId, emptyList(), null),
+      ).sortedBy { it.id },
+      store.toLookUp(),
+    )
+    val found = Fact("data", 43.5, -89.5, kinds = """["sight"]""")
+    store.storeLookups(
+      listOf(lookup(pinId, "matched", found), lookup(fieldId, "suggested"), lookup(99, "none", found)), 2000,
+    )
+    store.close()
+    store = SavedPlaceStore(context, database.path)
+    assertEquals(listOf("v1", "v1"), store.toLookUp().map { it.version })
+    val (suggested, matched) = store.places(two)
+    assertEquals(
+      listOf("suggested", """[{"name":"x"}]""", emptyList<Fact>()),
+      listOf(suggested.lookup, suggested.candidates, suggested.facts),
+    )
+    assertEquals(listOf("matched", pin.facts + found), listOf(matched.lookup, matched.facts))
+
+    // A later result takes the place of the earlier one, and of nothing else.
+    store.storeLookups(listOf(lookup(pinId, "none")), 3000)
+    assertEquals(pin.facts, store.places(two).last().facts)
+    assertThrows(IllegalArgumentException::class.java) {
+      store.storeLookups(listOf(lookup(pinId, "matched", Fact("address", 1.0, 2.0))), 4000)
+    }
+    assertEquals(pin.facts, store.places(two).last().facts)
+    assertEquals(
+      listOf("""["bar"]"""),
+      sql { db -> db.rawQuery("SELECT value FROM correction", null).map { it.getString(0) } },
+    )
+    store.remove(one)
+    store.remove(two)
+    assertEquals(0, count("lookup"))
+  }
+
+  @Test
+  fun aPlaceThatWasTakenOutIsNotLookedUp() {
+    store.import(listOf(list("One", field)), 1000)
+    sql { it.execSQL("UPDATE membership SET removed_at = 1") }
+    assertEquals(emptyList<PlaceToLookUp>(), store.toLookUp())
+  }
+
+  @Test
+  fun thePlaceDataAndItsLicencesAreInTheApp() {
+    val files = context.assets.list("").orEmpty().toSet()
+    assertEquals(
+      emptySet<String>(),
+      setOf(
+        "businesses.places", "outdoors.places", "ODbL-1.0.txt", "CDLA-Permissive-2.0.txt", "Apache-2.0.txt",
+        "CC0-1.0.txt", "FOURSQUARE-NOTICE.txt",
+      ) - files,
+    )
+  }
 }

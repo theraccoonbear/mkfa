@@ -7,6 +7,8 @@ import { ExternalLink } from '../ExternalLink';
 import { count } from '../format';
 import { Header } from '../Header';
 import { DeletePanel } from './DeletePanel';
+import { startLookup } from './lookup';
+import { LookupNotice } from './LookupNotice';
 import type { SavedPlaces } from './store';
 
 /** The lists of saved places, and how to get them. `covered`: another screen lies on this one. */
@@ -36,6 +38,7 @@ export function PlacesScreen({
         if (left) return;
         setFound(lists);
         setFailed(false);
+        void startLookup();
       },
       () => !left && setFailed(true),
     );
@@ -71,6 +74,7 @@ export function PlacesScreen({
             your export again to have the lists back.
           </Text>
         )}
+        <LookupNotice />
         {lists.map(({ id, name, places }) => (
           <Pressable
             key={id}

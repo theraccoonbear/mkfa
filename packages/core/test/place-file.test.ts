@@ -7,7 +7,9 @@ import {
   matchPlace,
   PLACE_KINDS,
   placeDataOf,
+  placeFileVersion,
   readPlaceFile,
+  readPlaceFileInSteps,
   type KnownPlace,
   type PlaceData,
 } from '../src/saved-places/index.ts';
@@ -100,6 +102,28 @@ describe('a file of places', () => {
     const inside = new Uint8Array(bytes.length + 3);
     inside.set(bytes, 3);
     expect(readPlaceFile(inside.subarray(3)).version).toBe(file.version);
+  });
+
+  test('is read in steps, which do the slow part of a lookup ahead', () => {
+    const steps = readPlaceFileInSteps(bytes);
+    let pauses = 0;
+    let step = steps.next();
+    for (; !step.done; step = steps.next()) pauses += 1;
+    expect(pauses).toBeGreaterThan(bytes.length / 100_000);
+    const stepped = step.value;
+    expect(stepped.version).toBe(file.version);
+    expect(placeFileVersion(bytes)).toBe(file.version);
+    const at = { lat: 45.1, lon: -92.1 };
+    for (const near of [undefined, { at, metres: 12_000 }]) {
+      const words = wordsOf(pick(places).name);
+      const pausesAhead = [...(stepped.prepare?.(words, near) ?? [])].length;
+      expect(pausesAhead).toBeGreaterThan(0);
+      // Nothing is left to unpack.
+      expect([...(stepped.prepare?.(words, near) ?? [])]).toEqual([]);
+      const some = near ? stepped.near(at, near.metres, words) : stepped.named(words);
+      const same = near ? file.near(at, near.metres, words) : file.named(words);
+      expect(found(some)).toEqual(found(same));
+    }
   });
 
   test('something else is refused', () => {

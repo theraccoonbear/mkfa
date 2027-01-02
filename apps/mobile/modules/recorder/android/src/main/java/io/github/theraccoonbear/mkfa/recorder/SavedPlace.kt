@@ -69,7 +69,38 @@ data class SavedPlace(
   val facts: List<Fact>,
   /** What was shared, as it came. */
   val text: String? = null,
+  /** Places of the data that it may be, the best first. A list in JSON. */
+  val candidates: String? = null,
 )
+
+/** What a place is looked up by, and what the last result was made with (ADR-1211). */
+data class PlaceToLookUp(
+  val id: Long,
+  val name: String?,
+  val cellId: String?,
+  val facts: List<Fact>,
+  /** Null before it was looked up. */
+  val version: String?,
+)
+
+/** What became of looking up a place in the data of the app. */
+data class Lookup(
+  val place: Long,
+  /** The result by its key, as `MatchResult` in packages/core. */
+  val state: String,
+  /** The data, the matching and the place that the result was made with. */
+  val version: String,
+  val confidence: Double?,
+  /** A list in JSON. */
+  val candidates: String?,
+  /** Their sources are among [Lookup.SOURCES]. */
+  val facts: List<Fact>,
+) {
+  companion object {
+    /** Facts that only a lookup writes: from the data, and from the words of the name. */
+    val SOURCES = listOf("data", "name")
+  }
+}
 
 /** Where a shared place is now, and what it takes to undo that. */
 data class SharedPlace(

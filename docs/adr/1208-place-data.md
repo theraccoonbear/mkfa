@@ -25,7 +25,7 @@ The figures are in [docs/research/place-data.md](../research/place-data.md). Of 
 
 **Licences.** The files lie beside the code with licences of their own: ODbL for the outdoor file, CDLA Permissive 2.0 with the notices of the sources for the other. The MIT licence does not cover them. The About screen credits both and links to their terms and to Foursquare's notice.
 
-**Reading.** The places lie in squares of 0.25°, packed one by one, with a list of all words and where they occur. Only the packed file, that list and eight squares of each file are in memory: about 16 MB for both files, measured with Node.js on a PC, where a lookup with a hint takes 15 ms and one by name alone 53 ms. On a phone this has not been measured.
+**Reading.** The places lie in squares of 0.25°, packed one by one, with a list of all words and where they occur. Only the packed file, that list and eight squares of each file are in memory: about 16 MB for both files, measured with Node.js on a PC, where a lookup with a hint takes 15 ms and one by name alone 53 ms. On a phone this has not been measured. The JavaScript of the app is much slower, so it reads and looks up in steps (ADR-1211).
 
 **Upkeep.** `make places` makes the files from pinned sources; the files are committed, because Overture deletes releases after 60 days and OpenStreetMap US keeps only the newest. It stops when a source is not the pinned one, or when a category it relies on is gone.
 

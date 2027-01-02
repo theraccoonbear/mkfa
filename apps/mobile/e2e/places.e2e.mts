@@ -4,6 +4,7 @@
  */
 import { strToU8, zipSync } from 'fflate';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   airplane,
@@ -21,6 +22,7 @@ import {
   see,
   shell,
   tap,
+  until,
 } from './device.mts';
 
 const HEADER = 'Title,Note,URL,Tags,Comment';
@@ -109,9 +111,73 @@ test('an archive is chosen with the file picker', async () => {
   await see('Open export');
 });
 
+/** Public places with their positions, from PAD-US and Wikivoyage, which the file credits. */
+const reference = JSON.parse(
+  readFileSync(
+    new URL('../../../scripts/research/place-data-reference.json', import.meta.url),
+    'utf8',
+  ),
+) as { test: { name?: string; lat: number; lon: number }[] };
+const LANDMARKS = [
+  { name: 'Seward Cafe', lat: 44.9626, lon: -93.2412 },
+  { name: 'Wrigley Field', lat: 41.9484, lon: -87.6553 },
+  ...reference.test.filter(({ name }) => name !== undefined && !/[",]/.test(name)).slice(0, 60),
+];
+
+test('kinds are looked up on the phone without a connection, and kept', async () => {
+  const rows = LANDMARKS.map(
+    ({ name, lat, lon }) =>
+      `${name},,"https://www.google.com/maps/search/?api=1&query=${lat},${lon}",,`,
+  );
+  await instrument('Offer', {
+    file: await put('Landmarks.csv', `${HEADER}\n${rows.join('\n')}\n`),
+    type: 'text/csv',
+    text: 'Landmarks',
+    tap: 'Store 1 list',
+    then: 'Landmarks, .*',
+  });
+  const since = Date.now();
+  const lookups = () =>
+    query<{ title: string; state: string; kinds: string | null; tried_at: number }>(
+      `SELECT title, state, kinds, tried_at FROM membership JOIN list ON list.id = list_id
+        JOIN lookup ON lookup.place_id = membership.place_id
+        LEFT JOIN fact ON fact.place_id = membership.place_id AND source = 'data'
+        WHERE list.name = 'Landmarks' ORDER BY membership.id`,
+      PLACES,
+    );
+  const places = (await stored()).filter(({ list }) => list === 'Landmarks').length;
+  const found = await until(
+    'the kinds of all places',
+    async () => {
+      const rows = await lookups();
+      return rows.length === places && rows;
+    },
+    300,
+  );
+  const tried = found.map(({ tried_at }) => tried_at);
+  console.log(
+    `looked up ${places} places, seen after ${Date.now() - since} ms;`,
+    `first to last stored: ${Math.max(...tried) - Math.min(...tried)} ms`,
+  );
+  const [cafe, field] = found;
+  assert.deepEqual([cafe?.title, cafe?.state], ['Seward Cafe', 'matched']);
+  assert.deepEqual(JSON.parse(cafe?.kinds ?? ''), ['cafe']);
+  assert.deepEqual([field?.title, field?.state], ['Wrigley Field', 'outside']);
+
+  await kill();
+  await open();
+  await tap('Saved places');
+  await tap('Landmarks, .*');
+  await see('Found as “Seward Cafe” in the data of Overture Maps\\.');
+  await screenshot('place-kinds');
+  assert.deepEqual(await lookups(), found);
+  await back();
+  await see('Open export');
+});
+
 test('no name, note or address of a place is in the log', async () => {
   const isLeak = (line: string) =>
-    /Hidden.Grove|Small.Cafe|Quiet bench|abc123def|abc123fed/i.test(line);
+    /Hidden.Grove|Small.Cafe|Seward.Cafe|Wrigley|Quiet bench|abc123def|abc123fed/i.test(line);
   assert.deepEqual(await positionsInLog(isLeak), []);
 });
 
