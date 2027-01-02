@@ -15,6 +15,7 @@ const TESTS = `${APP}.recorder.test`;
 const DIRECTORY = `/data/data/${APP}/no_backup`;
 export const DATABASE = `${DIRECTORY}/recordings.db`;
 export const EVENTS = `${DIRECTORY}/events.db`;
+export const PLACES = `${DIRECTORY}/places.db`;
 const COPY = '/data/local/tmp/recordings-copy';
 
 export async function adb(...args: string[]): Promise<string> {
@@ -67,6 +68,19 @@ export async function installed(): Promise<void> {
   await adb('install', '-r', '-t', join(apks, 'recorder-test.apk'));
   await shell(`appops set ${TESTS} android:mock_location allow`);
   await adb('logcat', '-G', '16M');
+}
+
+/** Leaves a file on the device. */
+export async function put(
+  name: string,
+  content: string | Uint8Array,
+  directory = '/data/local/tmp',
+) {
+  const file = join(import.meta.dirname, '../../../build/emulator', name);
+  await writeFile(file, content);
+  await adb('push', file, `${directory}/${name}`);
+  await shell(`chmod 644 ${directory}/${name}`);
+  return `${directory}/${name}`;
 }
 
 /** Runs one of the classes of the recorder's instrumented tests. */

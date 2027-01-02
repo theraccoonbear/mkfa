@@ -4,20 +4,18 @@
  */
 import { strToU8, zipSync } from 'fflate';
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import {
-  adb,
   airplane,
   APP,
   back,
   bounds,
-  DATABASE,
   instrument,
   kill,
   open,
+  PLACES,
   positionsInLog,
+  put,
   query,
   screenshot,
   see,
@@ -25,7 +23,6 @@ import {
   tap,
 } from './device.mts';
 
-const PLACES = DATABASE.replace('recordings.db', 'places.db');
 const HEADER = 'Title,Note,URL,Tags,Comment';
 const addressOf = (name: string, cid: string) =>
   `https://www.google.com/maps/place/${name}/data=!4m2!3m1!1s0x0:0x${cid}`;
@@ -35,15 +32,6 @@ const ARCHIVE = zipSync({
   'Takeout/archive_browser.html': strToU8('<html></html>'),
   'Takeout/Saved/Want to go.csv': strToU8(WANTED),
 });
-
-/** Leaves a file on the device. */
-async function put(name: string, content: string | Uint8Array, directory = '/data/local/tmp') {
-  const file = join(import.meta.dirname, '../../../build/emulator', name);
-  await writeFile(file, content);
-  await adb('push', file, `${directory}/${name}`);
-  await shell(`chmod 644 ${directory}/${name}`);
-  return `${directory}/${name}`;
-}
 
 const stored = async () =>
   (
