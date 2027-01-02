@@ -9,7 +9,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd -P)
 e2e=$root/apps/mobile/e2e
 # In this order: gpx adds to the recordings of history, and uninstall looks for them at the end.
-others=(history gpx land follow facing ground kept places uninstall)
+others=(history gpx land follow facing ground kept places share uninstall)
 listed=$(printf '%s.e2e.mts\n' recorder "${others[@]}" | sort)
 found=$(cd "$e2e" && printf '%s\n' *.e2e.mts | sort)
 [ "$listed" = "$found" ] || { echo "run.sh: not every test file is in one part:" $found >&2; exit 1; }
