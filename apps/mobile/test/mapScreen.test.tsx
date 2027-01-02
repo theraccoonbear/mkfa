@@ -22,7 +22,13 @@ jest.mock('@maplibre/maplibre-react-native', () => ({
     mockStart = initialViewState;
     return null;
   },
-  GeoJSONSource: (props: { data: GeoJSON.FeatureCollection; children: React.ReactNode }) => {
+  GeoJSONSource: (props: {
+    id: string;
+    data: GeoJSON.FeatureCollection;
+    children: React.ReactNode;
+  }) => {
+    // The saved places have their own test.
+    if (props.id === 'saved') return null;
     mockShapes = props.data;
     mockLayers = [];
     return props.children;

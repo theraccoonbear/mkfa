@@ -34,6 +34,10 @@ export function PlaceMap({
   /** Places are saved on Android only. */
   chooseNamed?: unknown;
   hold?: unknown;
+  saved?: unknown;
+  openSaved?: unknown;
+  show?: unknown;
+  onArea?: unknown;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<Map>(null);

@@ -1,4 +1,5 @@
 import type { LatLon } from '@mkfa/core';
+import { knownPosition } from '@mkfa/core/saved-places';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,8 +7,10 @@ import { Attribution } from '../Attribution';
 import { Button } from '../Button';
 import { formatRadius } from '../format';
 import { KeptLink } from '../kept/KeptLink';
+import { PlacePanel, PlacesBar } from '../places/PlacesOnMap';
 import { PlacesLink } from '../places/PlacesLink';
 import { SavePanel } from '../places/SavePanel';
+import { select, setArea, useResult, useSelection } from '../places/selection';
 import type { SavedPlaces, Spot } from '../places/store';
 import { useKeyboard } from '../places/useKeyboard';
 import { useUnits, type Units } from '../units';
@@ -15,6 +18,7 @@ import { LandPanel } from './LandPanel';
 import { outlinesOf } from './parcelView';
 import { PlaceMap } from './PlaceMap';
 import { ASKING, askPosition, type Position } from './position';
+import { savedShapes } from './shapes';
 import { useLandLookup } from './useLandLookup';
 import { colours } from '../colours';
 
@@ -42,6 +46,7 @@ export function MapScreen({
   openRecordings,
   openKept,
   openPlaces,
+  openChoice,
   places,
 }: {
   /** Absent where nothing can be recorded. */
@@ -51,6 +56,8 @@ export function MapScreen({
   openKept?: (() => void) | undefined;
   /** Absent where there are no saved places. */
   openPlaces?: (() => void) | undefined;
+  /** Where the saved places on the map are chosen. */
+  openChoice?: (() => void) | undefined;
   /** Where places are saved. Without it every tap asks about the land. */
   places?: SavedPlaces | undefined;
 }) {
@@ -64,6 +71,23 @@ export function MapScreen({
   const [place, setPlace] = useState<LatLon>();
   /** What is to be saved. Nothing about it is asked of anybody. */
   const [spot, setSpot] = useState<Spot>();
+  const { onMap } = useSelection();
+  const saved = useResult(places, onMap, undefined, spot);
+  const placed = useMemo(
+    () =>
+      !onMap
+        ? []
+        : saved.placed.flatMap((one) => {
+            const at = knownPosition(one.facts);
+            return at ? [{ id: one.id, at, one }] : [];
+          }),
+    [onMap, saved.placed],
+  );
+  const shapes = useMemo(() => savedShapes(placed), [placed]);
+  /** The saved places that were tapped. Nothing about them is asked before somebody wants it. */
+  const [tapped, setTapped] = useState<readonly number[]>([]);
+  const opened = tapped.flatMap((id) => placed.find((one) => one.id === id) ?? []);
+  const [all, setAll] = useState<readonly LatLon[]>();
   const [position, setPosition] = useState<Position>();
   const [message, setMessage] = useState<string>();
   const left = useRef(false);
@@ -77,16 +101,28 @@ export function MapScreen({
   const choose = useCallback(
     (next: LatLon) => {
       setSpot(undefined);
+      setTapped([]);
       setPlace(next);
       ask(next);
     },
     [ask],
   );
   const saving = useRef(0);
-  const save = (next: Spot) => {
+  /** Ends what was asked, and what is still waiting for a position. */
+  const leaveLand = () => {
     saving.current++;
     clear();
     setMessage(undefined);
+  };
+  const openSaved = (ids: readonly number[]) => {
+    leaveLand();
+    setSpot(undefined);
+    setPlace(undefined);
+    setTapped(ids);
+  };
+  const save = (next: Spot) => {
+    leaveLand();
+    setTapped([]);
     setSpot(next);
     setPlace(next.position);
   };
@@ -106,13 +142,17 @@ export function MapScreen({
     <View style={[styles.screen, beside && styles.row, { paddingBottom: keyboard }]}>
       <View style={styles.map}>
         <PlaceMap
-          place={place}
+          place={place ?? opened[0]?.at}
           position={position}
           parcels={parcels}
           choose={choose}
           {...(places && {
             chooseNamed: (named) => save({ source: 'map', ...named }),
             hold: (held) => save({ source: 'user', kinds: [], position: held }),
+            saved: shapes,
+            openSaved,
+            show: all,
+            onArea: setArea,
           })}
         />
         <View style={styles.attribution}>
@@ -122,6 +162,19 @@ export function MapScreen({
           <View style={[styles.links, { top: insets.top + 12 }]} pointerEvents="box-none">
             {openPlaces && <PlacesLink open={openPlaces} />}
             {openKept && <KeptLink open={openKept} />}
+            {onMap && openChoice && (
+              <PlacesBar
+                placed={saved.placed}
+                unplaced={saved.unplaced}
+                failed={saved.failed}
+                showAll={() => setAll(placed.map(({ at }) => at))}
+                openList={openChoice}
+                hide={() => {
+                  select({ onMap: false });
+                  setTapped([]);
+                }}
+              />
+            )}
           </View>
         )}
       </View>
@@ -156,7 +209,7 @@ export function MapScreen({
             beside && { paddingBottom: insets.bottom + 12 },
           ]}
         >
-          {!place && (
+          {!place && opened.length === 0 && (
             <Text role="heading" aria-level={1} style={styles.title}>
               Who owns this land?
             </Text>
@@ -171,10 +224,14 @@ export function MapScreen({
               spot={spot}
               askLand={() => choose(spot.position)}
             />
+          ) : opened.length > 0 ? (
+            opened.map(({ id, at, one }) => (
+              <PlacePanel key={id} place={one} askLand={() => choose(at)} />
+            ))
           ) : (
             <LandPanel land={land} retry={() => place && choose(place)} />
           )}
-          {!place && places && (
+          {!place && opened.length === 0 && places && (
             <Text style={styles.text}>
               To save a place to a list, tap its name on the map, or hold any point.
             </Text>
@@ -199,7 +256,7 @@ export function MapScreen({
             two. The map itself comes from OpenFreeMap, which can see the area shown. {kept} only
             the area last looked at, to about a kilometre.
             {places &&
-              ' A place that you save, or look at to save it, is not sent to anybody and stays on this phone.'}
+              ' A place that you save, or look at to save it, is not sent to anybody and stays on this phone. The saved places on the map do too, until you ask whose land one is on.'}
           </Text>
         </ScrollView>
       </View>

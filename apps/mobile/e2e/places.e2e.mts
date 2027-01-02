@@ -11,6 +11,7 @@ import {
   APP,
   back,
   bounds,
+  coloured,
   instrument,
   kill,
   open,
@@ -207,9 +208,97 @@ test('a list is crossed with a kind, without a connection', async () => {
   await see('Open export');
 });
 
+/** Raspberry, which fills the symbols of saved places. */
+const SYMBOL = [0xa6, 0x1e, 0x4d];
+/**
+ * Where "Show all" puts a single place, in pixels, of which the map has two for each point: in the
+ * middle (as in kept.e2e.mts), and 36 points lower because of what covers the top.
+ */
+const PLACE = [360, 333 + 72] as const;
+const around = (reach: number): [number, number, number, number] =>
+  [...[PLACE[0] - reach, PLACE[1] - reach], ...[PLACE[0] + reach, PLACE[1] + reach]] as [
+    number,
+    number,
+    number,
+    number,
+  ];
+
+test('a place is on the map without a connection, opens with a tap, and is hidden again', async () => {
+  const url = 'https://www.google.com/maps/search/?api=1&query=41.8827,-87.6233';
+  await instrument('Offer', {
+    file: await put('Sculpture.csv', `${HEADER}\nCloud Gate,Go early,"${url}",,\n`),
+    type: 'text/csv',
+    text: 'Sculpture',
+    tap: 'Store 1 list',
+    then: 'Sculpture, .*',
+  });
+  await kill();
+  await open();
+  await tap('Saved places');
+  await tap('Cross lists with kinds');
+  await see('In the lists');
+  await instrument('Screen', { text: 'Sculpture', tap: '1', last: '1' });
+  await see('1 place');
+  await tap('Show on the map');
+  try {
+    await see('None of 1 saved place here');
+    await tap('Show all');
+    await see('1 saved place here');
+    // A disc of 15 pixels around a white middle of 6 has 594.
+    await until('the symbol', async () => (await coloured(around(20), SYMBOL)) > 400);
+    await screenshot('places-map');
+    await shell(`input tap ${PLACE.join(' ')}`);
+    await see('Cloud Gate');
+    await see('In Sculpture\\nGo early');
+    await see('Whose land is this\\?');
+    await screenshot('places-map-open');
+    // Still open: asking about the land would have closed it. What is missing cannot be looked for
+    // here, because the test tool then writes all that is on the screen into the log.
+    await see('Cloud Gate');
+    await tap('Hide');
+    await see('Who owns this land\\?');
+    await until('no symbol', async () => (await coloured(around(20), SYMBOL)) === 0);
+  } finally {
+    await screenshot('places-map-end');
+  }
+});
+
+test('many places are grouped on the map, and the list has those of its area', async () => {
+  const [row] = await query<{ places: number }>(
+    `SELECT count(*) AS places FROM membership JOIN list ON list.id = list_id
+      WHERE list.name = 'Landmarks'`,
+    PLACES,
+  );
+  const places = row?.places ?? 0;
+  assert.ok(places > 50);
+  await tap('Saved places');
+  await tap('Cross lists with kinds');
+  await see('✓ Sculpture');
+  await instrument('Screen', { text: 'Sculpture', tap: '1', last: '1' });
+  await instrument('Screen', { text: 'Landmarks', tap: '1', last: '1' });
+  await see(`${places} places`);
+  await tap('Show on the map');
+  try {
+    await see(`None of ${places} saved places here`);
+    await tap('Show all');
+    await see(`${places} saved places here`);
+    await until('the groups', async () => (await coloured([0, 180, 720, 600], SYMBOL)) > 2000);
+  } finally {
+    await screenshot('places-groups');
+  }
+  await tap('List');
+  await tap('Only in the area that the map shows');
+  await see(`${places} places in the area of the map`);
+  await screenshot('places-area');
+  await back();
+  await see('Open export');
+});
+
 test('no name, note or address of a place is in the log', async () => {
   const isLeak = (line: string) =>
-    /Hidden.Grove|Small.Cafe|Seward.Cafe|Wrigley|Quiet bench|abc123def|abc123fed/i.test(line);
+    /Hidden.Grove|Small.Cafe|Seward.Cafe|Wrigley|Quiet bench|Cloud.Gate|Go early|abc123def|abc123fed/i.test(
+      line,
+    );
   assert.deepEqual(await positionsInLog(isLeak), []);
 });
 

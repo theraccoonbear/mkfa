@@ -70,6 +70,7 @@ export function App() {
             openRecord={recorder.available ? () => open({ name: 'record' }) : undefined}
             openRecordings={() => open({ name: 'recordings' })}
             openPlaces={savedPlaces && (() => open({ name: 'places' }))}
+            openChoice={savedPlaces && (() => open({ name: 'placesCross' }))}
             places={savedPlaces}
             openKept={kept.available ? () => open({ name: 'kept' }) : undefined}
           />
@@ -98,7 +99,11 @@ export function App() {
       case 'placeList':
         return savedPlaces && <PlaceListScreen store={savedPlaces} id={layer.id} back={back} />;
       case 'placesCross':
-        return savedPlaces && <CrossScreen store={savedPlaces} back={back} />;
+        return (
+          savedPlaces && (
+            <CrossScreen store={savedPlaces} back={back} openMap={() => open({ name: 'map' })} />
+          )
+        );
       case 'placesImport':
         return (
           savedPlaces && (

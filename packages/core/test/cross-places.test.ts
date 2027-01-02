@@ -4,6 +4,8 @@ import {
   crossPlaces,
   knownKinds,
   knownPosition,
+  withinBox,
+  type Box,
   type Choice,
   type CrossablePlace,
   type KnownFact,
@@ -133,6 +135,43 @@ describe('what counts as the kind', () => {
   test('a source that says nothing about the kind settles nothing', () => {
     const pin = place('x', [GO], 'none', [fact('address', null, 45, -92), fact('map', [])]);
     expect(groupOf(pin, 'bar')).toBe('unknown');
+  });
+});
+
+describe('the area of a map', () => {
+  const at = (name: string, lat: number, lon: number) => ({
+    name,
+    facts: [fact('data', ['hike'], lat, lon)],
+  });
+  const split = (places: { name: string; facts: KnownFact[] }[], box: Box) => {
+    const { inside, unplaced } = withinBox(places, box);
+    return [inside, unplaced].map((some) => some.map(({ name }) => name));
+  };
+
+  test('takes what is in it, and sets apart what has no exact position', () => {
+    const places = [
+      at('in the middle', 45, -92),
+      at('on the corner', 44, -93),
+      at('north of it', 46.1, -92),
+      at('south of it', 43.9, -92),
+      at('west of it', 45, -93.1),
+      at('east of it', 45, -90.9),
+      { name: 'somewhere', facts: [fact('name', ['hike'])] },
+    ];
+    expect(split(places, [-93, 44, -91, 46])).toEqual([
+      ['in the middle', 'on the corner'],
+      ['somewhere'],
+    ]);
+  });
+
+  test('can lie across the antimeridian, however the map counts there', () => {
+    const places = [at('Fiji', -17.8, 178), at('Samoa', -13.8, -172), at('Hawaii', 20, -156)];
+    for (const box of [
+      [170, -30, 200, 30],
+      [170, -30, -160, 30],
+      [-190, -30, -160, 30],
+    ] as const)
+      expect(split(places, box)[0]).toEqual(['Fiji', 'Samoa']);
   });
 });
 
