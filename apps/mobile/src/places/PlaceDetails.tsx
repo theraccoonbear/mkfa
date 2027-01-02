@@ -3,13 +3,24 @@ import { StyleSheet, Text } from 'react-native';
 import { colours } from '../colours';
 import { ExternalLink } from '../ExternalLink';
 import type { ListedPlace } from './allPlaces';
+import { CorrectActions } from './CorrectActions';
+import type { Placing } from './corrections';
 import { describeKinds } from './kindText';
+import type { SavedPlaces } from './store';
 import { titleOf } from './titleOf';
 
 export const nameOf = (place: ListedPlace) => place.title ?? place.text ?? titleOf(place);
 
-/** Where the kind is from, what each list says, and the link. */
-export function PlaceDetails({ place }: { place: ListedPlace }) {
+/** Where the kind is from, what each list says, the link, and what can be corrected. */
+export function PlaceDetails({
+  place,
+  store,
+  locate,
+}: {
+  place: ListedPlace;
+  store: SavedPlaces;
+  locate: (placing: Omit<Placing, 'back'>) => void;
+}) {
   const { url, entries } = place;
   const { note } = describeKinds(place);
   return (
@@ -28,6 +39,7 @@ export function PlaceDetails({ place }: { place: ListedPlace }) {
           style={styles.link}
         />
       )}
+      <CorrectActions place={place} store={store} locate={locate} />
     </>
   );
 }

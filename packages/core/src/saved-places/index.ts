@@ -16,3 +16,4 @@ export * from './import.ts';
 export * from './share.ts';
 export * from './map-place.ts';
 export * from './cross.ts';
+export * from './correct.ts';

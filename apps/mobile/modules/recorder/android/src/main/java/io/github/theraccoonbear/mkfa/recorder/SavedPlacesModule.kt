@@ -39,6 +39,12 @@ class ListRecord : Record {
   @Field val places: List<PlaceRecord> = emptyList()
 }
 
+class CorrectionRecord : Record {
+  @Field val place: Long = 0
+  @Field val field: String = ""
+  @Field val value: String? = null
+}
+
 class LookupRecord : Record {
   @Field val place: Long = 0
   @Field val state: String = ""
@@ -96,6 +102,7 @@ class SavedPlacesModule : Module() {
             "id" to place.id, "title" to place.title, "note" to place.note, "url" to place.url,
             "tags" to place.tags, "comment" to place.comment, "lookup" to place.lookup,
             "text" to place.text, "candidates" to place.candidates, "facts" to place.facts.map(::toMap),
+            "corrections" to place.corrections,
           )
         }
       }
@@ -147,6 +154,14 @@ class SavedPlacesModule : Module() {
       withContext(Dispatchers.IO) {
         store.save(list, id, toNewPlace(place), System.currentTimeMillis())
           .also { ShareTargets.publish(context, store) }
+      }
+    }
+
+    AsyncFunction("correct") Coroutine { corrections: List<CorrectionRecord> ->
+      withContext(Dispatchers.IO) {
+        store.correct(
+          corrections.map { Correction(it.place, it.field, it.value) }, System.currentTimeMillis(),
+        )
       }
     }
 

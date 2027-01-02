@@ -7,6 +7,9 @@ import { Attribution } from '../Attribution';
 import { Button } from '../Button';
 import { formatRadius } from '../format';
 import { KeptLink } from '../kept/KeptLink';
+import { CorrectionNotice } from '../places/CorrectionNotice';
+import { forgetCorrected, startPlacing, usePlacing } from '../places/corrections';
+import { PlacingPanel } from '../places/PlacingPanel';
 import { PlacePanel, PlacesBar } from '../places/PlacesOnMap';
 import { PlacesLink } from '../places/PlacesLink';
 import { SavePanel } from '../places/SavePanel';
@@ -100,6 +103,7 @@ export function MapScreen({
 
   const choose = useCallback(
     (next: LatLon) => {
+      forgetCorrected();
       setSpot(undefined);
       setTapped([]);
       setPlace(next);
@@ -114,14 +118,28 @@ export function MapScreen({
     clear();
     setMessage(undefined);
   };
+  /** A place whose position is looked for. Then no touch asks about the land or saves anything. */
+  const placing = usePlacing();
+  const [point, setPoint] = useState<LatLon>();
+  useEffect(() => {
+    leaveLand();
+    setPoint(placing?.at);
+    if (!placing) return;
+    setSpot(undefined);
+    setTapped([]);
+    setPlace(undefined);
+    if (placing.at) setAll([placing.at]);
+  }, [placing]);
   const openSaved = (ids: readonly number[]) => {
     leaveLand();
+    forgetCorrected();
     setSpot(undefined);
     setPlace(undefined);
     setTapped(ids);
   };
   const save = (next: Spot) => {
     leaveLand();
+    forgetCorrected();
     setTapped([]);
     setSpot(next);
     setPlace(next.position);
@@ -135,25 +153,28 @@ export function MapScreen({
     if (typeof answer === 'string') return setMessage(answer);
     setMessage(found(answer, units));
     setPosition(answer);
-    choose(answer);
+    if (placing) setPoint({ lat: answer.lat, lon: answer.lon });
+    else choose(answer);
   };
 
   return (
     <View style={[styles.screen, beside && styles.row, { paddingBottom: keyboard }]}>
       <View style={styles.map}>
         <PlaceMap
-          place={place ?? opened[0]?.at}
+          place={placing ? point : (place ?? opened[0]?.at)}
           position={position}
           parcels={parcels}
-          choose={choose}
-          {...(places && {
-            chooseNamed: (named) => save({ source: 'map', ...named }),
-            hold: (held) => save({ source: 'user', kinds: [], position: held }),
-            saved: shapes,
-            openSaved,
-            show: all,
-            onArea: setArea,
-          })}
+          choose={placing ? setPoint : choose}
+          {...(places && placing && { hold: setPoint, show: all, onArea: setArea })}
+          {...(places &&
+            !placing && {
+              chooseNamed: (named) => save({ source: 'map', ...named }),
+              hold: (held) => save({ source: 'user', kinds: [], position: held }),
+              saved: shapes,
+              openSaved,
+              show: all,
+              onArea: setArea,
+            })}
         />
         <View style={styles.attribution}>
           <Attribution />
@@ -209,7 +230,8 @@ export function MapScreen({
             beside && { paddingBottom: insets.bottom + 12 },
           ]}
         >
-          {!place && opened.length === 0 && (
+          {places && <CorrectionNotice store={places} />}
+          {!placing && !place && opened.length === 0 && (
             <Text role="heading" aria-level={1} style={styles.title}>
               Who owns this land?
             </Text>
@@ -217,21 +239,29 @@ export function MapScreen({
           <View role="status" accessibilityLiveRegion="polite">
             {message !== undefined && <Text style={styles.text}>{message}</Text>}
           </View>
-          {spot && places ? (
+          {placing && places ? (
+            <PlacingPanel store={places} placing={placing} at={point} />
+          ) : spot && places ? (
             <SavePanel
               key={`${spot.source} ${spot.position.lat} ${spot.position.lon}`}
               store={places}
               spot={spot}
               askLand={() => choose(spot.position)}
             />
-          ) : opened.length > 0 ? (
+          ) : opened.length > 0 && places ? (
             opened.map(({ id, at, one }) => (
-              <PlacePanel key={id} place={one} askLand={() => choose(at)} />
+              <PlacePanel
+                key={id}
+                place={one}
+                store={places}
+                locate={(next) => startPlacing({ ...next, back: () => undefined })}
+                askLand={() => choose(at)}
+              />
             ))
           ) : (
             <LandPanel land={land} retry={() => place && choose(place)} />
           )}
-          {!place && opened.length === 0 && places && (
+          {!placing && !place && opened.length === 0 && places && (
             <Text style={styles.text}>
               To save a place to a list, tap its name on the map, or hold any point.
             </Text>

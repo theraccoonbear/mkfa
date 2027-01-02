@@ -336,6 +336,59 @@ class SavedPlaceStoreTest {
     assertEquals(0, count("lookup"))
   }
 
+  private fun corrections(list: Long) = store.places(list).associate { it.title to it.corrections }
+
+  @Test
+  fun aCorrectionStaysWhateverIsLookedUpOrImportedAndCanBeTakenBack() {
+    val places = arrayOf(field, pin, nameOnly)
+    val id = store.import(listOf(list("One", *places)), 1000).single()
+    val (fieldId, pinId, nameId) = store.places(id).map { it.id }
+    store.correct(
+      listOf(
+        Correction(fieldId, "match", "null"), Correction(pinId, "kinds", """["hike"]"""),
+        Correction(nameId, "kinds", """["bar"]"""), Correction(nameId, "position", """{"lat":1,"lon":2}"""),
+        Correction(99, "kinds", "[]"),
+      ),
+      2000,
+    )
+    store.correct(listOf(Correction(nameId, "kinds", """["water"]""")), 2500)
+    val said = mapOf(
+      "Wrigley Field" to mapOf("match" to "null"), "Dropped pin" to mapOf("kinds" to """["hike"]"""),
+      "Devil's Lake" to mapOf("kinds" to """["water"]""", "position" to """{"lat":1,"lon":2}"""),
+    )
+    store.close()
+    store = SavedPlaceStore(context, database.path)
+    assertEquals(said, corrections(id))
+    assertEquals(4, count("correction"))
+    store.storeLookups(
+      listOf(fieldId, pinId, nameId).map { lookup(it, "matched", Fact("data", 3.0, 4.0, kinds = """["cafe"]""")) }, 3000,
+    )
+    store.import(listOf(list("One", *places, replaces = id)), 4000)
+    assertEquals(said, corrections(id))
+    // Gone from one export and back in the next, each place is found by what there is of it.
+    store.import(listOf(list("One", replaces = id)), 5000)
+    assertEquals(emptyList<SavedPlace>(), store.places(id))
+    store.import(listOf(list("One", *places, replaces = id)), 6000)
+    assertEquals(said, corrections(id))
+    assertEquals(listOf(fieldId, pinId, nameId), store.places(id).map { it.id })
+
+    store.correct(listOf(Correction(nameId, "kinds", null), Correction(fieldId, "match", null)), 7000)
+    assertEquals(
+      said + mapOf("Wrigley Field" to emptyMap(), "Devil's Lake" to mapOf("position" to """{"lat":1,"lon":2}""")),
+      corrections(id),
+    )
+  }
+
+  @Test
+  fun takingASharedPlaceBackKeepsWhatWasCorrectedBefore() {
+    val one = store.import(listOf(list("One", pin)), 1000).single()
+    val place = store.places(one).single().id
+    store.correct(listOf(Correction(place, "kinds", """["hike"]""")), 2000)
+    store.import(listOf(list("One", replaces = one)), 3000)
+    store.undo(store.share("x", pin.url!!, one, "First", 4000))
+    assertEquals(1, count("correction"))
+  }
+
   @Test
   fun aPlaceThatWasTakenOutIsNotLookedUp() {
     store.import(listOf(list("One", field)), 1000)

@@ -11,9 +11,7 @@ import android.os.SystemClock
 import java.io.File
 
 /**
- * Entry N brings the schema from version N to N + 1. Append only, as for the recordings. The
- * table `correction` is not written yet: it is for what is planned next, so that it needs no
- * migration (ADR-1210).
+ * Entry N brings the schema from version N to N + 1. Append only, as for the recordings.
  */
 val PLACE_MIGRATIONS: List<List<String>> = listOf(
   listOf(
@@ -194,6 +192,11 @@ class SavedPlaceStore(
     ).map {
       it.getLong(0) to Fact(it.getString(1), it.double(2), it.double(3), it.text(4), it.text(5))
     }.groupBy({ it.first }, { it.second })
+    val corrections = db.rawQuery(
+      """SELECT place_id, field, value FROM correction
+        WHERE place_id IN (SELECT place_id FROM membership WHERE list_id = ?)""",
+      arrayOf("$list"),
+    ).map { it.getLong(0) to (it.getString(1) to it.getString(2)) }.groupBy({ it.first }, { it.second })
     db.rawQuery(
       """SELECT place.id, coalesce(title, name), note, coalesce(membership.url, place.url), tags,
           comment, state, text, candidates
@@ -205,7 +208,7 @@ class SavedPlaceStore(
       val id = it.getLong(0)
       SavedPlace(
         id, it.text(1), it.text(2), it.text(3), it.text(4), it.text(5), it.text(6),
-        facts[id].orEmpty(), it.text(7), it.text(8),
+        facts[id].orEmpty(), it.text(7), it.text(8), corrections[id].orEmpty().toMap(),
       )
     }
   }
@@ -222,9 +225,14 @@ class SavedPlaceStore(
       db.ids(
         "SELECT place_id FROM membership WHERE list_id = ? AND origin = ?", id, Origin.EXPORT.key,
       ).filter { it !in there }.forEach {
+        // By its title a place without an id and an address is found when it comes back.
+        db.execSQL(
+          """UPDATE place SET name = coalesce(name,
+            (SELECT title FROM membership WHERE list_id = ? AND place_id = place.id)) WHERE id = ?""",
+          arrayOf(id, it),
+        )
         db.execSQL("DELETE FROM membership WHERE list_id = ? AND place_id = ?", arrayOf(id, it))
-        // What the user has corrected is kept, in case the place comes back.
-        db.execSQL("$DELETE_LEFT AND NOT EXISTS (SELECT 1 FROM correction WHERE place_id = place.id)", arrayOf(it))
+        db.execSQL(DELETE_UNCORRECTED, arrayOf(it))
       }
       id
     }
@@ -286,7 +294,14 @@ class SavedPlaceStore(
     place.title != null -> db.ids(
       "SELECT place_id FROM membership WHERE list_id = ? AND url IS NULL AND title = ?",
       list, place.title,
-    )
+    ).ifEmpty {
+      // One that was corrected, and has been in no list since.
+      db.ids(
+        """SELECT id FROM place WHERE cid IS NULL AND url IS NULL AND name = ?
+          AND id NOT IN (SELECT place_id FROM membership)""",
+        place.title,
+      )
+    }
     else -> emptyList()
   }.firstOrNull()
 
@@ -348,7 +363,7 @@ class SavedPlaceStore(
       )
     } else {
       db.execSQL("DELETE FROM membership WHERE list_id = ? AND place_id = ?", ids)
-      db.execSQL(DELETE_LEFT, arrayOf(shared.place))
+      db.execSQL(DELETE_UNCORRECTED, arrayOf(shared.place))
     }
     if (shared.isNewList) {
       db.execSQL(
@@ -419,6 +434,21 @@ class SavedPlaceStore(
     )
     db.execSQL("UPDATE list SET used_at = ? WHERE id = ?", arrayOf<Any>(now, list))
     saved
+  }
+
+  /** Stores what the user says, or takes it back: all of it or nothing. A place that is gone is left out. */
+  fun correct(corrections: List<Correction>, now: Long): Unit = access { db ->
+    corrections.forEach { (place, field, value) ->
+      if (value == null) {
+        db.execSQL("DELETE FROM correction WHERE place_id = ? AND field = ?", arrayOf<Any>(place, field))
+      } else {
+        db.execSQL(
+          """INSERT OR REPLACE INTO correction (place_id, field, value, corrected_at)
+            SELECT id, ?, ?, ? FROM place WHERE id = ?""",
+          arrayOf<Any>(field, value, now, place),
+        )
+      }
+    }
   }
 
   /** Takes a place out of a list. That it was there is kept: an export does not bring it back. */
@@ -523,6 +553,10 @@ class SavedPlaceStore(
     private const val SAME_METRES = 30f
     private const val DELETE_LEFT =
       "DELETE FROM place WHERE id = ? AND NOT EXISTS (SELECT 1 FROM membership WHERE place_id = place.id)"
+
+    /** What the user has corrected is kept, in case the place comes back. */
+    private const val DELETE_UNCORRECTED =
+      "$DELETE_LEFT AND NOT EXISTS (SELECT 1 FROM correction WHERE place_id = place.id)"
 
     @Volatile private var instance: SavedPlaceStore? = null
 

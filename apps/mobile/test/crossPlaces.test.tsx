@@ -23,7 +23,7 @@ const candidate = (name: string, ...kinds: string[]) => ({
 });
 const place = (id: number, title: string, more: Partial<StoredPlace> = {}): StoredPlace => ({
   ...{ id, title, note: null, tags: [], comment: null, lookup: 'none', candidates: [], facts: [] },
-  ...{ url: `https://www.google.com/maps/place/${id}`, text: null },
+  ...{ url: `https://www.google.com/maps/place/${id}`, text: null, corrections: {}, offered: [] },
   ...more,
 });
 const matched = (id: number, title: string, lat: number, ...kinds: string[]) =>
@@ -77,7 +77,12 @@ const start = async () => {
     '../src/places/CrossScreen',
   );
   const view = await render(
-    <CrossScreen store={store} back={() => undefined} openMap={() => undefined} />,
+    <CrossScreen
+      store={store}
+      back={() => undefined}
+      openMap={() => undefined}
+      locate={() => undefined}
+    />,
   );
   await wait();
   return view;

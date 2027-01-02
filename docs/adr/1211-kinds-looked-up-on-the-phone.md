@@ -57,4 +57,4 @@ A suggestion gives no fact. The lookup writes only these two sources and the sto
 - Places without any position, such as those shared by a short link, take longest and come last.
 - With a new version of the data, all places are looked up again.
 - How long it takes on a phone is not measured yet. The emulator test prints the time for 62 places.
-- A suggestion can be confirmed only with #213.
+- A suggestion is confirmed by hand (ADR-1213).

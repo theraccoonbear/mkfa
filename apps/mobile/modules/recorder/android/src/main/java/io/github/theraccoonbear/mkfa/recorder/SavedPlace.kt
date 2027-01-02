@@ -76,7 +76,12 @@ data class SavedPlace(
   val text: String? = null,
   /** Places of the data that it may be, the best first. A list in JSON. */
   val candidates: String? = null,
+  /** What the user says, in JSON, by the field. */
+  val corrections: Map<String, String> = emptyMap(),
 )
+
+/** What the user says about one field of a place, in JSON. Without a value it is taken back. */
+data class Correction(val place: Long, val field: String, val value: String?)
 
 /** What a place is looked up by, and what the last result was made with (ADR-1211). */
 data class PlaceToLookUp(

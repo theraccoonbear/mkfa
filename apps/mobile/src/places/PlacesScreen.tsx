@@ -6,6 +6,7 @@ import { colours } from '../colours';
 import { ExternalLink } from '../ExternalLink';
 import { count } from '../format';
 import { Header } from '../Header';
+import { forgetCorrected, stopPlacing } from './corrections';
 import { DeletePanel } from './DeletePanel';
 import { startLookup } from './lookup';
 import { LookupNotice } from './LookupNotice';
@@ -38,6 +39,8 @@ export function PlacesScreen({
   const [changes, setChanges] = useState(0);
   useEffect(() => {
     if (covered) return;
+    forgetCorrected();
+    stopPlacing();
     let left = false;
     store.lists().then(
       (lists) => {
@@ -158,7 +161,7 @@ export function PlacesScreen({
         {lists.length > 0 && (
           <DeletePanel
             label="Delete all lists"
-            question="Delete all lists from exports, with their places? What you have shared or saved here stays, and so does everything at Google."
+            question="Delete all lists from exports, with their places and what you have corrected about them? What you have shared or saved here stays, and so does everything at Google."
             remove={async () => {
               await store.removeImported();
               setChanges((before) => before + 1);
