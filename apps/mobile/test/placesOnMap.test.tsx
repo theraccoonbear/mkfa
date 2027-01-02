@@ -181,6 +181,9 @@ test('the result of the list is put on the map, and says what is not on it', asy
   const below = boxOf({ lat, lon, zoom }, { width: 360, height: 333 - 2 * 144 });
   expect(below[3]).toBeGreaterThan(48);
   expect(boxOf({ lat, lon, zoom }, { width: 360, height: 333 })[1]).toBeLessThan(45.1);
+  // And they are as far apart as they can be: more than 150 of the 189 points below it.
+  const [, south, , north] = boxOf({ lat, lon, zoom }, { width: 360, height: 150 });
+  expect(north - south).toBeLessThan(48 - 45.1);
   // Lower than what covers it: still a view.
   await fireEvent(screen.getByTestId('place-map'), 'layout', {
     nativeEvent: { layout: { width: 360, height: 120 } },
