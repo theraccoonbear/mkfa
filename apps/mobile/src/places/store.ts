@@ -1,6 +1,7 @@
 import type { LatLon } from '@mkfa/core';
 import {
   mapsAddressOf,
+  type MatchResult,
   type PlaceDraft,
   type PlaceKind,
   readSharedPlace,
@@ -11,7 +12,8 @@ import { requireOptionalNativeModule } from 'expo';
 export interface Fact {
   /**
    * `address`: the address in Google Maps itself, as of a dropped pin. `map`: the map of mkfa.
-   * `user`: a point that was held on that map, and what was said about it.
+   * `user`: a point that was held on that map, and what was said about it. `data`: the match in the
+   * data of the app. `name`: the words of the name. Only a lookup writes the last two (ADR-1211).
    */
   readonly source: string;
   readonly lat: number | null;
@@ -38,8 +40,10 @@ export interface StoredPlace {
   readonly url: string | null;
   readonly tags: readonly string[];
   readonly comment: string | null;
-  /** What became of looking for its kind and position; null before that was tried (#209). */
+  /** What became of looking for its kind and position (`MatchResult`); null before that was tried. */
   readonly lookup: string | null;
+  /** What it may be, the best first; with `matched`, the first is the place. */
+  readonly candidates: readonly StoredCandidate[];
   readonly facts: readonly Fact[];
   /** What was shared from Google Maps, as it came. */
   readonly text: string | null;
@@ -52,6 +56,33 @@ export interface Spot {
   readonly name?: string | undefined;
   readonly kinds: readonly PlaceKind[];
   readonly position: LatLon;
+}
+
+export interface StoredCandidate extends LatLon {
+  readonly name: string;
+  readonly kinds: readonly string[];
+  /** Whose data it is. */
+  readonly source: string;
+}
+
+/** What a place is looked up by. */
+export interface PlaceToLookUp {
+  readonly id: number;
+  readonly name: string | null;
+  readonly cellId: string | null;
+  readonly facts: readonly Fact[];
+  /** What the last result was made with; null before there was one. */
+  readonly version: string | null;
+}
+
+export interface Lookup {
+  readonly place: number;
+  readonly state: MatchResult;
+  readonly version: string;
+  readonly confidence: number | null;
+  readonly candidates: readonly StoredCandidate[];
+  /** From `data` or `name`. */
+  readonly facts: readonly Fact[];
 }
 
 export interface NewList {
@@ -106,14 +137,21 @@ export interface SavedPlaces {
   setShareTargets(on: boolean): Promise<void>;
 }
 
+/** The same store for the lookup of kinds and positions. */
+export interface LookupStore {
+  /** The places that are in a list. */
+  toLookUp(): Promise<readonly PlaceToLookUp[]>;
+  /** In the place of earlier results. Nothing else about a place changes. */
+  storeLookups(lookups: readonly Lookup[]): Promise<void>;
+}
+
 type Text<T, K extends keyof T> = Omit<T, K> & { readonly [key in K]: string | null };
+type WithText<T> = Omit<T, 'facts'> & { readonly facts: readonly Text<Fact, 'kinds'>[] };
 /** Lists within a row are JSON. */
 type Native = Omit<SavedPlaces, 'places' | 'add' | 'savedAt' | 'save' | 'correct'> & {
-  places(
-    list: number,
-  ): Promise<
-    readonly (Omit<Text<StoredPlace, 'tags'>, 'facts'> & { facts: Text<Fact, 'kinds'>[] })[]
-  >;
+  places(list: number): Promise<readonly WithText<Text<StoredPlace, 'tags' | 'candidates'>>[]>;
+  toLookUp(): Promise<readonly WithText<PlaceToLookUp>[]>;
+  storeLookups(lookups: readonly WithText<Text<Lookup, 'candidates'>>[]): Promise<void>;
   add(lists: readonly object[]): Promise<readonly number[]>;
   savedAt(name: string, lat: number, lon: number): Promise<number | null>;
   save(list: number, id: number | null, place: object): Promise<number>;
@@ -124,6 +162,9 @@ type Native = Omit<SavedPlaces, 'places' | 'add' | 'savedAt' | 'save' | 'correct
 
 const native = requireOptionalNativeModule<Native>('MkfaSavedPlaces');
 const strings = (json: string | null) => (json === null ? null : (JSON.parse(json) as string[]));
+
+const readFacts = (facts: readonly Text<Fact, 'kinds'>[]) =>
+  facts.map((fact) => ({ ...fact, kinds: strings(fact.kinds) }));
 
 const factsOf = (position?: LatLon) => (position ? [{ source: 'address', ...position }] : []);
 
@@ -156,7 +197,8 @@ export const savedPlaces: SavedPlaces | undefined = native
         (await readShared(native).then(() => native.places(list))).map((place) => ({
           ...place,
           tags: strings(place.tags) ?? [],
-          facts: place.facts.map((fact) => ({ ...fact, kinds: strings(fact.kinds) })),
+          candidates: JSON.parse(place.candidates ?? '[]') as StoredCandidate[],
+          facts: readFacts(place.facts),
         })),
       add: (lists) =>
         native.add(
@@ -182,5 +224,26 @@ export const savedPlaces: SavedPlaces | undefined = native
       putBack: (list, place) => native.putBack(list, place),
       areShareTargets: () => native.areShareTargets(),
       setShareTargets: (on) => native.setShareTargets(on),
+    }
+  : undefined;
+
+export const lookups: LookupStore | undefined = native
+  ? {
+      toLookUp: async () =>
+        (await readShared(native).then(() => native.toLookUp())).map((place) => ({
+          ...place,
+          facts: readFacts(place.facts),
+        })),
+      storeLookups: (lookups) =>
+        native.storeLookups(
+          lookups.map((lookup) => ({
+            ...lookup,
+            candidates: JSON.stringify(lookup.candidates),
+            facts: lookup.facts.map((fact) => ({
+              ...fact,
+              kinds: fact.kinds && JSON.stringify(fact.kinds),
+            })),
+          })),
+        ),
     }
   : undefined;

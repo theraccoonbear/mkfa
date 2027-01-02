@@ -7,6 +7,8 @@ import { ExternalLink } from '../ExternalLink';
 import { count } from '../format';
 import { Header } from '../Header';
 import { DeletePanel } from './DeletePanel';
+import { startLookup } from './lookup';
+import { LookupNotice } from './LookupNotice';
 import { ListNameField } from './NameField';
 import { useKeyboard } from './useKeyboard';
 import type { SavedPlaces } from './store';
@@ -16,12 +18,14 @@ export function PlacesScreen({
   store,
   covered,
   open,
+  openCross,
   openFiles,
   back,
 }: {
   store: SavedPlaces;
   covered: boolean;
   open: (list: number) => void;
+  openCross: () => void;
   openFiles: () => void;
   back: () => void;
 }) {
@@ -40,6 +44,7 @@ export function PlacesScreen({
         if (left) return;
         setFound(lists);
         setFailed(false);
+        void startLookup();
       },
       () => !left && setFailed(true),
     );
@@ -75,6 +80,12 @@ export function PlacesScreen({
             The file was not deleted: it is kept on this device. Recordings are not affected. Open
             your export again to have the lists back.
           </Text>
+        )}
+        <LookupNotice />
+        {lists.length > 0 && (
+          <View style={[styles.panel, styles.buttons]}>
+            <Button label="Cross lists with kinds" onPress={openCross} />
+          </View>
         )}
         {lists.map(({ id, name, places }) => (
           <Pressable

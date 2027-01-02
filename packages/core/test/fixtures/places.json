@@ -1,0 +1,157 @@
+{
+  "names": 251101,
+  "words": {
+    "beaver": 220,
+    "island": 807,
+    "trail": 17813,
+    "big": 1036,
+    "bay": 1260,
+    "state": 4641,
+    "park": 19452,
+    "campground": 980,
+    "town": 546,
+    "water": 484,
+    "tower": 277,
+    "dog": 453,
+    "walk": 126,
+    "seward": 8,
+    "cafe": 2964,
+    "pharmacy": 1437,
+    "grill": 4376,
+    "restaurant": 3412,
+    "square": 508,
+    "apartments": 2749,
+    "showboat": 4,
+    "saloon": 642,
+    "saint": 1561,
+    "james": 183,
+    "hotel": 742,
+    "ski": 288,
+    "jumping": 2,
+    "hall": 659,
+    "fame": 33,
+    "trailhead": 230
+  },
+  "places": [
+    {
+      "name": "Beaver Island Trail",
+      "lat": 45.54337,
+      "lon": -94.14873,
+      "kinds": ["hike"]
+    },
+    {
+      "name": "Beaver Island Trail",
+      "lat": 45.54449,
+      "lon": -94.15025,
+      "kinds": ["hike"]
+    },
+    {
+      "name": "Beaver Island Trail",
+      "lat": 45.54504,
+      "lon": -94.14934,
+      "kinds": ["hike"]
+    },
+    {
+      "name": "Beaver Island Trail",
+      "lat": 45.54679,
+      "lon": -94.14912,
+      "kinds": ["hike"]
+    },
+    {
+      "name": "Beaver Island Trail",
+      "lat": 45.52884,
+      "lon": -94.15512,
+      "kinds": ["hike"]
+    },
+    {
+      "name": "Big Bay State Park",
+      "lat": 46.80618,
+      "lon": -90.68404,
+      "kinds": ["hike"]
+    },
+    {
+      "name": "Big Bay State Park Campground",
+      "lat": 46.79655,
+      "lon": -90.67365,
+      "kinds": ["camping", "hike"]
+    },
+    {
+      "name": "Big Bay Town Park",
+      "lat": 46.81413,
+      "lon": -90.6788,
+      "kinds": ["park"]
+    },
+    {
+      "name": "Water Tower Park",
+      "lat": 45.3934,
+      "lon": -92.81494,
+      "kinds": ["park"]
+    },
+    {
+      "name": "Water Tower Park and Dog Walk",
+      "lat": 45.37803,
+      "lon": -92.88431,
+      "kinds": ["park"]
+    },
+    {
+      "name": "Water Tower Park",
+      "lat": 44.79077,
+      "lon": -95.2144,
+      "kinds": ["park"]
+    },
+    {
+      "name": "Water Tower Park",
+      "lat": 44.0018,
+      "lon": -96.3103,
+      "kinds": ["park"]
+    },
+    {
+      "name": "Water Tower Park",
+      "lat": 44.32405,
+      "lon": -93.84472,
+      "kinds": ["park"]
+    },
+    {
+      "name": "Seward Cafe",
+      "lat": 44.96254,
+      "lon": -93.24122,
+      "kinds": ["cafe"]
+    },
+    {
+      "name": "Seward Pharmacy",
+      "lat": 44.94818,
+      "lon": -93.24021,
+      "kinds": ["shop"]
+    },
+    {
+      "name": "Seward Grill and Restaurant",
+      "lat": 44.96295,
+      "lon": -93.23795,
+      "kinds": ["restaurant"]
+    },
+    {
+      "name": "Seward Square Apartments",
+      "lat": 44.9639,
+      "lon": -93.24158,
+      "kinds": ["sight"]
+    },
+    {
+      "name": "Showboat Saloon",
+      "lat": 43.62756,
+      "lon": -89.7775,
+      "kinds": ["restaurant"]
+    },
+    {
+      "name": "St. James Hotel",
+      "lat": 44.56565,
+      "lon": -92.53554,
+      "kinds": ["entertainment"]
+    },
+    {
+      "name": "Ski Jumping Hall of Fame in St James Hotel",
+      "lat": 44.56587,
+      "lon": -92.53591,
+      "kinds": ["museum"]
+    }
+  ]
+}

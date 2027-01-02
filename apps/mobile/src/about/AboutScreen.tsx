@@ -9,7 +9,8 @@ import { TerrainCredit } from '../history/TerrainCredit';
 import { Drawing } from '../Illustration';
 import { BOUNDARIES_NOTE } from '../land/describe';
 import { sources } from '../land/sources';
-import { APP_LINKS, TERMS, type Link } from './links';
+import { LicenceTexts } from './LicenceTexts';
+import { APP_LINKS, PLACE_CREDITS, TERMS, type Link } from './links';
 import { LOCKUP, LOCKUP_VIEW_BOX } from './lockup';
 
 /** What the app is, which build this is, and whose data it shows (ADR-1174). Asks for nothing. */
@@ -74,6 +75,13 @@ export function AboutScreen({ back }: { back: () => void }) {
         <Text style={styles.text}>
           Heights: <TerrainCredit />
         </Text>
+        <Text style={styles.text}>
+          Kinds and positions of saved places, in Minnesota and Wisconsin: outdoors from
+          OpenStreetMap, under the Open Database License; everything else from Overture Maps, under
+          CDLA Permissive 2.0, Apache 2.0 (Foursquare) and CC0 (AllThePlaces).
+        </Text>
+        <Links links={PLACE_CREDITS} />
+        <LicenceTexts />
         <Text style={styles.text}>What is known of the terms is kept with the source code:</Text>
         <Links links={TERMS} />
 

@@ -39,6 +39,15 @@ class ListRecord : Record {
   @Field val places: List<PlaceRecord> = emptyList()
 }
 
+class LookupRecord : Record {
+  @Field val place: Long = 0
+  @Field val state: String = ""
+  @Field val version: String = ""
+  @Field val confidence: Double? = null
+  @Field val candidates: String? = null
+  @Field val facts: List<FactRecord> = emptyList()
+}
+
 /**
  * The interface is described in src/places/store.ts of the app. Everything runs on threads of its
  * own: the one that modules share has to go on answering for the recorder.
@@ -86,13 +95,7 @@ class SavedPlacesModule : Module() {
           mapOf(
             "id" to place.id, "title" to place.title, "note" to place.note, "url" to place.url,
             "tags" to place.tags, "comment" to place.comment, "lookup" to place.lookup,
-            "text" to place.text,
-            "facts" to place.facts.map {
-              mapOf(
-                "source" to it.source, "lat" to it.lat, "lon" to it.lon, "address" to it.address,
-                "kinds" to it.kinds,
-              )
-            },
+            "text" to place.text, "candidates" to place.candidates, "facts" to place.facts.map(::toMap),
           )
         }
       }
@@ -165,6 +168,28 @@ class SavedPlacesModule : Module() {
       withContext(Dispatchers.IO) { store.describe(place, toNewPlace(known), System.currentTimeMillis()) }
     }
 
+    AsyncFunction("toLookUp") Coroutine { ->
+      withContext(Dispatchers.IO) {
+        store.toLookUp().map {
+          mapOf(
+            "id" to it.id, "name" to it.name, "cellId" to it.cellId, "version" to it.version,
+            "facts" to it.facts.map(::toMap),
+          )
+        }
+      }
+    }
+
+    AsyncFunction("storeLookups") Coroutine { lookups: List<LookupRecord> ->
+      withContext(Dispatchers.IO) {
+        store.storeLookups(
+          lookups.map {
+            Lookup(it.place, it.state, it.version, it.confidence, it.candidates, it.facts.map(::toFact))
+          },
+          System.currentTimeMillis(),
+        )
+      }
+    }
+
     AsyncFunction("areShareTargets") Coroutine { ->
       withContext(Dispatchers.IO) { ShareTargets.areOn(context) }
     }
@@ -180,6 +205,13 @@ class SavedPlacesModule : Module() {
 
   private fun toNewPlace(place: PlaceRecord) = NewPlace(
     place.cid, place.cellId, place.url, place.name, place.title, place.note, place.tags, place.comment,
-    place.facts.map { Fact(it.source, it.lat, it.lon, it.address, it.kinds) },
+    place.facts.map(::toFact),
+  )
+
+  private fun toFact(fact: FactRecord) = Fact(fact.source, fact.lat, fact.lon, fact.address, fact.kinds)
+
+  private fun toMap(fact: Fact) = mapOf(
+    "source" to fact.source, "lat" to fact.lat, "lon" to fact.lon, "address" to fact.address,
+    "kinds" to fact.kinds,
   )
 }

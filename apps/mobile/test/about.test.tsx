@@ -1,12 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import app from '../app.json';
 import { AboutScreen } from '../src/about/AboutScreen';
-import { APP_LINKS, TERMS } from '../src/about/links';
+import { APP_LINKS, PLACE_CREDITS, PLACE_LICENCES, TERMS } from '../src/about/links';
 import { LOCKUP, LOCKUP_VIEW_BOX } from '../src/about/lockup';
 import { MAP_CREDITS } from '../src/Attribution';
 import { colours } from '../src/colours';
 import { BOUNDARIES_NOTE } from '../src/land/describe';
+import { readLicence } from '../src/places/data';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -20,10 +21,16 @@ const { existsSync, readFileSync } = jest.requireActual<{
 /** Jest runs in the directory of the app. */
 const ROOT = '../..';
 
+jest.replaceProperty(Platform, 'OS', 'android');
+jest.mock('../src/places/data', () => ({ readLicence: jest.fn() }));
+
 const back = jest.fn();
 const fetcher = jest.spyOn(globalThis, 'fetch');
 beforeEach(async () => {
   jest.clearAllMocks();
+  jest
+    .mocked(readLicence)
+    .mockImplementation(async (file) => String(readFileSync(`assets/places/${file}`)));
   await render(<AboutScreen back={back} />);
 });
 
@@ -48,16 +55,17 @@ test('has the notice, every source and every credit', () => {
     /Parcels of the seven Twin Cities metro counties, Minnesota/,
     /Parcels of Minnesota counties outside the metro, compiled by MnGeo/,
     /Terrain Tiles.*courtesy of the U\.S\. Geological Survey/,
+    /^Kinds and positions of saved places.*Open Database License.*CDLA Permissive 2\.0, Apache 2\.0/,
   ]) {
     expect(screen.getByText(name)).toBeTruthy();
   }
-  for (const { label } of MAP_CREDITS)
+  for (const { label } of [...MAP_CREDITS, ...PLACE_CREDITS])
     expect(screen.getByRole('link', { name: label })).toBeTruthy();
 });
 
 test('a link opens a fixed address, and nothing is asked for before', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
-  for (const { label, url } of [...MAP_CREDITS, ...TERMS, ...APP_LINKS]) {
+  for (const { label, url } of [...MAP_CREDITS, ...PLACE_CREDITS, ...TERMS, ...APP_LINKS]) {
     await fireEvent.press(screen.getByRole('link', { name: label }));
     expect(open).toHaveBeenLastCalledWith(url);
     expect(url).toMatch(/^https:\/\/[^?#]+$/);
@@ -66,9 +74,30 @@ test('a link opens a fixed address, and nothing is asked for before', async () =
 });
 
 test('the files that it links to are in the repository', () => {
-  const files = [...TERMS, ...APP_LINKS].flatMap(({ url }) => url.split('/blob/main/')[1] ?? []);
-  expect(files).toHaveLength(6);
+  const files = [...PLACE_CREDITS, ...TERMS, ...APP_LINKS].flatMap(
+    ({ url }) => url.split('/blob/main/')[1] ?? [],
+  );
+  expect(files).toHaveLength(8);
   expect(files.filter((file) => !existsSync(`${ROOT}/${file}`))).toEqual([]);
+});
+
+test('the licences of the place data are in the app, and shown when asked for', async () => {
+  const beginnings = [
+    /Open Data Commons Open Database License \(ODbL\)/,
+    /^Community Data License Agreement - Permissive - Version 2\.0/,
+    /^Apache License/,
+    /^© 2026 Foursquare Labs, Inc\. All rights reserved\./,
+    /^Creative Commons Legal Code/,
+  ];
+  expect(PLACE_LICENCES).toHaveLength(beginnings.length);
+  for (const [i, { label }] of PLACE_LICENCES.entries()) {
+    const text = beginnings[i] as RegExp;
+    expect(screen.queryByText(text)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: label }));
+    expect(await screen.findByText(text)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: label }));
+  }
+  expect(fetcher).not.toHaveBeenCalled();
 });
 
 test('the lockup has every shape of the kit, unchanged and in its order', () => {

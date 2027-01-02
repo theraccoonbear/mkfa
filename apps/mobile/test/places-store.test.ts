@@ -1,4 +1,4 @@
-import { savedPlaces } from '../src/places/store';
+import { lookups, savedPlaces } from '../src/places/store';
 
 // Made-up places.
 const mockTexts = [
@@ -9,6 +9,7 @@ const mockTexts = [
 const mockDescribed: unknown[] = [];
 const mockSaved: unknown[] = [];
 const mockOrder: string[] = [];
+const mockStored: unknown[] = [];
 jest.mock('expo', () => ({
   requireOptionalNativeModule: () => ({
     unread: async () => mockTexts,
@@ -25,6 +26,8 @@ jest.mock('expo', () => ({
       mockOrder.push('places');
       return [];
     },
+    toLookUp: async () => [{ id: 1, facts: [{ source: 'map', kinds: '["cafe"]' }] }],
+    storeLookups: async (...stored: unknown[]) => void mockStored.push(stored),
   }),
 }));
 
@@ -55,4 +58,25 @@ test('a place of the map goes to the store with its position, kind and address',
   // Only what has a name on the map is looked for.
   expect(await savedPlaces?.savedAt(named)).toBe(3);
   expect(await savedPlaces?.savedAt(held)).toBeNull();
+});
+
+test('lists within a place to look up and within a result are JSON in the store', async () => {
+  expect(await lookups?.toLookUp()).toEqual([
+    { id: 1, facts: [{ source: 'map', kinds: ['cafe'] }] },
+  ]);
+  const candidate = { name: 'Oak Cafe', kinds: ['cafe'], lat: 45, lon: -92, source: 'X' };
+  const fact = { source: 'data', lat: 45, lon: -92, address: null, kinds: ['cafe'] };
+  const result = { place: 1, state: 'matched', version: 'v', confidence: 0.95 } as const;
+  await lookups?.storeLookups([{ ...result, candidates: [candidate], facts: [fact] }]);
+  expect(mockStored).toEqual([
+    [
+      [
+        {
+          ...result,
+          candidates: '[{"name":"Oak Cafe","kinds":["cafe"],"lat":45,"lon":-92,"source":"X"}]',
+          facts: [{ ...fact, kinds: '["cafe"]' }],
+        },
+      ],
+    ],
+  ]);
 });

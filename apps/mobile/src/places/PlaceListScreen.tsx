@@ -8,12 +8,15 @@ import { ExternalLink } from '../ExternalLink';
 import { count } from '../format';
 import { Header } from '../Header';
 import { DeletePanel } from './DeletePanel';
-import { nameOfKind } from './kindNames';
+import { describeKinds } from './kindText';
+import { useLookup } from './lookup';
+import { LookupNotice } from './LookupNotice';
 import { ListNameField } from './NameField';
-import { useKeyboard } from './useKeyboard';
+import { titleOf } from './titleOf';
 import type { SavedPlaces, StoredList, StoredPlace } from './store';
+import { useKeyboard } from './useKeyboard';
 
-/** The places of one list, each with its link to Google Maps. #211 replaces this screen. */
+/** The places of one list, each with its link to Google Maps. */
 export function PlaceListScreen({
   store,
   id,
@@ -45,7 +48,7 @@ export function PlaceListScreen({
     }
     setChanges((before) => before + 1);
   };
-  const unknown = places?.filter(({ facts }) => !isLocated(facts)).length ?? 0;
+  const lookup = useLookup().state;
   useEffect(() => {
     let left = false;
     Promise.all([store.lists(), store.places(id)]).then(
@@ -60,10 +63,12 @@ export function PlaceListScreen({
     return () => {
       left = true;
     };
-  }, [store, id, changes]);
+    // Read again when the lookup is done.
+  }, [store, id, lookup, changes]);
   return (
     <View style={[styles.screen, { paddingBottom: keyboard }]}>
       <Header title={list?.name ?? 'List'} back={back} />
+      <LookupNotice />
       {failed && <Text style={styles.message}>The list cannot be read.</Text>}
       <View role="status" accessibilityLiveRegion="polite">
         {message !== undefined && <Text style={styles.message}>{message}</Text>}
@@ -93,13 +98,7 @@ export function PlaceListScreen({
           ListHeaderComponent={
             <View style={styles.head}>
               {list?.description && <Text style={styles.text}>{list.description}</Text>}
-              <Text style={styles.small}>
-                {count(places.length, 'place')}.
-                {unknown > 0 &&
-                  (unknown === places.length
-                    ? ' What kind of place each is, and where exactly, is not known yet.'
-                    : ` Where exactly ${unknown === 1 ? 'one of them is' : `${unknown} of them are`} is not known yet.`)}
-              </Text>
+              <Text style={styles.small}>{count(places.length, 'place')}</Text>
               {list?.origin !== undefined &&
                 list.origin !== 'export' &&
                 (renaming ? (
@@ -144,25 +143,17 @@ export function PlaceListScreen({
   );
 }
 
-const isLocated = (facts: StoredPlace['facts']) => facts.some(({ lat }) => lat !== null);
-
-/** A held point can be without a name. */
-function titleOf({ title, facts }: StoredPlace): string {
-  const at = facts.find(({ source, lat }) => source === 'user' && lat !== null);
-  if (title !== null || at?.lat == null || at.lon === null) return title ?? 'Place without a name';
-  return `Point at ${at.lat.toFixed(5)}, ${at.lon.toFixed(5)}`;
-}
-
 function Row({ place, takeOut }: { place: StoredPlace; takeOut: () => void }) {
   const { title, note, url, tags, comment, text: shared, facts } = place;
   const kind = url === null ? 'unknown' : readSavedAddress(url).kind;
   // What a short link leads to cannot be told, but it was shared as a place.
   const isPlace = kind === 'place' || (kind === 'unknown' && shared !== null);
-  const kinds = [...new Set(facts.flatMap((fact) => fact.kinds ?? []))].map(nameOfKind);
+  const isLocated = facts.some(({ lat }) => lat !== null);
+  const known = describeKinds(place);
   return (
     <View style={styles.row}>
       <Text style={styles.name}>{titleOf(place)}</Text>
-      {[kinds.filter(Boolean).join(', '), note, comment, tags.join(', ')].map(
+      {[known.kinds, note, comment, tags.join(', ')].map(
         (text, i) =>
           text && (
             <Text key={i} style={styles.text}>
@@ -173,9 +164,10 @@ function Row({ place, takeOut }: { place: StoredPlace; takeOut: () => void }) {
       {title === null && shared !== null && <Text style={styles.text}>{shared}</Text>}
       {shared !== null && (
         <Text style={styles.small}>
-          Shared from Google Maps.{!isLocated(facts) && ' Its position is not known yet.'}
+          Shared from Google Maps.{!isLocated && ' Its position is not known yet.'}
         </Text>
       )}
+      {known.note !== '' && <Text style={styles.small}>{known.note}</Text>}
       {!isPlace && <Text style={styles.small}>May not be a place</Text>}
       {/* The address comes from a file: nothing but a web page is opened. */}
       {url !== null && isWebAddress(url) && (

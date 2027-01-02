@@ -36,6 +36,7 @@ const mockStore: jest.Mocked<SavedPlaces> = {
         tags: place.tags,
         comment: place.comment ?? null,
         lookup: null,
+        candidates: [],
         facts: [],
         text: null,
       }));
@@ -231,7 +232,7 @@ test('files of several archives are taken together, and equal names are told apa
 
 test('a shared place says that its position is not known, unless its link had one', async () => {
   const shared = {
-    ...{ note: null, tags: [], comment: null, lookup: null, facts: [] },
+    ...{ note: null, tags: [], comment: null, lookup: null, candidates: [], facts: [] },
     url: 'https://maps.app.goo.gl/AbCdEf123456',
   };
   mockLists = [
@@ -295,6 +296,7 @@ test('a list is made and renamed, and a place taken out of it and put back', asy
 
   const found: StoredPlace = {
     ...{ id: 7, title: null, note: null, tags: [], comment: null, lookup: null, text: null },
+    candidates: [],
     url: 'https://www.google.com/maps/search/?api=1&query=43.418000%2C-89.745000',
     facts: [{ source: 'user', lat: 43.418, lon: -89.745, address: null, kinds: ['water', 'new'] }],
   };
@@ -302,7 +304,7 @@ test('a list is made and renamed, and a place taken out of it and put back', asy
   await press('Swims');
   expect(screen.getByText('Point at 43.41800, -89.74500')).toBeTruthy();
   expect(screen.getByText('Water')).toBeTruthy();
-  expect(screen.getByText('1 place.')).toBeTruthy();
+  expect(screen.getByText('1 place')).toBeTruthy();
   expect(screen.getByText('Open in Google Maps')).toBeTruthy();
   await press('Take out of the list');
   expect(mockStore.takeOut).toHaveBeenCalledWith(1, 7);

@@ -12,8 +12,8 @@ import java.io.File
 
 /**
  * Entry N brings the schema from version N to N + 1. Append only, as for the recordings. The
- * tables `lookup` and `correction` are not written yet: they are for what is planned next, so that
- * it needs no migration (ADR-1210).
+ * table `correction` is not written yet: it is for what is planned next, so that it needs no
+ * migration (ADR-1210).
  */
 val PLACE_MIGRATIONS: List<List<String>> = listOf(
   listOf(
@@ -196,7 +196,7 @@ class SavedPlaceStore(
     }.groupBy({ it.first }, { it.second })
     db.rawQuery(
       """SELECT place.id, coalesce(title, name), note, coalesce(membership.url, place.url), tags,
-          comment, state, text
+          comment, state, text, candidates
         FROM membership JOIN place ON place.id = membership.place_id
           LEFT JOIN lookup ON lookup.place_id = place.id
         WHERE list_id = ? AND removed_at IS NULL ORDER BY membership.id""",
@@ -205,7 +205,7 @@ class SavedPlaceStore(
       val id = it.getLong(0)
       SavedPlace(
         id, it.text(1), it.text(2), it.text(3), it.text(4), it.text(5), it.text(6),
-        facts[id].orEmpty(), it.text(7),
+        facts[id].orEmpty(), it.text(7), it.text(8),
       )
     }
   }
@@ -460,6 +460,46 @@ class SavedPlaceStore(
       arrayOf<Any?>(known.cid, place, known.cid),
     )
     addFacts(db, place, known.facts, now)
+  }
+
+  /** The places that are in a list, with what they are looked up by. */
+  fun toLookUp(): List<PlaceToLookUp> = access { db ->
+    val facts = db.rawQuery(
+      "SELECT place_id, source, lat, lon, address, kinds FROM fact ORDER BY source", null,
+    ).map {
+      it.getLong(0) to Fact(it.getString(1), it.double(2), it.double(3), it.text(4), it.text(5))
+    }.groupBy({ it.first }, { it.second })
+    // The name that the user sees in the first of the lists.
+    db.rawQuery(
+      """SELECT id, coalesce((SELECT title FROM membership WHERE place_id = place.id AND removed_at IS NULL
+          AND title IS NOT NULL ORDER BY membership.id LIMIT 1), name), cell_id, version
+        FROM place LEFT JOIN lookup ON lookup.place_id = place.id
+        WHERE id IN (SELECT place_id FROM membership WHERE removed_at IS NULL) ORDER BY id""",
+      null,
+    ).map {
+      val id = it.getLong(0)
+      PlaceToLookUp(id, it.text(1), it.text(2), facts[id].orEmpty(), it.text(3))
+    }
+  }
+
+  /**
+   * Stores results in the place of earlier ones. What exports, sharing and the user say about a
+   * place stays as it is, and a place that is gone meanwhile is left out.
+   */
+  fun storeLookups(lookups: List<Lookup>, now: Long): Unit = access { db ->
+    lookups.forEach { lookup ->
+      if (db.ids("SELECT id FROM place WHERE id = ?", lookup.place).isEmpty()) return@forEach
+      require(lookup.facts.all { it.source in Lookup.SOURCES })
+      db.execSQL(
+        """INSERT OR REPLACE INTO lookup (place_id, state, version, confidence, candidates, tried_at)
+          VALUES (?, ?, ?, ?, ?, ?)""",
+        arrayOf<Any?>(lookup.place, lookup.state, lookup.version, lookup.confidence, lookup.candidates, now),
+      )
+      Lookup.SOURCES.forEach {
+        db.execSQL("DELETE FROM fact WHERE place_id = ? AND source = ?", arrayOf<Any>(lookup.place, it))
+      }
+      addFacts(db, lookup.place, lookup.facts, now)
+    }
   }
 
   /** Removes a list, and the places that are in no other. */

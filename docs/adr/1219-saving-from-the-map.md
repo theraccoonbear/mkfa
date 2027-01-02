@@ -34,6 +34,8 @@ Places are to be kept in mkfa itself, without Google (ADR-1216, #219). The tiles
 
 The membership has the origin `mkfa`. The kinds are those of ADR-1208. What fits none of them has no kind.
 
+**It is looked up like every other saved place** (ADR-1211), on the phone, by its name and its exact position, the next time "Saved places" is opened. The result is added: it never changes the kind or the position that the map or the user gave. The list says that a kind is from the map, or was chosen.
+
 **The same place** is one with the same name from the map within 30 m, because the tiles of another zoom have it a little elsewhere. Joining it with the same place from an export or a share is for #214.
 
 **Google Maps is opened at the position**, by a Maps URL. The tiles do not say the town, and by the name alone another place of that name could open.

@@ -180,7 +180,7 @@ const members = (where = 'true') =>
   query<{ name: string | null; source: string; lat: number; lon: number; kinds: string | null }>(
     `SELECT place.name, source, lat, lon, kinds FROM membership
       JOIN place ON place.id = membership.place_id JOIN fact ON fact.place_id = place.id
-      WHERE ${where} ORDER BY membership.id`,
+      WHERE source IN ('map', 'user') AND ${where} ORDER BY membership.id`,
     PLACES,
   );
 
@@ -248,6 +248,7 @@ test('a place is taken out of its list and put back, also after a restart', asyn
   await tap('Undo');
   await see('Put back\\.');
   assert.equal((await there()).length, 2);
+  await see('The kind is from the map\\.');
   await screenshot('save-list');
   await tap(`Take out of the list: ${named.name}`);
   await see(`Taken out of this list: ${named.name}\\.`);
@@ -257,6 +258,8 @@ test('a place is taken out of its list and put back, also after a restart', asyn
   await tap('Saved places');
   await tap('Trips, 1 place');
   await see('Point at .*');
+  // It was looked up like the places of an export.
+  await see('Kind not known: not found in the place data\\.');
   await tap('Delete this list');
   await tap('Delete');
   // Only said once no list is left.
