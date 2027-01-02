@@ -167,6 +167,20 @@ test('the result of the list is put on the map, and says what is not on it', asy
   expect(screen.getByText('1 saved place here')).toBeTruthy();
   await see([-93, 40, -91, 41]);
   expect(screen.getByText('None of 2 saved places here')).toBeTruthy();
+  // Nothing is known here of the size of the map, so it stays.
+  await fireEvent.press(screen.getByText('Show all'));
+  expect(mockMove).not.toHaveBeenCalled();
+  await fireEvent(screen.getByTestId('place-map'), 'layout', {
+    nativeEvent: { layout: { width: 360, height: 333 } },
+  });
+  await see([-93, 40, -91, 41]);
+  await fireEvent.press(screen.getByText('Show all'));
+  const [{ center, zoom }] = mockMove.mock.calls[0] as [{ center: number[]; zoom: number }];
+  const [lon = 0, lat = 0] = center;
+  // Both, at 45.1 and 48 degrees, are below the bar, which covers 144 points.
+  const below = boxOf({ lat, lon, zoom }, { width: 360, height: 333 - 2 * 144 });
+  expect(below[3]).toBeGreaterThan(48);
+  expect(boxOf({ lat, lon, zoom }, { width: 360, height: 333 })[1]).toBeLessThan(45.1);
   await fireEvent.press(screen.getByText('List'));
   expect(openList).toHaveBeenCalledTimes(1);
   expect(fetcher).not.toHaveBeenCalled();

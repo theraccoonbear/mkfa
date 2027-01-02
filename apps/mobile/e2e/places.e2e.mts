@@ -210,10 +210,13 @@ test('a list is crossed with a kind, without a connection', async () => {
 
 /** Raspberry, which fills the symbols of saved places. */
 const SYMBOL = [0xa6, 0x1e, 0x4d];
-/** The middle of the map, in pixels, of which it has two for each point (as in kept.e2e.mts). */
-const MIDDLE = [360, 333] as const;
+/**
+ * Where "Show all" puts a single place, in pixels, of which the map has two for each point: in the
+ * middle (as in kept.e2e.mts), and 48 points lower because of what covers the top.
+ */
+const PLACE = [360, 333 + 96] as const;
 const around = (reach: number): [number, number, number, number] =>
-  [...[MIDDLE[0] - reach, MIDDLE[1] - reach], ...[MIDDLE[0] + reach, MIDDLE[1] + reach]] as [
+  [...[PLACE[0] - reach, PLACE[1] - reach], ...[PLACE[0] + reach, PLACE[1] + reach]] as [
     number,
     number,
     number,
@@ -244,12 +247,14 @@ test('a place is on the map without a connection, opens with a tap, and is hidde
     // A disc of 15 pixels around a white middle of 6 has 594.
     await until('the symbol', async () => (await coloured(around(20), SYMBOL)) > 400);
     await screenshot('places-map');
-    await shell(`input tap ${MIDDLE.join(' ')}`);
+    await shell(`input tap ${PLACE.join(' ')}`);
     await see('Cloud Gate');
     await see('In Sculpture\\nGo early');
     await see('Whose land is this\\?');
     await screenshot('places-map-open');
-    await assert.rejects(see('Place asked about: .*'));
+    // Still open: asking about the land would have closed it. What is missing cannot be looked for
+    // here, because the test tool then writes all that is on the screen into the log.
+    await see('Cloud Gate');
     await tap('Hide');
     await see('Who owns this land\\?');
     await until('no symbol', async () => (await coloured(around(20), SYMBOL)) === 0);
