@@ -60,6 +60,24 @@ export function viewOf(
   };
 }
 
+/** West, south, east and north of what a map of this size shows. */
+export function boxOf(
+  view: View,
+  { width, height }: Size,
+): readonly [west: number, south: number, east: number, north: number] {
+  const { x, y } = project(view, 0);
+  const scale = 2 * 2 ** view.zoom;
+  const lon = (at: number) => (at / WORLD - 0.5) * 360;
+  const lat = (at: number) =>
+    (Math.atan(Math.sinh(Math.PI * (1 - (2 * at) / WORLD))) * 180) / Math.PI;
+  return [
+    lon(x - width / scale),
+    lat(y + height / scale),
+    lon(x + width / scale),
+    lat(y - height / scale),
+  ];
+}
+
 /**
  * The view that shows the parcels around `place`, or undefined where `view` already does.
  * A closer one has the points in `also` on it too.

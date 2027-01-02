@@ -116,3 +116,26 @@ export function byDistance<T extends Pick<CrossablePlace, 'facts'>>(
 }
 
 const compare = (a: number, b: number) => (a === b ? 0 : a - b);
+
+/** An area of a map, in degrees. */
+export type Box = readonly [west: number, south: number, east: number, north: number];
+
+/** The places whose exact position is in the area, and those without one, which may be there too. */
+export function withinBox<T extends Pick<CrossablePlace, 'facts'>>(
+  places: readonly T[],
+  [west, south, east, north]: Box,
+): { readonly inside: readonly T[]; readonly unplaced: readonly T[] } {
+  const inside: T[] = [];
+  const unplaced: T[] = [];
+  // A map that was moved across the antimeridian can count on beyond 180 degrees, or start anew.
+  const width = east < west ? east - west + 360 : east - west;
+  for (const place of places) {
+    const at = knownPosition(place.facts);
+    if (!at) unplaced.push(place);
+    else if (at.lat >= south && at.lat <= north && turn(at.lon - west) <= width) inside.push(place);
+  }
+  return { inside, unplaced };
+}
+
+/** An angle as degrees from 0 up to 360. */
+const turn = (degrees: number) => ((degrees % 360) + 360) % 360;

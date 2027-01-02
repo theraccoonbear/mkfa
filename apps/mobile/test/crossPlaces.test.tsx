@@ -76,7 +76,9 @@ const start = async () => {
   const { CrossScreen } = jest.requireActual<typeof import('../src/places/CrossScreen')>(
     '../src/places/CrossScreen',
   );
-  const view = await render(<CrossScreen store={store} back={() => undefined} />);
+  const view = await render(
+    <CrossScreen store={store} back={() => undefined} openMap={() => undefined} />,
+  );
   await wait();
   return view;
 };
@@ -136,7 +138,12 @@ test('a list is crossed with a kind, and what is not known is counted and shown 
   await view.unmount();
   await start();
   expect(titles()).toEqual(['Blue Pub']);
+  // So is what else was shown, as the map has the same.
   await toggle('Favorites');
+  expect(titles()).toEqual(['Blue Pub', 'Zoo Diner', 'maybe Diner', 'Nobody Knows']);
+  await toggle('Kind not known: 1');
+  await toggle('Only a suggestion: 1');
+  expect(titles()).toEqual(['Blue Pub', 'Zoo Diner']);
   await toggle('Restaurants');
   expect(screen.getByText('7 places')).toBeTruthy();
 });
