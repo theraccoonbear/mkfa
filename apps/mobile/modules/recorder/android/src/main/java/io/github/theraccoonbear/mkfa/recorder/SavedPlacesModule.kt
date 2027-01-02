@@ -74,6 +74,7 @@ class SavedPlacesModule : Module() {
             "exportedAt" to it.exportedAt, "places" to it.places,
           )
         }
+        ShareTargets.publish(context, store)
         // Afterwards, since damage may only have shown now.
         mapOf("lists" to lists, "damagedFiles" to store.damaged)
       }
@@ -85,6 +86,7 @@ class SavedPlacesModule : Module() {
           mapOf(
             "id" to place.id, "title" to place.title, "note" to place.note, "url" to place.url,
             "tags" to place.tags, "comment" to place.comment, "lookup" to place.lookup,
+            "text" to place.text,
             "facts" to place.facts.map {
               mapOf(
                 "source" to it.source, "lat" to it.lat, "lon" to it.lon, "address" to it.address,
@@ -97,25 +99,51 @@ class SavedPlacesModule : Module() {
     }
 
     AsyncFunction("add") Coroutine { lists: List<ListRecord> ->
-      withContext(Dispatchers.IO) { store.import(lists.map { toNewList(it) }, System.currentTimeMillis()) }
+      withContext(Dispatchers.IO) {
+        store.import(lists.map { toNewList(it) }, System.currentTimeMillis())
+          .also { ShareTargets.publish(context, store) }
+      }
     }
 
     AsyncFunction("remove") Coroutine { list: Long ->
-      withContext(Dispatchers.IO) { store.remove(list) }
+      withContext(Dispatchers.IO) {
+        store.remove(list)
+        ShareTargets.publish(context, store)
+      }
     }
 
     AsyncFunction("removeImported") Coroutine { ->
-      withContext(Dispatchers.IO) { store.removeImported() }
+      withContext(Dispatchers.IO) {
+        store.removeImported()
+        ShareTargets.publish(context, store)
+      }
+    }
+
+    AsyncFunction("unread") Coroutine { ->
+      withContext(Dispatchers.IO) {
+        store.unread().map { (place, text) -> mapOf("place" to place, "text" to text) }
+      }
+    }
+
+    AsyncFunction("describe") Coroutine { place: Long, known: PlaceRecord ->
+      withContext(Dispatchers.IO) { store.describe(place, toNewPlace(known), System.currentTimeMillis()) }
+    }
+
+    AsyncFunction("areShareTargets") Coroutine { ->
+      withContext(Dispatchers.IO) { ShareTargets.areOn(context) }
+    }
+
+    AsyncFunction("setShareTargets") Coroutine { on: Boolean ->
+      withContext(Dispatchers.IO) { ShareTargets.set(context, store, on) }
     }
   }
 
   private fun toNewList(list: ListRecord) = NewList(
-    list.name, list.description, list.exportedAt, list.replaces,
-    list.places.map { place ->
-      NewPlace(
-        place.cid, place.cellId, place.url, place.name, place.title, place.note, place.tags, place.comment,
-        place.facts.map { Fact(it.source, it.lat, it.lon, it.address, it.kinds) },
-      )
-    },
+    list.name, list.description, list.exportedAt, list.replaces, list.places.map(::toNewPlace),
+  )
+
+  private fun toNewPlace(place: PlaceRecord) = NewPlace(
+    place.cid, place.cellId, place.url, place.name, place.title, place.note, place.tags, place.comment,
+    place.facts.map { Fact(it.source, it.lat, it.lon, it.address, it.kinds) },
   )
 }

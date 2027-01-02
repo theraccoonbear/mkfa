@@ -166,4 +166,67 @@ class SavedPlaceStoreTest {
     assertEquals(true, id > since - 1000)
     assertEquals(listOf("Wrigley Field"), titles(id))
   }
+
+  private val link = "https://maps.app.goo.gl/AbCdEf123456"
+  private val text = "Example Bakery\n$link?g_st=ac"
+
+  private fun share(list: Long?, now: Long, url: String = link) = store.share(text, url, list, "Want to go", now)
+
+  @Test
+  fun aSharedPlaceIsStoredOnceInTheListThatWasChosenOrUsedLast() {
+    val (one, two) = store.import(listOf(list("One", field), list("Two", pin)), 1000)
+    val first = share(two, 2000)
+    assertEquals(listOf(two, 2, true), listOf(first.list.id, first.list.places, first.isNew))
+    assertEquals(text, store.places(two).last().text)
+    assertEquals(link, store.places(two).last().url)
+    assertEquals(listOf(two, one), store.listsByUse().map { it.id })
+    val again = share(null, 3000)
+    assertEquals(listOf(two, 2, false), listOf(again.list.id, again.list.places, again.isNew))
+    store.undo(again)
+    assertEquals(2, store.places(two).size)
+    // A target can be of a list that is gone.
+    assertEquals(two, share(99, 4000).list.id)
+
+    val moved = store.move(first, text, link, one, 5000)
+    assertEquals(listOf(one, true), listOf(moved.list.id, moved.isNew))
+    assertEquals(listOf(listOf("Wrigley Field", null), listOf("Dropped pin")), listOf(titles(one), titles(two)))
+    store.undo(moved)
+    assertEquals(listOf("Wrigley Field"), titles(one))
+    assertEquals(2, count("place"))
+  }
+
+  @Test
+  fun theFirstSharedPlaceMakesAListAndUndoTakesItAway() {
+    val shared = share(null, 1000)
+    assertEquals(listOf(SavedList(shared.list.id, "Want to go", null, null, 1)), store.lists())
+    store.undo(shared)
+    assertEquals(listOf(0, 0, 0), listOf("list", "place", "membership").map(::count))
+  }
+
+  @Test
+  fun aPlaceThatWasTakenOutComesBackBySharingAndUndoTakesItOutAgain() {
+    val shared = share(null, 1000)
+    sql { it.execSQL("UPDATE membership SET removed_at = 1500") }
+    val again = share(null, 2000)
+    assertEquals(listOf(true, 1500L, 1), listOf(again.isNew, again.removedAt, store.places(shared.list.id).size))
+    store.undo(again)
+    assertEquals(0, store.places(shared.list.id).size)
+    assertEquals(1, count("membership"))
+  }
+
+  @Test
+  fun whatASharedTextSaysIsAddedAndAnExportKeepsThePlace() {
+    val id = store.import(listOf(list("One", field)), 1000).single()
+    val place = share(id, 2000).place
+    assertEquals(mapOf(place to text), store.unread())
+    // Another place has this id: joining them is for a later export.
+    store.describe(place, NewPlace(name = "Example Bakery", cid = field.cid, facts = pin.facts), 3000)
+    assertEquals(emptyMap<Long, String>(), store.unread())
+    val stored = store.places(id).last()
+    assertEquals(listOf("Example Bakery", pin.facts, text), listOf(stored.title, stored.facts, stored.text))
+    store.import(listOf(list("One", replaces = id)), 4000)
+    assertEquals(listOf("Example Bakery"), titles(id))
+    store.describe(99, NewPlace(name = "x", facts = pin.facts), 5000)
+    assertEquals(1, count("fact"))
+  }
 }

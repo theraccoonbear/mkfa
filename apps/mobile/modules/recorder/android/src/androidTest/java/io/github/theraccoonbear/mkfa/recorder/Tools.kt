@@ -159,6 +159,24 @@ class Offer {
 }
 
 /**
+ * Shares a text with the app, or opens Android's share sheet with it. Then taps one text after the
+ * other, separated by "|" in "taps", and waits for the text "then".
+ */
+class ShareText {
+  @Test
+  fun share() {
+    val context = InstrumentationRegistry.getInstrumentation().context
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, arguments.getString("share"))
+    // Without the sheet only the filters of the manifest make the app a receiver, as in Offer.
+    val intent = if (arguments.getString("sheet") != null) Intent.createChooser(send, null)
+    else send.setPackage(context.packageName.removeSuffix(".recorder.test"))
+    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    arguments.getString("taps")?.split("|")?.forEach { Screen().await(Regex(it), tap = true) }
+    Screen().await(Regex(arguments.getString("then")!!), tap = false)
+  }
+}
+
+/**
  * Waits until a text is on the screen, and taps it when told to. With "readable" it also has to
  * have a size and be in view, which the tree of views does not ask of it, and its left, top, right
  * and bottom edge on the screen are reported.

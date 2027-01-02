@@ -7,4 +7,16 @@
   <string name="recorder_storage">Cannot save the route. Is the storage full?</string>
   <string name="recorder_interrupted">Recording was interrupted</string>
   <string name="recorder_interrupted_text">Tap to open and resume or finish it</string>
+  <string name="share_list">List</string>
+  <string name="share_first_list">Want to go</string>
+  <string name="share_stored">Stored in “%1$s”.</string>
+  <string name="share_there">Already in “%1$s”.</string>
+  <string name="share_undo">Undo</string>
+  <string name="share_undone">Taken out of “%1$s” again.</string>
+  <string name="share_other">Other list</string>
+  <string name="share_choose">Which list?</string>
+  <string name="share_no_other">There is no other list yet.</string>
+  <string name="share_close">Close</string>
+  <string name="share_refused">This text has no link to Google Maps. Nothing was stored.</string>
+  <string name="share_failed">That did not work. Is the storage full?</string>
 </resources>

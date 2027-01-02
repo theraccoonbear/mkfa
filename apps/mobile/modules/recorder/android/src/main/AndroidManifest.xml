@@ -11,5 +11,28 @@
       android:name=".RecorderService"
       android:exported="false"
       android:foregroundServiceType="location" />
+    <!-- A place shared from Google Maps (ADR-1215). Never in the list of recent apps. There is one
+         panel, which gets every share: otherwise Android can bring an open one to the front and
+         drop what is shared. -->
+    <activity
+      android:name=".ShareActivity"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale|locale|layoutDirection"
+      android:excludeFromRecents="true"
+      android:exported="true"
+      android:launchMode="singleTask"
+      android:taskAffinity=""
+      android:theme="@style/SharePanel">
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+      </intent-filter>
+    </activity>
+    <!-- Merged into the app's own: Android looks for share targets at the one that is launched. -->
+    <activity android:name="io.github.theraccoonbear.mkfa.MainActivity">
+      <meta-data
+        android:name="android.app.shortcuts"
+        android:resource="@xml/share_targets" />
+    </activity>
   </application>
 </manifest>
