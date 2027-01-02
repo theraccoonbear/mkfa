@@ -11,8 +11,8 @@ import java.io.File
 
 /**
  * Entry N brings the schema from version N to N + 1. Append only, as for the recordings. The
- * tables `lookup` and `correction` and some columns are not written yet: they are for what is
- * planned next, so that it needs no migration (ADR-1210).
+ * tables `lookup` and `correction` are not written yet: they are for what is planned next, so that
+ * it needs no migration (ADR-1210).
  */
 val PLACE_MIGRATIONS: List<List<String>> = listOf(
   listOf(
@@ -166,15 +166,21 @@ class SavedPlaceStore(
     generateSequence(error) { it.cause }.any { it is SQLiteDatabaseCorruptException }
 
   /** In the order of their names. */
-  fun lists(): List<SavedList> = access { db ->
-    db.rawQuery(
-      """SELECT id, name, description, exported_at,
-          (SELECT count(*) FROM membership WHERE list_id = list.id AND removed_at IS NULL)
-        FROM list ORDER BY name COLLATE NOCASE, id""",
-      null,
-    ).map {
-      SavedList(it.getLong(0), it.getString(1), it.text(2), it.long(3), it.getInt(4))
-    }
+  fun lists(): List<SavedList> = access { db -> read(db, "name COLLATE NOCASE, id") }
+
+  /** The ones used last for sharing first, then the others in the order of their names. */
+  fun listsByUse(): List<SavedList> = access(::byUse)
+
+  private fun byUse(db: SQLiteDatabase): List<SavedList> =
+    read(db, "used_at IS NULL, used_at DESC, name COLLATE NOCASE, id")
+
+  private fun read(db: SQLiteDatabase, order: String): List<SavedList> = db.rawQuery(
+    """SELECT id, name, description, exported_at,
+        (SELECT count(*) FROM membership WHERE list_id = list.id AND removed_at IS NULL)
+      FROM list ORDER BY $order""",
+    null,
+  ).map {
+    SavedList(it.getLong(0), it.getString(1), it.text(2), it.long(3), it.getInt(4))
   }
 
   /** The places of a list in the order in which they came. */
@@ -188,7 +194,7 @@ class SavedPlaceStore(
     }.groupBy({ it.first }, { it.second })
     db.rawQuery(
       """SELECT place.id, coalesce(title, name), note, coalesce(membership.url, place.url), tags,
-          comment, state
+          comment, state, text
         FROM membership JOIN place ON place.id = membership.place_id
           LEFT JOIN lookup ON lookup.place_id = place.id
         WHERE list_id = ? AND removed_at IS NULL ORDER BY membership.id""",
@@ -197,7 +203,7 @@ class SavedPlaceStore(
       val id = it.getLong(0)
       SavedPlace(
         id, it.text(1), it.text(2), it.text(3), it.text(4), it.text(5), it.text(6),
-        facts[id].orEmpty(),
+        facts[id].orEmpty(), it.text(7),
       )
     }
   }
@@ -259,14 +265,16 @@ class SavedPlaceStore(
         exportedAt, list, id,
       ),
     )
-    place.facts.forEach {
-      db.execSQL(
-        """INSERT OR REPLACE INTO fact (place_id, source, lat, lon, address, kinds, found_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?)""",
-        arrayOf<Any?>(id, it.source, it.lat, it.lon, it.address, it.kinds, now),
-      )
-    }
+    addFacts(db, id, place.facts, now)
     return id
+  }
+
+  private fun addFacts(db: SQLiteDatabase, place: Long, facts: List<Fact>, now: Long) = facts.forEach {
+    db.execSQL(
+      """INSERT OR REPLACE INTO fact (place_id, source, lat, lon, address, kinds, found_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)""",
+      arrayOf<Any?>(place, it.source, it.lat, it.lon, it.address, it.kinds, now),
+    )
   }
 
   /** The same place: by Google's id; without one by the address, and then by the name in the list. */
@@ -279,6 +287,106 @@ class SavedPlaceStore(
     )
     else -> emptyList()
   }.firstOrNull()
+
+  /**
+   * Stores a shared place in a list; without one, or when it is gone, in the one used last. If
+   * there is none at all, one with the name [firstList] is made. `text` is kept as it came.
+   */
+  fun share(text: String, url: String, list: Long?, firstList: String, now: Long): SharedPlace =
+    access { db -> share(db, text, url, list, firstList, now) }
+
+  private fun share(
+    db: SQLiteDatabase, text: String, url: String, list: Long?, firstList: String, now: Long,
+  ): SharedPlace {
+    val lists = byUse(db)
+    val chosen = lists.find { it.id == list } ?: lists.firstOrNull()
+    val listId = chosen?.id ?: run {
+      db.execSQL(
+        "INSERT INTO list (name, origin, created_at) VALUES (?, ?, ?)",
+        arrayOf<Any>(firstList, Origin.SHARE.key, now),
+      )
+      db.lastId()
+    }
+    db.execSQL("UPDATE list SET used_at = ? WHERE id = ?", arrayOf<Any>(now, listId))
+    val place = db.ids("SELECT id FROM place WHERE url = ?", url).firstOrNull() ?: run {
+      db.execSQL("INSERT INTO place (url, created_at) VALUES (?, ?)", arrayOf<Any>(url, now))
+      db.lastId()
+    }
+    val before = db.rawQuery(
+      "SELECT removed_at FROM membership WHERE list_id = ? AND place_id = ?", arrayOf("$listId", "$place"),
+    ).map { it.long(0) }
+    val removedAt = before.firstOrNull()
+    if (before.isEmpty()) {
+      db.execSQL(
+        "INSERT INTO membership (list_id, place_id, origin, url, text, added_at) VALUES (?, ?, ?, ?, ?, ?)",
+        arrayOf<Any>(listId, place, Origin.SHARE.key, url, text, now),
+      )
+    } else if (removedAt != null) {
+      db.execSQL(
+        "UPDATE membership SET removed_at = NULL, origin = ?, text = ? WHERE list_id = ? AND place_id = ?",
+        arrayOf<Any>(Origin.SHARE.key, text, listId, place),
+      )
+    }
+    return SharedPlace(
+      read(db, "id").first { it.id == listId }, place,
+      isNew = before.isEmpty() || removedAt != null, removedAt, isNewList = chosen == null,
+    )
+  }
+
+  /** Takes back what sharing has changed. */
+  fun undo(shared: SharedPlace): Unit = access { db -> undo(db, shared) }
+
+  private fun undo(db: SQLiteDatabase, shared: SharedPlace) {
+    if (!shared.isNew) return
+    val ids = arrayOf<Any>(shared.list.id, shared.place)
+    if (shared.removedAt != null) {
+      db.execSQL(
+        "UPDATE membership SET removed_at = ? WHERE list_id = ? AND place_id = ?",
+        arrayOf<Any>(shared.removedAt, *ids),
+      )
+    } else {
+      db.execSQL("DELETE FROM membership WHERE list_id = ? AND place_id = ?", ids)
+      db.execSQL(DELETE_LEFT, arrayOf(shared.place))
+    }
+    if (shared.isNewList) {
+      db.execSQL(
+        "DELETE FROM list WHERE id = ? AND id NOT IN (SELECT list_id FROM membership)",
+        arrayOf(shared.list.id),
+      )
+    }
+  }
+
+  /** Puts a shared place into another list, and out of the first if sharing had put it there. */
+  fun move(shared: SharedPlace, text: String, url: String, list: Long, now: Long): SharedPlace = access { db ->
+    undo(db, shared)
+    share(db, text, url, list, shared.list.name, now)
+  }
+
+  /** The texts of shared places that no name has been read from yet, by the id of the place. */
+  fun unread(): Map<Long, String> = access { db ->
+    db.rawQuery(
+      """SELECT place_id, text FROM membership JOIN place ON place.id = place_id
+        WHERE text IS NOT NULL AND place.name IS NULL ORDER BY membership.id""",
+      null,
+    ).map { it.getLong(0) to it.getString(1) }.toMap()
+  }
+
+  /**
+   * Adds what a shared text says. An id that another place has is left out: joining the two is for
+   * the next export (#214).
+   */
+  fun describe(place: Long, known: NewPlace, now: Long): Unit = access { db ->
+    if (db.ids("SELECT id FROM place WHERE id = ?", place).isEmpty()) return@access
+    db.execSQL(
+      "UPDATE place SET name = coalesce(?, name), cell_id = coalesce(cell_id, ?) WHERE id = ?",
+      arrayOf<Any?>(known.name, known.cellId, place),
+    )
+    db.execSQL(
+      "UPDATE place SET cid = ? WHERE id = ? AND cid IS NULL AND ? NOT IN (SELECT cid FROM place WHERE cid IS NOT NULL)",
+      arrayOf<Any?>(known.cid, place, known.cid),
+    )
+    addFacts(db, place, known.facts, now)
+  }
 
   /** Removes a list, and the places that are in no other. */
   fun remove(list: Long) = access { db ->

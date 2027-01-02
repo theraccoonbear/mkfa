@@ -22,7 +22,7 @@ Lists from a Google Takeout export are to be kept on the phone (#210). Later, pl
 | `lookup` | Whether a match was found, none, several, or the place is outside the covered area. No row means not tried |
 | `correction` | What the user says |
 
-`lookup`, `correction` and some columns are not written yet. They are there from the start, so that #209, #213, #214 and #215 need no migration: an older build refuses a newer version of the file. Where a value has many possible forms, it is text in JSON.
+`lookup` and `correction` are not written yet. Everything is there from the start, so that #209, #213, #214 and #215 need no migration: an older build refuses a newer version of the file. Where a value has many possible forms, it is text in JSON.
 
 **Who may remove what.** A membership notes its origin. Replacing a list by a newer export removes only those with the origin `export`; what was shared, or taken out by the user, stays as it is. A place without any list goes, unless it has a correction. When the user deletes a list, the places that are in no other list go with everything about them.
 

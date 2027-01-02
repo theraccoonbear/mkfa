@@ -1,4 +1,5 @@
-import type { PlaceDraft } from '@mkfa/core/saved-places';
+import type { LatLon } from '@mkfa/core';
+import { type PlaceDraft, readSharedPlace } from '@mkfa/core/saved-places';
 import { requireOptionalNativeModule } from 'expo';
 
 /** What one source knows about a place. */
@@ -31,6 +32,8 @@ export interface StoredPlace {
   /** What became of looking for its kind and position; null before that was tried (#209). */
   readonly lookup: string | null;
   readonly facts: readonly Fact[];
+  /** What was shared from Google Maps, as it came. */
+  readonly text: string | null;
 }
 
 export interface NewList {
@@ -65,6 +68,9 @@ export interface SavedPlaces {
   remove(list: number): Promise<void>;
   /** Removes everything that came from exports. */
   removeImported(): Promise<void>;
+  /** Whether Android's share sheet may show the lists. Null where it cannot. */
+  areShareTargets(): Promise<boolean | null>;
+  setShareTargets(on: boolean): Promise<void>;
 }
 
 type Text<T, K extends keyof T> = Omit<T, K> & { readonly [key in K]: string | null };
@@ -76,10 +82,28 @@ type Native = Omit<SavedPlaces, 'places' | 'add'> & {
     readonly (Omit<Text<StoredPlace, 'tags'>, 'facts'> & { facts: Text<Fact, 'kinds'>[] })[]
   >;
   add(lists: readonly object[]): Promise<readonly number[]>;
+  /** Shared places that no name is known of. */
+  unread(): Promise<readonly { readonly place: number; readonly text: string }[]>;
+  describe(place: number, known: object): Promise<void>;
 };
 
 const native = requireOptionalNativeModule<Native>('MkfaSavedPlaces');
 const strings = (json: string | null) => (json === null ? null : (JSON.parse(json) as string[]));
+
+const factsOf = (position?: LatLon) => (position ? [{ source: 'address', ...position }] : []);
+
+/**
+ * Reads what has been shared since the last time: that is stored without the app's JavaScript
+ * (ADR-1215). Texts without a name are read each time, so that a better reader gets them too.
+ */
+async function readShared(store: Native): Promise<void> {
+  for (const { place, text } of await store.unread()) {
+    const { name, cellId, cid, position } = readSharedPlace(text);
+    if (name ?? cellId ?? cid ?? position) {
+      await store.describe(place, { name, cellId, cid, facts: factsOf(position) });
+    }
+  }
+}
 
 /** Only Android has it. */
 export const savedPlaces: SavedPlaces | undefined = native
@@ -88,7 +112,7 @@ export const savedPlaces: SavedPlaces | undefined = native
       readExport: (uri) => native.readExport(uri),
       lists: () => native.lists(),
       places: async (list) =>
-        (await native.places(list)).map((place) => ({
+        (await readShared(native).then(() => native.places(list))).map((place) => ({
           ...place,
           tags: strings(place.tags) ?? [],
           facts: place.facts.map((fact) => ({ ...fact, kinds: strings(fact.kinds) })),
@@ -100,11 +124,13 @@ export const savedPlaces: SavedPlaces | undefined = native
             places: list.places.map(({ position, tags, ...place }) => ({
               ...place,
               tags: tags.length > 0 ? JSON.stringify(tags) : null,
-              facts: position ? [{ source: 'address', ...position }] : [],
+              facts: factsOf(position),
             })),
           })),
         ),
       remove: (list) => native.remove(list),
       removeImported: () => native.removeImported(),
+      areShareTargets: () => native.areShareTargets(),
+      setShareTargets: (on) => native.setShareTargets(on),
     }
   : undefined;

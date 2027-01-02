@@ -48,17 +48,35 @@ export function isWebAddress(text: string): boolean {
   return /^\s*https?:\/\/[^\s/]/i.test(text);
 }
 
+/** Whether an address is one of Google Maps, of a place or of anything else, or a short link to it. */
+export function isGoogleMaps(address: string): boolean {
+  const parts = address.length > MAX_ADDRESS ? null : ADDRESS.exec(address.trim());
+  return parts !== null && isMapsPage(hostOf(parts), parts[2] as string);
+}
+
+const hostOf = (parts: RegExpExecArray) => (parts[1] as string).toLowerCase().replace(/:\d+$/, '');
+
+const isShort = (host: string, path: string) =>
+  host === 'maps.app.goo.gl' || (host === 'goo.gl' && /^\/maps\//.test(path));
+
+function isMapsPage(host: string, path: string): boolean {
+  const google = GOOGLE.exec(host);
+  return (
+    isShort(host, path) ||
+    (google !== null && (google[1] === 'maps' || /^\/maps(?:\/|$)/.test(path)))
+  );
+}
+
 /** Says what an address leads to, and for a place, what it tells about it. */
 export function readSavedAddress(address: string): SavedAddress {
   const unknown = { kind: 'unknown' } as const;
   if (address.length > MAX_ADDRESS) return unknown;
   const parts = ADDRESS.exec(address.trim());
   if (!parts) return unknown;
-  const host = (parts[1] as string).toLowerCase().replace(/:\d+$/, '');
+  const host = hostOf(parts);
   const path = parts[2] as string;
-  if (host === 'maps.app.goo.gl' || (host === 'goo.gl' && /^\/maps\//.test(path))) return unknown;
-  const google = GOOGLE.exec(host);
-  if (!google || (google[1] !== 'maps' && !/^\/maps(?:\/|$)/.test(path))) return { kind: 'other' };
+  if (isShort(host, path)) return unknown;
+  if (!isMapsPage(host, path)) return { kind: 'other' };
 
   const [what = '', subject = ''] = path
     .replace(/^\/maps(?=\/|$)/, '')

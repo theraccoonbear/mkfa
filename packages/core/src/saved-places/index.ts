@@ -1,4 +1,5 @@
 export {
+  isGoogleMaps,
   isWebAddress,
   readSavedAddress,
   type PlaceAddress,
@@ -11,3 +12,4 @@ export * from './match.ts';
 export { joinPlaceData, placeDataOf, type KnownPlace, type PlaceData } from './place-data.ts';
 export { readPlaceFile } from './place-file.ts';
 export * from './import.ts';
+export * from './share.ts';
